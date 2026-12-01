@@ -55,7 +55,8 @@
 
 ## 5. Live CAN experimental label (closes out #22)
 
-- [ ] 5.1 After #72's documentation addresses land (team-setup "Documentation links", `mvp-install-and-first-run` 2.4): write failing browser tests for "Label in the view" and "Robot publishes nothing" against the fake robot; add the label and its one-line reason to the Live CAN view, linking the guide by the address `/api/docs` provides. Verify `pytest -m browser -k live` passes
+- [x] 5.1 After #72's documentation addresses land (team-setup "Documentation links", `mvp-install-and-first-run` 2.4): write failing browser tests for "Label in the view" and "Robot publishes nothing" against the fake robot; add the label and its one-line reason to the Live CAN view, linking the guide by the address `/api/docs` provides. Verify `pytest -m browser -k live` passes
+  - Done 2026-12-01: `tests/web/test_browser_live.py` ("Label in the view", "Robot publishes nothing", and the label with no robot), committed failing before the view change. The EXPERIMENTAL badge sits by the LIVE CAN title; its line and guide link (`/api/docs` `live-can-health`) run under the band. `pytest -m browser -k live` passes (14).
 - [x] 5.2 Write a failing docs test for "Guide states the status"; add the opening status paragraph to `docs/guide/live-can-health.md`. Verify `pytest tests/test_docs.py` passes
   - Done 2026-11-15; the view's label (5.1) still waits on #72's documentation addresses
 
