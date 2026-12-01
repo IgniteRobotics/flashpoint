@@ -11,3 +11,5 @@ public final class Main {
     RobotBase.startRobot(Robot::new);
   }
 }
+
+this is not java
