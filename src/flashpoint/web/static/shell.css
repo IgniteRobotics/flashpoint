@@ -354,6 +354,13 @@ body.no-scanlines::after {
 .anom-beta .badge {
   padding: 1px 6px;
 }
+/* Live CAN's one line under its band; the EXPERIMENTAL badge sits by the title. */
+.live-experimental {
+  flex-basis: 100%;
+  margin: calc(-1 * var(--sp-2)) 0 0;
+  font-size: var(--fs-micro);
+  line-height: 1.2;
+}
 .badge--prior {
   border-style: dotted;
   font-size: 10px;

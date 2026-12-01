@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from flashpoint.docs_links import docs_url
 from flashpoint.lake.paths import LakePaths
 from flashpoint.live.fake_robot import FakeRobot, SetDevice, SetEnabled, SetVersion
 from flashpoint.live.service import LiveCanService
@@ -242,3 +243,49 @@ def test_keyboard_reaches_mark_and_log(page: Any, site: str, robot: FakeRobot) -
     page.keyboard.press("Enter")
     assert page.inner_text("#live-mark-current") == "marking: BR module"
     assert watch.clean(), watch
+
+
+def _experimental_label(page: Any) -> None:
+    """The view's title carries the Experimental label and its one line (spec: live-can-health,
+    "Live CAN is marked experimental")."""
+    page.wait_for_selector("#live-experimental-guide[href]")
+    assert page.inner_text("#live-experimental-tag") == "EXPERIMENTAL"
+    title = page.locator(".band .group").first
+    assert title.locator("#live-experimental-tag").count() == 1  # next to the title
+    note = page.inner_text("#live-experimental-note")
+    assert "robot code that publishes CAN health" in note
+    assert "false dropouts on fast buses" in note
+    assert page.get_attribute("#live-experimental-guide", "href") == docs_url("live-can-health")
+
+
+def test_experimental_label_in_the_view(page: Any, site: str) -> None:
+    """Label in the view: served, against the fake robot."""
+    watch = _live(page, site)
+    _experimental_label(page)
+    assert watch.clean(), watch
+
+
+def test_experimental_label_when_the_robot_publishes_nothing(page: Any, tmp_path: Path) -> None:
+    """Robot publishes nothing: the label and the "not publishing" message both show."""
+    with FakeRobot(DEVICES, port=free_port(), publish=False) as fake:
+        server = _serve(tmp_path, fake.port)
+        try:
+            watch = _open(page, f"http://127.0.0.1:{server.server_address[1]}/", "#view=live")
+            page.wait_for_selector("#live-not-publishing", timeout=5000)
+            _experimental_label(page)
+            assert page.is_visible("#live-not-publishing")
+            assert watch.clean(), watch
+        finally:
+            _stop(server)
+
+
+def test_experimental_label_with_no_robot(page: Any, tmp_path: Path) -> None:
+    """The label shows whether or not a robot is connected."""
+    server = _serve(tmp_path, free_port())
+    try:
+        watch = _open(page, f"http://127.0.0.1:{server.server_address[1]}/", "#view=live")
+        page.wait_for_selector("#live-connecting")
+        _experimental_label(page)
+        assert watch.clean(), watch
+    finally:
+        _stop(server)

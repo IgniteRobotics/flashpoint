@@ -115,7 +115,9 @@
     };
     ui = mine;
     FP.docs().then(() => {
-      if (ui === mine && mine.snapshot) render();
+      if (ui !== mine) return;
+      renderExperimental();
+      if (mine.snapshot) render();
     });
     const markInput = h('input', {
       class: 'input',
@@ -141,6 +143,7 @@
         'div',
         { class: 'group' },
         h('span', { class: 'group__label' }, 'LIVE CAN'),
+        h('span', { class: 'badge badge--beta', id: 'live-experimental-tag' }, 'EXPERIMENTAL'),
         h('span', { class: 'pill', id: 'live-connection', role: 'status' }, 'CONNECTING'),
         h('span', { class: 'pill', id: 'live-enabled' }, '—'),
       ),
@@ -178,6 +181,8 @@
         ),
         h('span', { class: 'meta', id: 'live-mark-current', 'aria-live': 'polite' }),
       ),
+      // Shown in every state, connected or not, beside any message below (public-release).
+      h('p', { class: 'meta live-experimental', id: 'live-experimental-note' }),
     );
     const log = h(
       'div',
@@ -212,6 +217,7 @@
       ),
     );
     renderMark();
+    renderExperimental();
     const source = new EventSource(STREAM);
     mine.source = source;
     source.addEventListener('snapshot', (ev) => {
@@ -231,6 +237,17 @@
   function unmount() {
     if (ui?.source) ui.source.close();
     ui = null;
+  }
+
+  /* ---------- experimental label: until the pit check on a real robot passes ---------- */
+  function renderExperimental() {
+    const note = document.getElementById('live-experimental-note');
+    if (!note) return;
+    FP.fill(
+      note,
+      'Needs robot code that publishes CAN health, and can report false dropouts on fast buses. ',
+      FP.docLink('live-can-health', 'Live CAN health guide', { id: 'live-experimental-guide' }),
+    );
   }
 
   /* ---------- marks ---------- */
