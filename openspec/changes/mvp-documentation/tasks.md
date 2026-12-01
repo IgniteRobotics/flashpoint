@@ -355,4 +355,5 @@
 
 ## 16. Nice-to-have: robot samples compile in CI
 
-- [ ] 16.1 Add `.github/workflows/robot-samples.yml`: non-blocking, `actions/setup-java` 17, `./gradlew compileJava` in `examples/robot-java/`, on PRs touching `examples/`. It is not added to `ci-ok`. Verify: it is green on a PR, and a PR with a deliberate syntax error turns it red (then revert).
+- [x] 16.1 Add `.github/workflows/robot-samples.yml`: non-blocking, `actions/setup-java` 17, `./gradlew compileJava` in `examples/robot-java/`, on PRs touching `examples/`. It is not added to `ci-ok`. Verify: it is green on a PR, and a PR with a deliberate syntax error turns it red (then revert).
+  Done 2026-12-01: green on PR #135 (run 46687647414); red on throwaway PR #136 with a deliberate syntax error in `Main.java` (run 46687687412, `class, interface, enum, or record expected`), then closed and its branch deleted. Not in `ci-ok`.
