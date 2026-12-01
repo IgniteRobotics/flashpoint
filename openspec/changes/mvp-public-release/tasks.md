@@ -35,7 +35,8 @@
 
 ## 3. M0 gate (2026-11-21)
 
-- [ ] 3.1 Check the M0 exit criteria in design.md D-b: groups 1 and 2 done, Josh's outreach to outside teams sent, the robot session for P3 11.1 booked before 12-07. Record the outcome and any slip as a comment on #68. Verify the comment exists and names each criterion as met or slipped
+- [x] 3.1 Check the M0 exit criteria in design.md D-b: groups 1 and 2 done, Josh's outreach to outside teams sent, the robot session for P3 11.1 booked before 12-07. Record the outcome and any slip as a comment on #68. Verify the comment exists and names each criterion as met or slipped
+  - Done 2026-12-01 (10 days after the gate date, no criterion slipped): groups 1 and 2 done, outreach sent and the P3 11.1 robot session booked before 12-07 (both confirmed by Josh). Recorded on #68: https://github.com/IgniteRobotics/flashpoint/issues/68#issuecomment-7320131013
 
 ## 4. Release process (#80, by 2026-12-05, before `0.3.0rc1`)
 
@@ -75,7 +76,8 @@
 
 ## 7. M1 and M2 gates
 
-- [ ] 7.1 Checkpoint 2026-11-28: outside logs in hand (#78)? If not, tell `mvp-outside-team-logs` to ship #75 and #76 against synthetic fixtures and `mvp-documentation` (its 12.8) to mark those matrix rows "not tested on real logs". Also confirm `mvp-documentation` group 2 (page moves) has merged and its page paths are posted on #72 (its 5.2), since #72's links and every later guide edit wait on it. Verify a comment on #68 records both calls
+- [x] 7.1 Checkpoint 2026-11-28: outside logs in hand (#78)? If not, tell `mvp-outside-team-logs` to ship #75 and #76 against synthetic fixtures and `mvp-documentation` (its 12.8) to mark those matrix rows "not tested on real logs". Also confirm `mvp-documentation` group 2 (page moves) has merged and its page paths are posted on #72 (its 5.2), since #72's links and every later guide edit wait on it. Verify a comment on #68 records both calls
+  - Done 2026-12-01: outside logs not in hand, so `mvp-outside-team-logs` 1.1 slipped and the fallback applies. #75 and #76 already shipped on synthetic fixtures (#128), and the AdvantageKit and non-Pro matrix rows read "not tested on real logs". Docs group 2 merged with #106; the page paths reached #72 through the move commit (docs 5.2, moot). Recorded on #68 (https://github.com/IgniteRobotics/flashpoint/issues/68#issuecomment-7320131013) and #78.
 - [ ] 7.2 M1 gate 2026-12-05: `mvp-install-and-first-run` has every non-`[HUMAN]` task done and merged, the smoke is green on all three OSes, group 4 tasks 4.1–4.6 are merged, and 8.1 and 8.5 are done. `mvp-documentation` groups 1–6 are merged (site at `/dev/`, versioned deploy, CLI reference, docs links, Install pages with #70's command, Quickstart), plus its 13.3 and 13.6 (needed by 4.7). Record the outcome on #68; any miss gets its D-d label. Verify the comment names each criterion
 - [ ] 7.3 Checkpoint 2026-12-07: P3 11.1 passed on a real rio? If not, confirm #74's "beta, tested on one robot" label is in the CLI help and `auto-import.md`. Verify a comment on #68 and #17 records which
 - [ ] 7.4 M2 gate 2026-12-12: `mvp-outside-team-logs` has every non-`[HUMAN]` task done and merged; outside logs give correct identity and populated views or are marked "not tested"; Anomalies on outside logs show no HIGH brownout or CAN-gap finding from the fallback proxy or jitter; `mvp-documentation` groups 7–12 are merged (robot side with its mentor review 7.11, media pipeline, demo, references, how-tos, matrix with rows from the 11-28 outcome; 12.8 may finish after the beta, by M3). Verify a comment on #68 records each criterion
