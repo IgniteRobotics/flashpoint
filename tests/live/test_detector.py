@@ -379,3 +379,78 @@ def test_forty_device_batch_is_fast() -> None:
         detector.view(float(step))
         best = min(best, time.perf_counter() - start)
     assert best < BATCH_BUDGET_S, f"{best * 1000:.2f} ms"
+
+
+# --- can-dropout-window: the bus's dropout window -----------------------------------------
+
+
+def _windowed(devices: dict[str, list[str]] = DEVICES) -> tuple[Robot, Detector]:
+    """The repo's 2026 robot file: DriveTrain has a 35 ms window, rio has none."""
+    from flashpoint.live.slots import load_resolver
+    from tests.conftest import REPO_CONFIG
+
+    robot = Robot(devices)
+    detector = Detector(load_resolver(REPO_CONFIG))
+    assert detector.update(robot.snapshot(), 100.0) == []
+    return robot, detector
+
+
+def test_jitter_under_the_bus_window() -> None:
+    """Spec live-can-health, "Jitter under the bus window"."""
+    robot, detector = _windowed()
+    robot.device("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=15.0)
+    assert detector.update(robot.snapshot(), 101.0) == []
+    totals = {
+        d["name"]: d["dropouts"] for bus in detector.view(101.0)["buses"] for d in bus["devices"]
+    }
+    assert totals["TalonFX-11"] == 0
+
+
+def test_dropout_over_the_bus_window() -> None:
+    """Spec live-can-health, "Dropout over the bus window"."""
+    robot, detector = _windowed()
+    robot.device("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0)
+    (event,) = detector.update(robot.snapshot(), 101.0)
+    assert (event.kind, event.slot, event.max_age_ms) == ("dropout", "drive-fl", 48.0)
+
+
+def test_bus_without_a_window() -> None:
+    """Spec live-can-health, "Bus without a window"."""
+    robot, detector = _windowed()
+    robot.device("rio", "TalonFX-2", Dropouts=1, MaxAgeMs=15.0)
+    (event,) = detector.update(robot.snapshot(), 101.0)
+    assert (event.kind, event.device) == ("dropout", "TalonFX-2")
+
+
+def test_missing_age_is_kept_under_a_window() -> None:
+    robot, detector = _windowed()
+    robot.device("DriveTrain", "TalonFX-11", Dropouts=1).set(
+        "DriveTrain/TalonFX-11/MaxAgeMs", "old", "string"
+    )
+    (event,) = detector.update(robot.snapshot(), 101.0)
+    assert (event.kind, event.device, event.max_age_ms) == ("dropout", "TalonFX-11", None)
+
+
+JITTERING = ("TalonFX-12", "TalonFX-21", "TalonFX-22", "TalonFX-31", "TalonFX-32")
+
+
+def test_short_silences_make_a_long_one_bus_wide() -> None:
+    """Spec live-can-health, "Short silences make a long one bus-wide"."""
+    robot, detector = _windowed(EIGHT)
+    robot.device("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0)
+    for name in JITTERING:
+        robot.device("DriveTrain", name, Dropouts=1, MaxAgeMs=15.0)
+    (event,) = detector.update(robot.snapshot(), 101.0)
+    assert (event.kind, event.bus) == ("bus-dropout", "DriveTrain")
+    assert event.devices == ["TalonFX-11", *JITTERING]
+
+
+def test_whole_bus_jitter_under_the_window() -> None:
+    """Spec live-can-health, "Whole-bus jitter under the window"."""
+    robot, detector = _windowed(EIGHT)
+    for name in JITTERING:
+        robot.device("DriveTrain", name, Dropouts=1, MaxAgeMs=15.0)
+    assert detector.update(robot.snapshot(), 101.0) == []
+    view = detector.view(101.0)
+    bus = next(b for b in view["buses"] if b["name"] == "DriveTrain")
+    assert bus["bus_dropouts"] == 0 and all(d["dropouts"] == 0 for d in bus["devices"])

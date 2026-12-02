@@ -181,3 +181,41 @@ def test_no_sibling_groups(tmp_path: Path) -> None:
 def test_bad_sibling_groups(tmp_path: Path, groups: str, pattern: str) -> None:
     with pytest.raises(ConfigError, match=pattern):
         load_robot(_write(tmp_path, TWO_SLOTS + groups))
+
+
+# --- can-dropout-window: per-bus dropout window ----------------------------------------------
+
+
+def test_repo_2026_dropout_windows() -> None:
+    """Spec robot-config, "Window declared"."""
+    robot = load_robot(REPO_CONFIG / "2026-comp.toml")
+    windows = {b.name: b.dropout_window_ms for b in robot.buses}
+    assert windows == {"rio": None, "DriveTrain": 35.0}
+
+
+def test_dropout_window_is_optional(tmp_path: Path) -> None:
+    robot = load_robot(_write(tmp_path, BASE + '[[bus]]\nname = "rio"\nhoot = "rio"\n'))
+    assert robot.buses[0].dropout_window_ms is None
+    text = BASE + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = 20\n'
+    assert load_robot(_write(tmp_path, text)).buses[0].dropout_window_ms == 20.0
+
+
+@pytest.mark.parametrize("value", ["0", "-5", '"35"', "true", "nan", "inf"])
+def test_bad_dropout_window_rejected(tmp_path: Path, value: str) -> None:
+    """Spec robot-config, "Bad window": the error names the file and the bus."""
+    text = BASE + f'[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = {value}\n'
+    with pytest.raises(ConfigError, match=r"(?s)r\.toml.*DriveTrain.*dropout_window_ms"):
+        load_robot(_write(tmp_path, text))
+
+
+def test_dropout_window_for_a_hoot_bus(tmp_path: Path) -> None:
+    """Derive finds a hoot bus's window through the same mapping as its name."""
+    text = (
+        BASE
+        + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = 35\n'
+        + '[[bus]]\nname = "rio"\nhoot = "rio"\n'
+    )
+    robot = load_robot(_write(tmp_path, text))
+    assert robot.dropout_window_ms_for(CANIVORE) == 35.0
+    assert robot.dropout_window_ms_for("rio") is None
+    assert load_robot(_write(tmp_path, BASE)).dropout_window_ms_for(CANIVORE) is None

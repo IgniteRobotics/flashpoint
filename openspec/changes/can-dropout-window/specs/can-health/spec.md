@@ -34,3 +34,26 @@ For every device in a session's hoots, derive SHALL measure the device's frame s
 #### Scenario: Slow device on a windowed bus
 - **WHEN** a synthetic device with a 20 ms period on a bus with a 35 ms dropout window has an interval of 45 ms while enabled
 - **THEN** no frame gap is recorded, because 2.5 periods (50 ms) is longer than the window
+
+### Requirement: Isolated and bus-wide gaps
+Each frame gap SHALL be classified by its siblings, the other devices measured on the same hoot:
+- **bus-wide** when at least half of the siblings have a silence overlapping it in time;
+- **isolated** otherwise.
+
+A sibling's silence is any interval of at least 2.5 times its nominal period, whether or not it reaches its bus's dropout window: the window decides which gaps are counted, never which devices were silent together. Overlap SHALL be decided by comparing time intervals, never by equal timestamps. Bus-wide gaps SHALL be counted for the bus as logger gaps and SHALL NOT be charged to any device. Isolated gaps SHALL be charged to their device.
+
+#### Scenario: Logger gap on the CANivore
+- **WHEN** corpus `2026-gacmp-q7` is derived
+- **THEN** its CANivore bus has logger gaps recorded, every CANcoder on it has no isolated gap, and no CANivore device has more than 5 isolated gaps or one longer than 50 ms
+
+#### Scenario: One device drops out
+- **WHEN** a synthetic hoot has ten devices, and one of them is silent for 820 ms while enabled while the other nine keep their periods
+- **THEN** that device has one isolated gap of 820 ms, and the bus has no logger gap for that time
+
+#### Scenario: Overlapping, not equal
+- **WHEN** six of ten synthetic devices are silent over windows that overlap the same 60 ms but start up to 5 ms apart
+- **THEN** each of those gaps is bus-wide, and one logger gap is counted for the bus
+
+#### Scenario: Short whole-bus stall on a windowed bus
+- **WHEN** on a bus with a 35 ms dropout window, nine 4 ms devices and one 20 ms device are silent together for 60 ms of the 20 ms device's clock but only 30 ms of the others'
+- **THEN** the 20 ms device's 60 ms gap is bus-wide, no device has an isolated gap, and the 30 ms silences are not gaps

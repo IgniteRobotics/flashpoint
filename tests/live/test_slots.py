@@ -62,7 +62,7 @@ def test_view_shows_the_slot() -> None:
     robot = Robot({"DriveTrain": ["TalonFX-11", "TalonFX-60"]})
     detector = Detector(resolver_for(ignite()))
     detector.update(robot.snapshot(), 1.0)
-    robot.device("DriveTrain", "TalonFX-11", Dropouts=1)
+    robot.device("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0)
     (event,) = detector.update(robot.snapshot(), 2.0)
     assert event.slot == "drive-fl"
     view = detector.view(2.0)
@@ -104,3 +104,11 @@ def test_load_resolver_from_a_config_root(tmp_path: Path) -> None:
     (tmp_path / "robots").mkdir()
     (tmp_path / "robots" / "broken.toml").write_text("robot = [")
     assert load_resolver(tmp_path)("Robot-2026") is None  # unreadable: nothing maps
+
+
+def test_dropout_window_by_robot_code_bus_name() -> None:
+    """can-dropout-window: the live side looks the window up by robot-code bus name."""
+    slots = RobotSlots(robot_2026())
+    assert slots.dropout_window_ms("DriveTrain") == 35.0
+    assert slots.dropout_window_ms("rio") is None
+    assert slots.dropout_window_ms("Elevator") is None  # no [[bus]] entry: no window

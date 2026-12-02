@@ -315,3 +315,21 @@ def test_no_frames_while_enabled_has_no_frame_rate(tmp_path: Path) -> None:
     result = _run(tmp_path, hoot, _framing((10, 13), (13, 28)))
     assert _row(result, "motor-1", "match")["frame_rate_hz"] is None
     assert _row(result, "motor-2", "match")["frame_rate_hz"] == pytest.approx(125.0)
+
+
+# --- can-dropout-window: the robot file's window reaches derive ------------------------------
+
+
+def test_bus_window_from_the_robot_file(tmp_path: Path) -> None:
+    """A 30 ms silence on a 4 ms rio clock is a gap, unless rio's robot-file window is 35 ms."""
+    devices = [b.Device(f"TalonFX-{i}", 4.0) for i in range(1, 11)]
+    devices[0].silences = [(20.0, 0.030)]
+    hoot = b.Hoot(devices, duration_s=30.0, enabled=[(10.0, 28.0)])
+    framing = _framing((10, 13), (13, 28))
+    plain = _run(tmp_path / "plain", hoot, framing)
+    assert _row(plain, "motor-1", "match")["isolated_gaps"] == 1
+    data = ROBOT.model_dump(by_alias=True)
+    data["bus"] = [{"name": "rio", "hoot": "rio", "dropout_window_ms": 35.0}]
+    windowed = RobotConfig.model_validate(data)
+    result = _run(tmp_path / "windowed", hoot, framing, robot=windowed)
+    assert _row(result, "motor-1", "match")["isolated_gaps"] == 0

@@ -98,7 +98,7 @@ def test_marked_shake_test(page: Any, site: str, robot: FakeRobot) -> None:
     page.fill("#live-mark-input", "FL module")
     page.click("#live-mark-set")
     assert page.inner_text("#live-mark-current") == "marking: FL module"
-    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=2))
+    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=2, MaxAgeMs=48.0))
     line = page.wait_for_selector("#live-log [data-event='dropout']")
     assert line.query_selector("[data-mark='FL module']") is not None
     # Clearing stops marking later events.
@@ -132,8 +132,8 @@ def test_bus_wide_event_names_its_devices(page: Any, site: str, robot: FakeRobot
     watch = _live(page, site)
     robot.run(
         [
-            SetDevice("DriveTrain", "TalonFX-11", Dropouts=1),
-            SetDevice("DriveTrain", "TalonFX-12", Dropouts=1),
+            SetDevice("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0),
+            SetDevice("DriveTrain", "TalonFX-12", Dropouts=1, MaxAgeMs=48.0),
         ]
     )
     line = page.wait_for_selector("#live-log [data-event='bus-dropout']")
@@ -146,7 +146,7 @@ def test_reload_drops_marks(page: Any, site: str, robot: FakeRobot) -> None:
     watch = _live(page, site)
     page.fill("#live-mark-input", "FL module")
     page.press("#live-mark-input", "Enter")
-    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=2))
+    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=2, MaxAgeMs=48.0))
     page.wait_for_selector("#live-log [data-event='dropout']")
     page.reload()
     page.wait_for_selector("[data-bus] .mech[data-device='TalonFX-11']")

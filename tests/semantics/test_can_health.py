@@ -219,3 +219,62 @@ def test_boot_during_enable_only(tmp_path: Path) -> None:
 def test_fault_already_on_at_log_start_is_not_a_reboot(tmp_path: Path) -> None:
     device = b.Device("TalonFX-1", boot_during_enable=[(1.0, 1.0), (1.25, 1.0), (1.5, 0.0)])
     assert _analyse(tmp_path, b.Hoot([device], duration_s=20.0)).reboots == []
+
+
+# --- can-dropout-window: the bus's dropout window -----------------------------------------
+
+
+def _windowed(tmp_path: Path, device: b.Device, window_ms: float = 35.0) -> HootHealth:
+    lake = LakePaths(tmp_path / "lake")
+    others = [b.Device(f"TalonFX-{i}", device.period_ms) for i in range(2, 11)]
+    b.write_hoot(lake, "h1", b.Hoot([device, *others], duration_s=30.0, enabled=[(6.0, 29.0)]))
+    return can_health.analyse_hoot(
+        duckdb.connect(), lake, "h1", dropout_window_us=round(window_ms * 1000)
+    )
+
+
+def test_jitter_under_the_bus_window(tmp_path: Path) -> None:
+    """Spec can-health, "Jitter under the bus window"."""
+    health = _windowed(tmp_path, b.Device("TalonFX-1", 4.0, silences=[(20.0, 0.030)]))
+    assert health.nominal_us["TalonFX-1"] == 4_000
+    assert _gaps(health, "TalonFX-1") == []
+
+
+def test_gap_over_the_bus_window(tmp_path: Path) -> None:
+    """Spec can-health, "Gap over the bus window"."""
+    health = _windowed(tmp_path, b.Device("TalonFX-1", 4.0, silences=[(20.0, 0.040)]))
+    (gap,) = _gaps(health, "TalonFX-1")
+    assert (gap.end_us - gap.start_us, gap.missed) == (40_000, 9)
+
+
+def test_slow_device_on_a_windowed_bus(tmp_path: Path) -> None:
+    """Spec can-health, "Slow device on a windowed bus": 2.5 periods beats the window."""
+    slow = b.Device("TalonFX-1", 20.0, intervals_ms=[20.0] * 9 + [45.0])  # a 45 ms interval
+    health = _windowed(tmp_path, slow)
+    assert health.nominal_us["TalonFX-1"] == 20_000
+    assert _gaps(health, "TalonFX-1") == []
+
+
+def test_short_whole_bus_stall_on_a_windowed_bus(tmp_path: Path) -> None:
+    """Spec can-health, "Short whole-bus stall on a windowed bus": the 4 ms devices' 30 ms
+    silences are under the window, but they still make the slow device's gap bus-wide."""
+    lake = LakePaths(tmp_path / "lake")
+    fast = [b.Device(f"TalonFX-{i}", 4.0, silences=[(20.002, 0.028)]) for i in range(2, 11)]
+    slow = b.Device("CANcoder-1", 20.0, silences=[(20.0, 0.050)])
+    b.write_hoot(lake, "h1", b.Hoot([slow, *fast], duration_s=30.0, enabled=[(6.0, 29.0)]))
+    health = can_health.analyse_hoot(duckdb.connect(), lake, "h1", dropout_window_us=35_000)
+    (gap,) = health.gaps
+    assert (gap.device, gap.end_us - gap.start_us, gap.bus_wide) == ("CANcoder-1", 60_000, True)
+    assert health.bus_gaps == [(gap.start_us, gap.end_us)]
+
+
+def test_trailing_gap_under_the_bus_window(tmp_path: Path) -> None:
+    """A device stopping 30 ms before the hoot's last frame: under a 35 ms window, no gap."""
+    devices = [b.Device(f"TalonFX-{i}", 4.0, stop_s=24.0) for i in range(1, 11)]
+    devices[0].stop_s = 23.97
+    lake = LakePaths(tmp_path / "lake")
+    b.write_hoot(lake, "h1", b.Hoot(devices, duration_s=24.0, enabled=[(6.0, 29.0)]))
+    plain = can_health.analyse_hoot(duckdb.connect(), lake, "h1")
+    assert len(_gaps(plain, "TalonFX-1")) == 1  # 30 ms is a gap at 2.5 x 4 ms
+    windowed = can_health.analyse_hoot(duckdb.connect(), lake, "h1", dropout_window_us=35_000)
+    assert _gaps(windowed, "TalonFX-1") == []
