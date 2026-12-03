@@ -1,6 +1,6 @@
 # Live CAN health
 
-**Status: experimental.** Live CAN needs robot code that publishes CAN health ([below](#adding-it-to-robot-code)), and it can report false dropouts on fast buses: on our robot's CANivore, with signals at 250 Hz, gaps under 15 ms were counted as dropouts. Until a per-bus dropout window ([#66](https://github.com/IgniteRobotics/flashpoint/issues/66)) lands and the pit check on a real robot passes, treat a lone dropout on a fast bus with suspicion and confirm it in Replay's CAN health.
+**Status: experimental.** Live CAN needs robot code that publishes CAN health ([below](#adding-it-to-robot-code)), and it can report false dropouts on fast buses: on our robot's CANivore, with signals at 250 Hz, gaps under 15 ms were counted as dropouts. A [dropout window](../reference/config/robots.md#the-dropout-window) on that bus in the robot file hides them. Until the pit check on a real robot passes, treat a lone dropout on a fast bus with suspicion and confirm it in Replay's CAN health.
 
 The **Live CAN** view shows, while you work on the robot, which CTRE device dropped out, rebooted or faulted, and whether it was one device or the whole bus. Use it to find loose CAN and power connectors:
 
@@ -46,7 +46,7 @@ public void robotPeriodic() {
 }
 ```
 
-- For each device, pass the signal to watch. Pick one updated at **50 Hz or faster** (position or velocity on a motor, position on a CANcoder, yaw on a Pigeon 2): a dropout counts when that signal is older than 2.5 of its own update periods, so a slow signal only catches long dropouts.
+- For each device, pass the signal to watch. Pick one updated at **50 Hz or faster** (position or velocity on a motor, position on a CANcoder, yaw on a Pigeon 2): a dropout counts when that signal is older than 2.5 of its own update periods, so a slow signal only catches long dropouts. Robot code always counts at 2.5 periods; on a fast bus, set a [dropout window](../reference/config/robots.md#the-dropout-window) in the robot file, and Flashpoint ignores the shorter ones.
 - The sample has `add` for TalonFX, CANcoder and Pigeon 2 only. For another CTRE device (a CANdle, CANrange or TalonFXS), add an `add` overload in your copy, or its slot in your robot file shows MISSING.
 - `periodic()` refreshes every watched signal once per loop with one `BaseStatusSignal.refreshAll` call per bus, keeps the totals, and publishes every 5 loops (100 ms, NetworkTables' own rate). Bus status is read every half second.
 

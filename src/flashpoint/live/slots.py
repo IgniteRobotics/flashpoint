@@ -12,11 +12,16 @@ class RobotSlots:
         self.config = config
         self.robot = config.robot
         self._hoot = {b.name: b.hoot for b in config.buses}
+        self._window = {b.name: b.dropout_window_ms for b in config.buses}
 
     def slot_for(self, bus: str, model: str, can_id: int) -> SlotInfo | None:
         # A bus missing from [[bus]] is tried as a hoot bus name ("rio", "canivore").
         slot = self.config.slot_for(self._hoot.get(bus, bus), model, can_id)
         return SlotInfo(slot.id, slot.role, slot.subsystem) if slot else None
+
+    def dropout_window_ms(self, bus: str) -> float | None:
+        """The bus's dropout window by robot-code name; a bus with no `[[bus]]` entry has none."""
+        return self._window.get(bus)
 
     def missing(self, reported: set[tuple[str, str, int]]) -> list[MissingSlot]:
         found = {info.id for key in reported if (info := self.slot_for(*key)) is not None}

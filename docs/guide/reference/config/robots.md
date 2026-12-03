@@ -35,6 +35,7 @@ role = "gyro"
 [[bus]]                    # optional: the robot code's name for a bus, tied to its hoot bus
 name = "DriveTrain"
 hoot = "canivore"
+dropout_window_ms = 35     # optional: ignore dropouts and frame gaps shorter than this
 
 [[signal]]                 # optional: a NetworkTables or wpilog value to bring in
 id = "intake-at-extension-setpoint"
@@ -80,8 +81,22 @@ slots = ["drive-fl", "drive-fr", "drive-bl", "drive-br"]
 |---|---|
 | `name` | The bus name your robot code uses, such as `DriveTrain` |
 | `hoot` | The hoot bus it is: `rio`, `canivore`, or a CANivore's hex id |
+| `dropout_window_ms` | Optional. The shortest silence, in milliseconds, that counts as a dropout on this bus. A number greater than 0; leave it out for none |
 
 [CAN bus status](../../robot-side/bus-status.md) and [Live CAN](../../how-to/live-can-health.md) name buses the way robot code does. This table ties those names to the hoot's. Bus names must be unique.
+
+### The dropout window
+
+A device drops out when its signal is late by more than 2.5 of its own update periods. On a fast bus that's very short: a CANivore with signals at 250 Hz counts a 10 ms delay as a dropout, and normal timing jitter crosses that. `dropout_window_ms` sets a floor for one bus. A silence counts only when it's at least 2.5 periods **and** at least the window. Ignite's 2026 robot uses 35 ms on its CANivore, the value tested with the robot disabled and untouched.
+
+The window applies in two places, so they agree:
+
+- **Live CAN** ignores a dropout shorter than the window: it isn't an event and isn't in the device's totals. Live CAN reads robot files when `flashpoint serve` starts, so restart `serve` after an edit.
+- **CAN health after the match** (Replay's CAN markers, History's CAN gaps) ignores a frame gap shorter than the window. It applies when the session is derived again: run `flashpoint derive --all`.
+
+Short silences still count when Flashpoint decides whether the whole bus dropped. When most of a bus goes quiet at once, that's one bus-wide dropout, even if only one device's silence reached the window, and it isn't charged to any device. When every silence in it is under the window, it's ignored.
+
+What it costs: a real dropout shorter than the window is hidden too. Keep it as small as the jitter allows, and leave slow buses (the roboRIO's, at 50–100 Hz) without one.
 
 ## `[[signal]]`: a value from the log
 

@@ -1,10 +1,12 @@
 """Robot configuration: which device fills which role (slot) on which robot, plus the
 NetworkTables signals it publishes, named relative to its season's roots."""
 
+import math
 import re
 import tomllib
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -68,11 +70,27 @@ class Bus(BaseModel):
 
     name: str = Field(min_length=1)
     hoot: str  # "rio", "canivore" (any CANivore), or a specific 32-hex CANivore id
+    # The shortest silence that counts as a dropout or frame gap on this bus; None: plain 2.5x.
+    dropout_window_ms: float | None = None
 
     @field_validator("hoot")
     @classmethod
     def _hoot(cls, value: str) -> str:
         return _check_bus(value)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _window(cls, data: Any) -> Any:
+        # Checked on the raw value so the error names the bus (and "35" or true are refused).
+        if isinstance(data, dict) and data.get("dropout_window_ms") is not None:
+            value = data["dropout_window_ms"]
+            number = isinstance(value, int | float) and not isinstance(value, bool)
+            if not (number and math.isfinite(value) and value > 0):
+                raise ValueError(
+                    f"bus {data.get('name')!r}: dropout_window_ms must be a number of"
+                    f" milliseconds greater than 0, not {value!r}"
+                )
+        return data
 
 
 class SeasonRoots(BaseModel):
@@ -165,11 +183,21 @@ class RobotConfig(BaseModel):
             raise ValueError(f"duplicate bus names {duplicates}")
         return self
 
-    def bus_name_for(self, hoot_bus: str) -> str | None:
-        """The robot-code name of a hoot's bus; an exact CANivore id beats `canivore`."""
+    def bus_for(self, hoot_bus: str) -> Bus | None:
+        """The `[[bus]]` entry for a hoot's bus; an exact CANivore id beats `canivore`."""
         matches = [b for b in self.buses if _bus_matches(b.hoot, hoot_bus)]
         matches.sort(key=lambda b: b.hoot == "canivore")
-        return matches[0].name if matches else None
+        return matches[0] if matches else None
+
+    def bus_name_for(self, hoot_bus: str) -> str | None:
+        """The robot-code name of a hoot's bus."""
+        bus = self.bus_for(hoot_bus)
+        return bus.name if bus else None
+
+    def dropout_window_ms_for(self, hoot_bus: str) -> float | None:
+        """A hoot bus's dropout window, through the same mapping as its name."""
+        bus = self.bus_for(hoot_bus)
+        return bus.dropout_window_ms if bus else None
 
     @model_validator(mode="after")
     def _unique_signals(self) -> "RobotConfig":

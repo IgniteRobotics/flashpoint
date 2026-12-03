@@ -47,6 +47,8 @@ class SlotMap(Protocol):
 
     def slot_for(self, bus: str, model: str, can_id: int) -> SlotInfo | None: ...
 
+    def dropout_window_ms(self, bus: str) -> float | None: ...
+
     def missing(self, reported: set[tuple[str, str, int]]) -> list[MissingSlot]: ...
 
 
@@ -275,6 +277,12 @@ class Detector:
                 return True
         return False
 
+    def _under_window(self, bus: str, age: float | None) -> bool:
+        """A rise shorter than the bus's dropout window is jitter: no isolated event and no total
+        (it still counts in the bus-wide check). A rise without a valid age is kept."""
+        window = self._slots.dropout_window_ms(bus) if self._slots is not None else None
+        return window is not None and age is not None and age < window
+
     def _rebaseline(
         self,
         devices: dict[tuple[str, str], dict[str, Any]],
@@ -292,7 +300,10 @@ class Detector:
         for bus_name, rises in dropped.items():
             reporting = sum(1 for d in self.devices.values() if d.bus == bus_name)
             others = reporting - 1
+            # Every rise counts towards bus-wide; the bus's window then decides what's recorded.
             if others > 0 and (len(rises) - 1) >= BUS_WIDE_SHARE * others:
+                if all(self._under_window(bus_name, age) for _, _, age in rises):
+                    continue  # the whole bus jittered: nothing to record
                 bus = self.buses.setdefault(bus_name, BusState(bus_name))
                 bus.bus_dropouts += 1
                 bus.last_bus_dropout = at
@@ -310,6 +321,8 @@ class Detector:
                 )
                 continue
             for device, count, age in rises:
+                if self._under_window(bus_name, age):
+                    continue
                 device.dropouts += count
                 device.last_dropout = at
                 events.append(

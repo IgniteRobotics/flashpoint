@@ -118,9 +118,10 @@ def test_rows_are_deterministic(derived_corpus_lake: LakePaths, tables: dict[str
 
 # Isolated gaps per Q7 slot (match phase) before frame rates were recorded (2026-11-25).
 Q7_GAPS = {
-    "drive-bl": 3, "drive-br": 4, "drive-fl": 3, "drive-fr": 3, "encoder-bl": 0,
-    "encoder-br": 0, "encoder-fl": 0, "encoder-fr": 0, "gyro": 2, "steer-bl": 1,
-    "steer-br": 3, "steer-fl": 3, "steer-fr": 2, "flywheel-left-follower": 0,
+    # CANivore (DriveTrain): every isolated gap was under its 35 ms dropout window (#66).
+    "drive-bl": 0, "drive-br": 0, "drive-fl": 0, "drive-fr": 0, "encoder-bl": 0,
+    "encoder-br": 0, "encoder-fl": 0, "encoder-fr": 0, "gyro": 0, "steer-bl": 0,
+    "steer-br": 0, "steer-fl": 0, "steer-fr": 0, "flywheel-left-follower": 0,
     "flywheel-left-leader": 0, "flywheel-right": 0, "hood": 2, "indexer-accelerator": 2,
     "indexer-main": 0, "intake-extension": 0, "intake-roller": 0, "intake-roller-follower": 1,
 }  # fmt: skip

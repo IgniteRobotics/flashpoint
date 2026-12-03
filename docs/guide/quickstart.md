@@ -24,7 +24,7 @@ Stop the app with Ctrl-C.
 
 ## Try it with sample logs
 
-No logs yet? Try Flashpoint on one real match from team 6829's 2026 season: qualification match 7 at the Georgia district championship, a full match with the robot enabled throughout. The bundle is 55.4 MB, with SHA-256 `20ecfd9e3e4c8cdef14c26e80d75735cab048759e52565636a99987f79a8f96c`.
+No logs yet? Try Flashpoint on one real match from team 6829's 2026 season: qualification match 7 at the Georgia district championship, a full match with the robot enabled throughout. The bundle is 55.4 MB, with SHA-256 `e6e623a225c24f841279e858b6ab97e6119bbf647a3e70819d510948e1bfdd5a`.
 
 It uses its own configuration and its own lake inside the bundle's folder, so your configuration and lake aren't touched. Install Flashpoint first ([Install](install/index.md)), then, in an empty folder:
 
@@ -32,7 +32,7 @@ It uses its own configuration and its own lake inside the bundle's folder, so yo
 
     ```sh
     curl -LO https://github.com/IgniteRobotics/flashpoint/releases/download/samples-v1/flashpoint-sample-1.zip
-    echo "20ecfd9e3e4c8cdef14c26e80d75735cab048759e52565636a99987f79a8f96c  flashpoint-sample-1.zip" | shasum -a 256 -c -
+    echo "e6e623a225c24f841279e858b6ab97e6119bbf647a3e70819d510948e1bfdd5a  flashpoint-sample-1.zip" | shasum -a 256 -c -
     unzip -q flashpoint-sample-1.zip -d flashpoint-sample
     cd flashpoint-sample
     FLASHPOINT_CONFIG="$PWD/config" flashpoint ingest --lake "$PWD/lake" logs/
@@ -43,7 +43,7 @@ It uses its own configuration and its own lake inside the bundle's folder, so yo
 
     ```powershell
     Invoke-WebRequest https://github.com/IgniteRobotics/flashpoint/releases/download/samples-v1/flashpoint-sample-1.zip -OutFile flashpoint-sample-1.zip
-    (Get-FileHash flashpoint-sample-1.zip -Algorithm SHA256).Hash -eq "20ecfd9e3e4c8cdef14c26e80d75735cab048759e52565636a99987f79a8f96c"
+    (Get-FileHash flashpoint-sample-1.zip -Algorithm SHA256).Hash -eq "e6e623a225c24f841279e858b6ab97e6119bbf647a3e70819d510948e1bfdd5a"
     Expand-Archive flashpoint-sample-1.zip -DestinationPath flashpoint-sample
     cd flashpoint-sample
     $env:FLASHPOINT_CONFIG = "$PWD\config"
