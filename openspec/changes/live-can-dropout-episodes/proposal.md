@@ -2,7 +2,7 @@
 
 Live CAN treats every dropout the same way. One stale loop and a harness that drops a device a quarter of the time both show as a DROPPED card for 5 seconds and one log line per update. In a shake test the pit crew has to count lines to tell a loose connector from noise, a device that keeps dropping fills the 500-line log in minutes, and the cards show only a total. (Issue #125.)
 
-This follows Live CAN health (docs/rewrite/06-roadmap.md, a follow-up to P4 and CAN health). It is stacked on `can-dropout-window` (#66), which filters out jitter first.
+This follows Live CAN health (docs/rewrite/06-roadmap.md, a follow-up to P4 and CAN health). It builds on `can-dropout-window` (#66, merged in #143), which filters out jitter first.
 
 ## What Changes
 
@@ -14,7 +14,7 @@ This follows Live CAN health (docs/rewrite/06-roadmap.md, a follow-up to P4 and 
 - **Share of time dropped.** Live has no frame counts, so "%" is silent time: each dropout update adds its `MaxAgeMs`, capped at the time since the previous update. The robot side doesn't change.
 - **Events.** An episode logs one line when it starts, one when it becomes sustained, and one when it ends (duration, dropouts, share, worst age). Dropouts inside an open episode fold into it.
 - **Cards.** New INTERMITTENT and SUSTAINED states, and DROPPED moves to the warn colour (DROPPED < INTERMITTENT < SUSTAINED). Cards in an episode are highlighted. Each card shows its share of time dropped (now and since connecting), its worst age and its last dropout. A device that has dropped since connecting stays marked. Bus panels gain episode pills and a share.
-- **Thresholds per bus in the robot file.** Optional `[[bus]]` keys `episode_window_s`, `intermittent_dropouts` and `sustained_percent`. Live CAN reads robot files each time its connection opens, so an edit applies without restarting `serve`. Today they're read once at startup, which also breaks #66's "applies on reconnect".
+- **Thresholds per bus in the robot file.** Optional `[[bus]]` keys `episode_window_s`, `intermittent_dropouts` and `sustained_percent`. Live CAN reads robot files each time its connection opens, so an edit applies without restarting `serve`. Today they're read once at startup, so #66's guide says to restart `serve`; this change replaces that advice.
 - **Docs and screenshots.** Updated: the Live CAN view reference, the how-to ("Reading a shake test"), and the robot-file reference. A new sustained-episode screenshot, and the Live CAN screenshot and animation re-captured. The fake robot's `shake` scenario gains an intermittent and a sustained device.
 
 ## Non-goals
@@ -42,5 +42,5 @@ None.
 - `web/static/views/live-can.js`, `shell.css`.
 - `docs/guide/reference/views/live-can.md`, `docs/guide/how-to/live-can-health.md`, `docs/guide/reference/config/robots.md`, `docs/media-manifest.toml`, `tools/docs-media.py`.
 - No contract, lake schema or robot-code change.
-- Merges after #66. `live-can-bus-logs` (#67) also modifies "Live CAN view", so whichever archives second re-syncs it.
+- Archives after `can-dropout-window` (#66, merged). `live-can-bus-logs` (#67) also modifies "Live CAN view", so whichever archives second re-syncs it.
 - Pitfalls: fixes none. It keeps #14/#38 avoided: windows use server receive time, never robot timestamps.

@@ -11,7 +11,7 @@ A device SHALL open an episode at the first update at which its window holds at 
 
 An episode SHALL end at the first update received at least one episode window after the device's latest dropout update. The service SHALL then record one end event carrying the episode's level, its duration (from its first to its last dropout update), its dropout updates, its share of time dropped over that duration, and its oldest `MaxAgeMs`.
 
-Bus-wide dropouts SHALL be judged the same way per bus, with an update holding a bus-wide dropout as the bus's dropout update and the oldest age in it as its `MaxAgeMs`. A bus episode SHALL NOT open an episode for any device in it.
+Bus-wide dropouts SHALL be judged the same way per bus, with an update in which a bus-wide dropout was recorded as the bus's dropout update and the oldest age in it as its `MaxAgeMs`. A bus-wide group that was not recorded, because every rise in it was under the bus's dropout window (see "Isolated and bus-wide dropouts"), SHALL NOT be a dropout update for the bus or for any device in it. A bus episode SHALL NOT open an episode for any device in it.
 
 Episodes and windows SHALL use only server receive time, never robot timestamps. A robot code restart SHALL NOT end or open an episode by itself.
 
@@ -43,6 +43,10 @@ Episodes and windows SHALL use only server receive time, never robot timestamps.
 - **WHEN** the fake robot, updating every 100 ms, raises `drive-fl`'s `Dropouts` with `MaxAgeMs` 100 in the three updates right after its baseline
 - **THEN** a sustained episode event is shown at the third update, because the device has been silent for all of the time it has been watched
 
+#### Scenario: Whole-bus jitter opens no bus episode
+- **WHEN** `DriveTrain` has a 35 ms dropout window, and in three updates within 5 seconds five of eight `DriveTrain` devices rise together, each with `MaxAgeMs` 15
+- **THEN** no episode event is shown for the `DriveTrain` bus or any of its devices
+
 #### Scenario: Missing age still counts
 - **WHEN** the fake robot raises `drive-fl`'s `Dropouts` at 0 s, 1 s and 2 s with no valid `MaxAgeMs`
 - **THEN** an intermittent episode event is shown at 2 s with a share of time dropped of 0 %
@@ -59,7 +63,7 @@ Episodes and windows SHALL use only server receive time, never robot timestamps.
 
 ### Requirement: Live events
 The service SHALL compare each device's and bus's values with its previous update and record an event when:
-- **dropout:** a device's `Dropouts` rose, carrying how many it rose by and the device's `MaxAgeMs`. When the robot configuration sets a dropout window for the device's bus (see `robot-config`), a rise whose `MaxAgeMs` is under the window SHALL NOT be an event, SHALL NOT count in the device's totals, and SHALL NOT count towards a bus-wide dropout. A rise without a valid `MaxAgeMs` SHALL be kept. While the device has an open dropout episode (see "Dropout episodes"), a kept rise SHALL count in the device's totals and in the episode, and SHALL NOT be recorded as a separate dropout event; likewise a bus-wide dropout while its bus has an open episode;
+- **dropout:** a device's `Dropouts` rose, carrying how many it rose by and the device's `MaxAgeMs`. When the robot configuration sets a dropout window for the device's bus (see `robot-config`), a rise whose `MaxAgeMs` is under the window SHALL NOT be an isolated dropout event and SHALL NOT count in the device's totals, but SHALL still count in the bus-wide check (see "Isolated and bus-wide dropouts"). A rise without a valid `MaxAgeMs` SHALL be kept. While the device has an open dropout episode (see "Dropout episodes"), a kept rise SHALL count in the device's totals and in the episode, and SHALL NOT be recorded as a separate dropout event; likewise a recorded bus-wide dropout while its bus has an open episode;
 - **disconnected / reconnected:** a device's `Connected` changed;
 - **reboot:** a device's `Resets` rose;
 - **fault:** a fault bit was set in a device's `Faults` that was clear in its previous update;
