@@ -23,7 +23,7 @@ EPISODE_KINDS = ("episode-start", "episode-escalate", "episode-end")
 
 def _block(name: str) -> str:
     """The body of `const NAME = { ... };` in live-can.js."""
-    match = re.search(rf"const {name} = \{{(.*?)\n  \}};", VIEW.read_text(), re.S)
+    match = re.search(rf"const {name} = \{{(.*?)\n  \}};", VIEW.read_text(encoding="utf-8"), re.S)
     assert match, f"no const {name} in live-can.js"
     return match.group(1)
 
@@ -39,7 +39,7 @@ def _keys(name: str) -> list[str]:
 
 @pytest.mark.parametrize("block", ["STATES", "BUS_PILLS", "VERBS"])
 def test_every_label_is_in_the_reference(block: str) -> None:
-    page = REFERENCE.read_text()
+    page = REFERENCE.read_text(encoding="utf-8")
     words = _words(block)
     assert words, block
     missing = [w for w in words if not re.search(rf"\b{re.escape(w)}\b", page)]
@@ -52,16 +52,16 @@ def test_episode_states_and_kinds_are_in_the_view() -> None:
 
 
 def test_reference_shows_the_episode_screenshot() -> None:
-    assert "assets/media/live-can-episode.png" in REFERENCE.read_text()
+    assert "assets/media/live-can-episode.png" in REFERENCE.read_text(encoding="utf-8")
 
 
 def test_dropped_is_no_longer_the_fault_colour() -> None:
-    page = REFERENCE.read_text()
+    page = REFERENCE.read_text(encoding="utf-8")
     assert not re.search(r"DISCONNECTED, DROPPED and REBOOTED use the FAULT", page)
 
 
 def test_reference_states_the_default_thresholds() -> None:
-    page = REFERENCE.read_text()
+    page = REFERENCE.read_text(encoding="utf-8")
     assert f"{DEFAULT_EPISODE_WINDOW_S:g} seconds" in page
     assert f"{DEFAULT_INTERMITTENT_DROPOUTS} dropout updates" in page
     assert f"{DEFAULT_SUSTAINED_PERCENT:g} %" in page
@@ -76,7 +76,11 @@ def test_reference_states_the_default_thresholds() -> None:
     ],
 )
 def test_robot_file_reference_states_each_default(key: str, default: str) -> None:
-    rows = [line for line in ROBOTS.read_text().splitlines() if line.startswith(f"| `{key}` |")]
+    rows = [
+        line
+        for line in ROBOTS.read_text(encoding="utf-8").splitlines()
+        if line.startswith(f"| `{key}` |")
+    ]
     assert len(rows) == 1, key
     assert re.search(rf"\b{default} when absent\b", rows[0]), rows[0]
 
@@ -86,6 +90,6 @@ def test_no_page_says_to_restart_serve_for_a_robot_file_edit() -> None:
     found = [
         str(path.relative_to(GUIDE))
         for path in GUIDE.rglob("*.md")
-        if re.search(r"restart `serve` after an edit", path.read_text(), re.I)
+        if re.search(r"restart `serve` after an edit", path.read_text(encoding="utf-8"), re.I)
     ]
     assert found == []
