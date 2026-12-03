@@ -50,3 +50,4 @@
 - [x] 7.2 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`), `ruff check .`, `ruff format --check`, `mypy src tests tools` and `openspec validate live-can-dropout-episodes --strict`; verify all pass
   Done 2026-12-02: 2159 passed + 3 skipped (default), 280 passed (browser), 126 passed + 3 skipped (corpus); ruff, ruff format, mypy src tests tools, openspec validate --strict clean.
 - [ ] 7.3 [HUMAN] At the pit, with Robot-2026 publishing and #66's DriveTrain window set: a disabled, untouched minute shows no episode; wiggling one harness gives INTERMITTENT, then SUSTAINED when held loose; the card stats look believable. Tune the defaults in the robot file if needed and record the values and findings on #125
+  Open at archive (2026-12-03): tracked on #13, "At the robot".
