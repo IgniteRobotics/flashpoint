@@ -4,7 +4,8 @@
   Done 2026-12-02: #66 merged as #143 (35b770f); branch rebased onto it (78af0bc).
 - [x] 1.2 Re-copy #66's final "Live events" text into this change's MODIFIED "Live events" block if #66 changed it during apply, keeping only the fold sentence and the "Dropouts fold into an open episode" scenario as this change's additions; verify with a diff against `openspec/specs/live-can-health/spec.md` (or #66's delta if not yet archived)
   Done 2026-12-02: the dropout bullet now has the merged bus-wide-first wording; "Dropout episodes" counts only recorded bus-wide dropouts, plus the scenario "Whole-bus jitter opens no bus episode".
-- [ ] 1.3 File a follow-up issue "After-match CAN health: % frames lost and dropout episodes" (Replay/History, from hoot frame counts), labelled `enhancement`, linked from #125; verify the issue exists and is linked
+- [x] 1.3 File a follow-up issue "After-match CAN health: % frames lost and dropout episodes" (Replay/History, from hoot frame counts), labelled `enhancement`, linked from #125; verify the issue exists and is linked
+  Done 2026-12-02: #144, labelled `enhancement`, linked from #125 in a comment.
 
 ## 2. Episode thresholds in the robot file
 
@@ -29,6 +30,7 @@
 - [x] 5.1 Test first (browser marker): in `tests/web/test_browser_live.py`, add "Sustained device highlighted", "Lone dropout is a warning", "Earlier dropout stays marked" and "Episode lines in the log" against the fake robot; verify they fail
 - [x] 5.2 In `web/static/views/live-can.js` and `shell.css`, add the SUSTAINED and INTERMITTENT states, move DROPPED to warn, add the `.mech--episode` highlight and the `data-dropped-since` mark, the card stats (share now, share since connecting, worst age, last dropout), the bus episode pills and share, and the episode event lines (D-f); verify 5.1 passes, the existing live browser tests pass, and `pre-commit run --all-files` (biome) is clean
 - [ ] 5.3 Check the layout at 1280 px and at phone width with 13 DriveTrain cards: no card overflow, no header wrap; verify with a browser screenshot attached to the PR
+  Checked 2026-12-02 (13 DriveTrain cards, 1280 px and 390 px: no card overflow, no page scroll, bus title rows don't wrap); screenshots in ~/flashpoint-research/2026-12-02-live-can-episodes/. Open: attach them to the PR.
 
 ## 6. Fake robot, docs and screenshots
 
@@ -39,10 +41,12 @@
 - [x] 6.5 Test first: a docs drift test that every `STATES` key and episode event kind in `live-can.js` appears in the Live CAN view reference ("Reference matches the view"), and the threshold defaults in the guide match the code constants; verify it fails before 6.2–6.4 and passes after
 - [x] 6.6 Add the `live-can-episode` screenshot to `docs/media-manifest.toml` (alt "Live CAN view: a device in a sustained dropout episode, highlighted, with its share of time dropped") and the `live-can-episode` step to `tools/docs-media.py`, waiting for `.mech[data-state='sustained']`; update the `live-can` alt text to name episodes; verify `pytest tests/tools/test_docs_media.py` passes and `docs-media.py placeholders` writes the new file
 - [ ] 6.7 Run `tools/docs-media.py capture` locally (with `env -u NODE_OPTIONS`) and check `live-can.png`, `live-can-episode.png` and `flow-live-can` show lone, intermittent and sustained cards and episode lines; verify by viewing the images, attaching them to the PR, and checking the animation stays within 20 s and 3 MB
-- [ ] 6.8 Build the docs site strictly and run `docs-media.py check-site`; verify both pass
+  Captured 2026-12-02: 16 of 16; live-can.png shows lone + INTERMITTENT + EPISODE line, live-can-episode.png SUSTAINED + EPISODE/NOW SUSTAINED/EPISODE END lines, flow-live-can 7.6 s, GIF 2.4 MB. The shake step now holds the first dropout when paced (the flow measured 5.9 s of the 6 s minimum). Open: attach them to the PR.
+- [x] 6.8 Build the docs site strictly and run `docs-media.py check-site`; verify both pass
 
 ## 7. Wrap-up
 
-- [ ] 7.1 Update `docs/rewrite/06-roadmap.md`'s Live CAN health section with one line on dropout episodes and the per-bus thresholds (and D-h, robot files read per connection); verify `pytest tests/test_docs.py` still passes
-- [ ] 7.2 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`), `ruff check .`, `ruff format --check`, `mypy src tests tools` and `openspec validate live-can-dropout-episodes --strict`; verify all pass
+- [x] 7.1 Update `docs/rewrite/06-roadmap.md`'s Live CAN health section with one line on dropout episodes and the per-bus thresholds (and D-h, robot files read per connection); verify `pytest tests/test_docs.py` still passes
+- [x] 7.2 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`), `ruff check .`, `ruff format --check`, `mypy src tests tools` and `openspec validate live-can-dropout-episodes --strict`; verify all pass
+  Done 2026-12-02: 2159 passed + 3 skipped (default), 280 passed (browser), 126 passed + 3 skipped (corpus); ruff, ruff format, mypy src tests tools, openspec validate --strict clean.
 - [ ] 7.3 [HUMAN] At the pit, with Robot-2026 publishing and #66's DriveTrain window set: a disabled, untouched minute shows no episode; wiggling one harness gives INTERMITTENT, then SUSTAINED when held loose; the card stats look believable. Tune the defaults in the robot file if needed and record the values and findings on #125

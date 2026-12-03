@@ -513,8 +513,12 @@ def _pick_motor(page: Any, shot: dict[str, Any], pace: bool = False) -> None:
     _press(page, _target(page, "#rows tr button", shot), pace)
 
 
-def _shake(page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
+def _shake(page: Any, _shot: dict[str, Any], pace: bool = False) -> None:
     page.wait_for_selector(DROPOUT, timeout=LIVE_WAIT_MS)
+    if pace:
+        # The first dropout can arrive within a second: hold it, so the flow is long enough to
+        # follow (it measured 5.9 s of the 6 s minimum without this).
+        page.wait_for_timeout(STEP_PAUSE_MS)
     page.wait_for_selector(EPISODE_CARD, timeout=LIVE_WAIT_MS)
 
 

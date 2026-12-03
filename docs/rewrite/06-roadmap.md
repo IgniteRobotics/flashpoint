@@ -155,6 +155,7 @@ Split out of Live & Pit views so the pit crew gets live feedback during shake te
 - **Robot side:** robot code publishes running totals per CTRE device over NetworkTables under `/Flashpoint/Live/CANHealth/` (dropouts, worst signal age, resets, fault bits, lowest supply voltage), plus bus status and `Enabled`. Totals, so a 40 ms dropout still counts over a link that updates about every 100 ms. This repo carries the contract, a guide and a suggested Java sample; the robot change is a Robot-2026 PR.
 - **Laptop side:** one NetworkTables connection in `serve`, events from what changed between updates, the `can-health` sibling rule (isolated vs bus-wide), and a Live CAN view with marks.
 - **Live only:** nothing written to the lake. The Pit board can use its results later.
+- **Dropout episodes** (`live-can-dropout-episodes`, [#125](https://github.com/IgniteRobotics/flashpoint/issues/125)): repeated dropouts on a device or bus over a rolling window read INTERMITTENT, and SUSTAINED once it is silent for a set share of the window (silent time from `MaxAgeMs`, no frame counts). Thresholds are per `[[bus]]` in the robot file, and Live CAN reads robot files each time its connection opens, so an edit needs no `serve` restart.
 
 ### Live import updates (M, follow-up to P3 and P4)
 > **Tracking:** [#23](https://github.com/IgniteRobotics/flashpoint/issues/23) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).
