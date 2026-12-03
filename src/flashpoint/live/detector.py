@@ -252,6 +252,9 @@ class Detector:
         self.enabled: bool | None = None
         self._last_restart: float | None = None
         self._last_at: float | None = None
+        # Topic names parsed once: every update carries the whole tree (~200 names for 30
+        # devices), and parsing them was most of an update's time.
+        self._topics: dict[str, contract.Topic | None] = {}
 
     def thresholds(self, bus: str) -> Thresholds:
         """The bus's dropout window and episode thresholds from the robot file, or defaults."""
@@ -295,7 +298,10 @@ class Detector:
         devices: dict[tuple[str, str], dict[str, Any]] = {}
         buses: dict[str, dict[str, Any]] = {}
         for name, (type_string, value) in snapshot.items():
-            topic = contract.parse_topic(name)
+            if name in self._topics:
+                topic = self._topics[name]
+            else:
+                topic = self._topics[name] = contract.parse_topic(name)
             if isinstance(topic, contract.DeviceTopic):
                 key = (topic.bus, contract.device_name(topic.model, topic.can_id))
                 device = self.devices.get(key)

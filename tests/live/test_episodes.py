@@ -414,7 +414,9 @@ def test_bus_view_share_and_episode() -> None:
     assert bus["share_window"] == pytest.approx(0.3 / 5)
 
 
-UPDATE_BUDGET_S = 0.001
+# The 40-device worst case's budget (test_detector.py): 1 ms measured 1.44 ms on a CI runner,
+# about 3x slower than a laptop (post-freeze edit, approved by Josh 2026-12-03).
+UPDATE_BUDGET_S = 0.005
 
 
 def test_thirty_device_update_is_fast() -> None:
