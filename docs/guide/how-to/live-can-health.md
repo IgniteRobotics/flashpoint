@@ -70,7 +70,7 @@ public void robotPeriodic() {
 3. Open the **LIVE CAN** tab. It connects to the robot while the view is open. Wait for the pill to read **CONNECTED**.
 4. Type what you're about to do in **MARK** ("now wiggling: FL module") and press Enter or **SET**. Every event after that carries the mark until you change it or press **CLEAR**.
 5. For a shake test, keep the robot disabled and wiggle one harness at a time, changing the mark as you go. For a drive test, enable and drive hard.
-6. Watch the device cards and the **EVENTS** log. A device that dropped shows **DROPPED** for 5 seconds, and the log gets a **DROPOUT** line with the mark.
+6. Watch the device cards and the **EVENTS** log. A device that dropped shows **DROPPED** for 5 seconds, and the log gets a **DROPOUT** line with the mark. A device that keeps dropping shows **INTERMITTENT** or **SUSTAINED** ([reading a shake test](#reading-a-shake-test)).
 7. Confirm what you found after the match in Replay's CAN health, from the hoot logs.
 
 Marks and the event log stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.
@@ -83,6 +83,23 @@ Marks and the event log stay in your browser only: reloading the page clears the
 - No robot to hand? The fake robot (below) makes a device drop out every few seconds, so you can see what a dropout looks like.
 
 Every state, pill and event is described in the [Live CAN view reference](../reference/views/live-can.md).
+
+### Reading a shake test
+
+Set the mark **before** you wiggle a harness. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the **EPISODE** and **EPISODE END** lines is the one that was set when they happened.
+
+| You see | It means | Next |
+|---|---|---|
+| One **DROPOUT**, card **DROPPED** (WARN colour) and back to **OK** | A lone dropout. On a fast bus it can be timing noise | Wiggle the same harness again. If it doesn't come back, note it and move on |
+| **EPISODE** … INTERMITTENT, card **INTERMITTENT** and outlined | Several dropouts within a few seconds: something is loose and making contact some of the time | Wiggle that device's connectors one at a time, changing the mark each time, until one sets it off. Reseat or replace it |
+| **EPISODE** … SUSTAINED or **NOW SUSTAINED**, card **SUSTAINED** | The device is silent for a large share of the time: a connector that's barely holding, or a broken wire | Fix it before the robot runs. Check the CAN wires and the device's power |
+| **BUS INTERMITTENT** or **BUS SUSTAINED** on a bus panel | Most of the bus drops out together: the bus, not one device | Check the bus's wiring, its terminator and, on a CANivore, its USB cable |
+
+Each card also shows its share of time dropped now and since connecting, its worst signal age and when it last dropped. A card whose drop total is in the FAULT colour has dropped since Flashpoint connected, even if it reads **OK** now, so after the test every device you need to look at still stands out. What each state and number means is in [dropout episodes](../reference/views/live-can.md#dropout-episodes).
+
+#### Tuning the thresholds
+
+The defaults (a 5-second window, 3 dropout updates for INTERMITTENT, 20 % silent for SUSTAINED) are provisional. If an untouched, disabled robot shows episodes, or a harness you know is loose doesn't, set `episode_window_s`, `intermittent_dropouts` or `sustained_percent` on that bus in the robot file ([dropout episodes](../reference/config/robots.md#dropout-episodes)). Live CAN reads robot files each time its connection opens, so you don't need to restart `serve`: close every Live CAN view, wait about 30 seconds, and open one again.
 
 ### Isolated or bus-wide
 
@@ -103,7 +120,7 @@ poetry run python -m flashpoint.live.fake_robot --scenario shake
 flashpoint serve --robot-host 127.0.0.1
 ```
 
-Scenarios: `shake` (disabled, one device at a time drops out), `drive` (enabled, bus-wide drops, reboots and bus errors), `restart` (totals climb, then robot code restarts). `--period` sets the seconds between updates. Stop it with Ctrl-C.
+Scenarios: `shake` (disabled, one device at a time drops out; between those, one device drops out a few times close together, an intermittent episode, and another drops out continuously until it's sustained), `drive` (enabled, bus-wide drops, reboots and bus errors), `restart` (totals climb, then robot code restarts). `--period` sets the seconds between updates. Stop it with Ctrl-C.
 
 ## The contract
 

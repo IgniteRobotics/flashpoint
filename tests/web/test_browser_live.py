@@ -1,8 +1,9 @@
 """The Live CAN view in Chromium against the fake robot (spec: live-can-health)."""
 
+import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +25,10 @@ PUBLISHED = "https://igniterobotics.github.io/flashpoint/"
 GUIDE_TITLE = "Live CAN health guide, \u201cAdding it to robot code\u201d"
 
 
-def _serve(tmp_path: Path, port: int) -> FlashpointServer:
+def _serve(tmp_path: Path, port: int, clock: Callable[[], float] = time.time) -> FlashpointServer:
     lake = LakePaths(tmp_path / "lake")
     live = LiveCanService(
-        ["127.0.0.1"], port=port, resolver=load_resolver(REPO_CONFIG), linger_s=0.5
+        ["127.0.0.1"], port=port, resolver=load_resolver(REPO_CONFIG), linger_s=0.5, clock=clock
     )
     server = FlashpointServer(("127.0.0.1", 0), lake, HistoryQueries(lake), live=live)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -289,3 +290,120 @@ def test_experimental_label_with_no_robot(page: Any, tmp_path: Path) -> None:
         assert watch.clean(), watch
     finally:
         _stop(server)
+
+
+# --- live-can-dropout-episodes: episodes on the cards and in the log --------------------------
+
+
+class Clock:
+    """The service's clock, which a test can move forward (server receive time)."""
+
+    def __init__(self) -> None:
+        self.offset = 0.0
+
+    def __call__(self) -> float:
+        return time.time() + self.offset
+
+
+@pytest.fixture
+def clocked(tmp_path: Path, robot: FakeRobot) -> Iterator[tuple[str, Clock]]:
+    clock = Clock()
+    server = _serve(tmp_path, robot.port, clock)
+    yield f"http://127.0.0.1:{server.server_address[1]}/", clock
+    _stop(server)
+
+
+FL = ".mech[data-device='TalonFX-11']"
+
+
+def _drops(robot: FakeRobot, first: int, last: int, age_ms: float) -> None:
+    """drive-fl's dropout total rises once per update, about 150 ms apart."""
+    robot.run(
+        [
+            SetDevice("DriveTrain", "TalonFX-11", Dropouts=n, MaxAgeMs=age_ms)
+            for n in range(first, last + 1)
+        ],
+        interval_s=0.15,
+    )
+
+
+def _percent(text: str) -> int:
+    match = re.search(r"(\d+)%", text)
+    assert match, text
+    return int(match.group(1))
+
+
+def test_sustained_device_highlighted(
+    page: Any, clocked: tuple[str, Clock], robot: FakeRobot
+) -> None:
+    """Spec live-can-health, "Sustained device highlighted"."""
+    url, clock = clocked
+    watch = _live(page, url)
+    clock.offset += 10  # watched for longer than the window
+    _drops(robot, 1, 10, 1000.0)  # each silent for the whole ~150 ms since the last update
+    page.wait_for_selector(FL + "[data-state='sustained']", timeout=3000)
+    card = page.locator(FL)
+    assert "mech--episode" in (card.get_attribute("class") or "")
+    status = card.locator(".status")
+    assert status.inner_text() == "SUSTAINED"
+    assert "status--fault" in (status.get_attribute("class") or "")
+    assert _percent(card.locator("[data-stat='share-window']").inner_text()) >= 20
+    assert watch.clean(), watch
+
+
+def test_lone_dropout_is_a_warning(page: Any, site: str, robot: FakeRobot) -> None:
+    """Spec live-can-health, "Lone dropout is a warning"."""
+    watch = _live(page, site)
+    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0))
+    page.wait_for_selector(FL + "[data-state='dropped']")
+    card = page.locator(FL)
+    status = card.locator(".status")
+    assert status.inner_text() == "DROPPED"
+    assert "status--warn" in (status.get_attribute("class") or "")
+    assert "mech--episode" not in (card.get_attribute("class") or "")
+    assert watch.clean(), watch
+
+
+def test_earlier_dropout_stays_marked(
+    page: Any, clocked: tuple[str, Clock], robot: FakeRobot
+) -> None:
+    """Spec live-can-health, "Earlier dropout stays marked"."""
+    url, clock = clocked
+    watch = _live(page, url)
+    assert page.get_attribute(FL, "data-dropped-since") is None
+    robot.apply(SetDevice("DriveTrain", "TalonFX-11", Dropouts=1, MaxAgeMs=48.0))
+    page.wait_for_selector(FL + "[data-state='dropped']")
+    clock.offset += 30
+    page.wait_for_selector(FL + "[data-state='ok']", timeout=3000)
+    card = page.locator(FL)
+    assert card.get_attribute("data-dropped-since") is not None
+    assert "hot" in (card.locator("[data-total='dropouts']").get_attribute("class") or "")
+    assert card.locator("[data-stat='worst-age']").inner_text().endswith("48 ms")
+    assert re.search(r"\b3[01] s ago$", card.locator("[data-stat='last-dropout']").inner_text())
+    assert watch.clean(), watch
+
+
+def test_episode_lines_in_the_log(page: Any, clocked: tuple[str, Clock], robot: FakeRobot) -> None:
+    """Spec live-can-health, "Episode lines in the log"."""
+    url, clock = clocked
+    watch = _live(page, url)
+    clock.offset += 10
+    _drops(robot, 1, 3, 100.0)  # 3 updates, ~0.3 s of 5: intermittent
+    page.wait_for_selector("#live-log [data-event='episode-start'][data-slot='drive-fl']")
+    _drops(robot, 4, 12, 1000.0)  # ~150 ms each: past 20 %
+    page.wait_for_selector("#live-log [data-event='episode-escalate'][data-slot='drive-fl']")
+    clock.offset += 6  # a quiet window later; the next update ends the episode
+    robot.apply(SetDevice("DriveTrain", "TalonFX-11", MinSupplyV=12.3))
+    end = page.wait_for_selector("#live-log [data-event='episode-end'][data-slot='drive-fl']")
+    text = end.inner_text()
+    assert "sustained" in text.lower()
+    assert re.search(r"\d+\.\d s\b", text), text
+    assert re.search(r"\b12 dropout updates\b", text), text
+    assert re.search(r"\d+% dropped", text), text
+    assert re.search(r"\b1000 ms\b", text), text
+    kinds = page.eval_on_selector_all(
+        "#live-log [data-event]", "els => els.map(e => e.dataset.event)"
+    )
+    assert kinds[:3] == ["episode-end", "episode-escalate", "episode-start"]
+    assert kinds[3:] == ["dropout", "dropout"]
+    assert watch.clean(), watch

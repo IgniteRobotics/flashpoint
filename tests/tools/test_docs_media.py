@@ -279,3 +279,17 @@ def test_demo_export_opens_from_disk_named_as_sample_data(browser: Any, tmp_path
     assert tool.demo_problems(site, expected) == []
     assert not list(site.rglob("*.wpilog")) and not list(site.rglob("*.hoot"))  # --no-raw
     assert tool.check_demo_in_browser(site, expected, browser) == []
+
+
+def test_live_can_episode_screenshot() -> None:
+    """live-can-dropout-episodes task 6.6: a sustained-episode screenshot, from its own step."""
+    tool = _tool()
+    shots = {s["id"]: s for s in tool.load_manifest()}
+    shot = shots["live-can-episode"]
+    assert (shot["kind"], shot["view"], shot["steps"]) == ("screenshot", "live", "live-can-episode")
+    assert shot["alt"] == (
+        "Live CAN view: a device in a sustained dropout episode, highlighted,"
+        " with its share of time dropped"
+    )
+    assert "live-can-episode" in tool.STEPS and "live-can-episode" in tool.STEP_FUNCTIONS
+    assert "episode" in shots["live-can"]["alt"]

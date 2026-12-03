@@ -22,15 +22,38 @@
   ];
   const MAX_LOG = 500;
   const MAX_MARK = 60;
-  // Device states, worst first, with the status language the rest of the app uses.
+  // Device states, worst first, with the status language the rest of the app uses. A lone
+  // dropout is a warning; repeated dropouts (an episode) are a fault (live-can-dropout-episodes).
   const STATES = {
     disconnected: ['fault', 'DISCONNECTED'],
-    dropped: ['fault', 'DROPPED'],
+    sustained: ['fault', 'SUSTAINED'],
+    intermittent: ['fault', 'INTERMITTENT'],
+    dropped: ['warn', 'DROPPED'],
     rebooted: ['fault', 'REBOOTED'],
     faulted: ['warn', 'FAULTED'],
     missing: ['retired', 'MISSING'],
     unmapped: ['retired', 'UNMAPPED'],
     ok: ['ok', 'OK'],
+  };
+  // A bus's pill: its open episode, else a bus-wide dropout in the last 5 seconds.
+  const BUS_PILLS = {
+    sustained: ['fault', 'BUS SUSTAINED'],
+    intermittent: ['fault', 'BUS INTERMITTENT'],
+    dropped: ['fault', 'BUS DROPPED'],
+  };
+  // The first word of each event line.
+  const VERBS = {
+    dropout: 'DROPOUT',
+    'bus-dropout': 'BUS DROP',
+    reboot: 'REBOOT',
+    fault: 'FAULT',
+    disconnected: 'LOST',
+    reconnected: 'BACK',
+    'bus-errors': 'BUS ERR',
+    restart: 'RESTART',
+    'episode-start': 'EPISODE',
+    'episode-escalate': 'NOW SUSTAINED',
+    'episode-end': 'EPISODE END',
   };
   const CONNECTION = {
     closed: 'NOT CONNECTED',
@@ -62,44 +85,68 @@
   };
   const pct = (value) => (value == null ? '—' : Math.round(value * 100) + '%');
   const volts = (value) => (value == null ? '—' : FP.fmt(value, 2) + ' V');
+  const ms = (value) => (value == null ? '—' : FP.fmt(value, 0) + ' ms');
+  const ago = (seconds) => {
+    if (seconds == null) return '—';
+    if (seconds < 60) return Math.round(seconds) + ' s ago';
+    if (seconds < 3600) return Math.round(seconds / 60) + ' min ago';
+    return Math.round(seconds / 3600) + ' h ago';
+  };
   const who = (e) => (e.slot ? e.slot + ' (' + e.device + ')' : e.device);
+  // An episode belongs to a device, or to a whole bus (bus-wide dropouts).
+  const whose = (e) => (e.device ? who(e) + ' on ' + e.bus : 'bus ' + e.bus);
+  const episodeFacts = (e) =>
+    [
+      e.dropout_updates + ' dropout updates',
+      pct(e.share) + ' dropped',
+      e.max_age_ms != null ? ms(e.max_age_ms) : null,
+    ].filter(Boolean);
 
   function describe(e) {
+    const verb = VERBS[e.kind] || String(e.kind).toUpperCase();
     switch (e.kind) {
       case 'dropout':
         return [
-          'DROPOUT',
+          verb,
           who(e) + ' on ' + e.bus,
-          '×' + e.count + (e.max_age_ms != null ? ' · ' + FP.fmt(e.max_age_ms, 0) + ' ms' : ''),
+          '×' + e.count + (e.max_age_ms != null ? ' · ' + ms(e.max_age_ms) : ''),
         ];
       case 'bus-dropout':
         return [
-          'BUS DROP',
+          verb,
           e.bus + ': ' + e.devices.join(', '),
-          e.devices.length +
-            ' devices' +
-            (e.max_age_ms != null ? ' · ' + FP.fmt(e.max_age_ms, 0) + ' ms' : ''),
+          e.devices.length + ' devices' + (e.max_age_ms != null ? ' · ' + ms(e.max_age_ms) : ''),
+        ];
+      case 'episode-start':
+        return [verb, whose(e), [String(e.level).toUpperCase(), ...episodeFacts(e)].join(' · ')];
+      case 'episode-escalate':
+        return [verb, whose(e), episodeFacts(e).join(' · ')];
+      case 'episode-end':
+        return [
+          verb,
+          whose(e),
+          [e.level, FP.fmt(e.duration_s, 1) + ' s', ...episodeFacts(e)].join(' · '),
         ];
       case 'reboot':
-        return ['REBOOT', who(e) + ' on ' + e.bus, '×' + e.count];
+        return [verb, who(e) + ' on ' + e.bus, '×' + e.count];
       case 'fault':
-        return ['FAULT', who(e) + ' on ' + e.bus, e.fault];
+        return [verb, who(e) + ' on ' + e.bus, e.fault];
       case 'disconnected':
-        return ['LOST', who(e) + ' on ' + e.bus, 'not heard'];
+        return [verb, who(e) + ' on ' + e.bus, 'not heard'];
       case 'reconnected':
-        return ['BACK', who(e) + ' on ' + e.bus, 'heard again'];
+        return [verb, who(e) + ' on ' + e.bus, 'heard again'];
       case 'bus-errors':
         return [
-          'BUS ERR',
+          verb,
           e.bus,
           Object.entries(e.counts || {})
             .map(([k, v]) => '+' + v + ' ' + (BUS_COUNTS.find(([n]) => n === k) || [k, k])[1])
             .join(', '),
         ];
       case 'restart':
-        return ['RESTART', 'robot code restarted', 'totals start again'];
+        return [verb, 'robot code restarted', 'totals start again'];
       default:
-        return [String(e.kind).toUpperCase(), e.bus || '', ''];
+        return [verb, e.bus || '', ''];
     }
   }
 
@@ -279,7 +326,7 @@
   function eventLine(e) {
     const [verb, obj, result] = describe(e);
     const enabled = e.enabled === true ? 'ENABLED' : e.enabled === false ? 'DISABLED' : '?';
-    const bad = e.kind !== 'reconnected';
+    const bad = e.kind !== 'reconnected' && e.kind !== 'episode-end';
     return h(
       'div',
       {
@@ -447,7 +494,7 @@
         'div',
         { class: 'title-row' },
         h('h2', { class: 'h-section' }, bus.name),
-        bus.dropped ? FP.status('fault', 'BUS DROPPED') : null,
+        busPill(bus),
         h(
           'span',
           { class: 'meta' },
@@ -472,6 +519,12 @@
           h('div', { class: 'fact__k' }, 'bus-wide drops'),
           h('div', { class: 'fact__v', dataset: { busDrops: '' } }, String(bus.bus_dropouts)),
         ),
+        h(
+          'div',
+          { class: 'fact', title: 'Share of the last few seconds the bus was silent' },
+          h('div', { class: 'fact__k' }, 'dropped now'),
+          h('div', { class: 'fact__v', dataset: { busShare: '' } }, pct(bus.share_window)),
+        ),
       ),
       Object.keys(bus.notes || {}).length
         ? h(
@@ -487,12 +540,25 @@
     );
   }
 
+  function busPill(bus) {
+    const pill = BUS_PILLS[bus.episode] || (bus.dropped ? BUS_PILLS.dropped : null);
+    if (!pill) return null;
+    const tag = FP.status(...pill);
+    tag.dataset.busPill = bus.episode || 'dropped';
+    return tag;
+  }
+
   function deviceCard(d) {
     const [level, word] = STATES[d.state] || STATES.ok;
     const notes = Object.entries(d.notes || {});
+    // Cards never move: re-sorting during a shake test would move the card being watched.
     return h(
       'div',
-      { class: 'mech', dataset: { device: d.name, slot: d.slot || '', state: d.state } },
+      {
+        class: 'mech' + (d.episode ? ' mech--episode' : ''),
+        dataset: { device: d.name, slot: d.slot || '', state: d.state },
+        'data-dropped-since': d.dropped_since_connect,
+      },
       h(
         'div',
         { class: 'mech__top' },
@@ -508,9 +574,38 @@
       h(
         'div',
         { class: 'mech__nums' },
-        h('span', null, h('b', { dataset: { total: 'dropouts' } }, String(d.dropouts)), ' drops'),
+        h(
+          'span',
+          null,
+          h(
+            'b',
+            { class: d.dropped_since_connect ? 'hot' : null, dataset: { total: 'dropouts' } },
+            String(d.dropouts),
+          ),
+          ' drops',
+        ),
         h('span', null, h('b', { dataset: { total: 'resets' } }, String(d.resets)), ' resets'),
         h('span', { dataset: { supply: '' } }, volts(d.min_supply_v)),
+      ),
+      h(
+        'div',
+        { class: 'mech__stats' },
+        h(
+          'span',
+          { dataset: { stat: 'share-window' }, title: 'Share of the last few seconds dropped' },
+          'now ' + pct(d.share_window),
+        ),
+        h(
+          'span',
+          { dataset: { stat: 'share-total' }, title: 'Share of time dropped since connecting' },
+          'since connect ' + pct(d.share_total),
+        ),
+        h(
+          'span',
+          { dataset: { stat: 'worst-age' }, title: 'Oldest signal age in a dropout' },
+          'worst ' + ms(d.worst_age_ms),
+        ),
+        h('span', { dataset: { stat: 'last-dropout' } }, 'last ' + ago(d.last_dropout_s)),
       ),
       d.faults?.length ? h('div', { class: 'small hot' }, d.faults.join(', ')) : null,
       notes.length

@@ -46,7 +46,16 @@ view = "live"
 route = "#view=live"
 steps = "live-can-shake"
 expect = ".live-event[data-event='dropout']"
-alt = "Live CAN view: CAN devices with dropouts, reboots and faults during a shake test"
+alt = "Live CAN view: CAN devices with dropouts and a dropout episode during a shake test"
+
+[[shot]]
+id = "live-can-episode"
+kind = "screenshot"
+view = "live"
+route = "#view=live"
+steps = "live-can-episode"
+expect = ".mech[data-state='sustained']"
+alt = "Live CAN view: a device in a sustained dropout episode, highlighted, with its share of time dropped"
 
 # --- the first-event tutorial (task 8.2). Selectors are proven by `capture` (task 8.4). -------
 

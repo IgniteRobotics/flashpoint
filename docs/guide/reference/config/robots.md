@@ -82,6 +82,9 @@ slots = ["drive-fl", "drive-fr", "drive-bl", "drive-br"]
 | `name` | The bus name your robot code uses, such as `DriveTrain` |
 | `hoot` | The hoot bus it is: `rio`, `canivore`, or a CANivore's hex id |
 | `dropout_window_ms` | Optional. The shortest silence, in milliseconds, that counts as a dropout on this bus. A number greater than 0; leave it out for none |
+| `episode_window_s` | Optional. The rolling window, in seconds, Live CAN judges [dropout episodes](#dropout-episodes) over. A number greater than 0 and at most 60; 5 when absent |
+| `intermittent_dropouts` | Optional. How many dropout updates in that window open an episode. A whole number, at least 2; 3 when absent |
+| `sustained_percent` | Optional. The share of the window, in percent, a device must be silent for its episode to be sustained. A number greater than 0 and at most 100; 20 when absent |
 
 [CAN bus status](../../robot-side/bus-status.md) and [Live CAN](../../how-to/live-can-health.md) name buses the way robot code does. This table ties those names to the hoot's. Bus names must be unique.
 
@@ -91,12 +94,28 @@ A device drops out when its signal is late by more than 2.5 of its own update pe
 
 The window applies in two places, so they agree:
 
-- **Live CAN** ignores a dropout shorter than the window: it isn't an event and isn't in the device's totals. Live CAN reads robot files when `flashpoint serve` starts, so restart `serve` after an edit.
+- **Live CAN** ignores a dropout shorter than the window: it isn't an event and isn't in the device's totals. Live CAN reads robot files each time its connection to the robot opens, so an edit applies once every Live CAN view has been closed for about 30 seconds.
 - **CAN health after the match** (Replay's CAN markers, History's CAN gaps) ignores a frame gap shorter than the window. It applies when the session is derived again: run `flashpoint derive --all`.
 
 Short silences still count when Flashpoint decides whether the whole bus dropped. When most of a bus goes quiet at once, that's one bus-wide dropout, even if only one device's silence reached the window, and it isn't charged to any device. When every silence in it is under the window, it's ignored.
 
 What it costs: a real dropout shorter than the window is hidden too. Keep it as small as the jitter allows, and leave slow buses (the roboRIO's, at 50–100 Hz) without one.
+
+### Dropout episodes
+
+Live CAN tells a lone dropout from a device that keeps dropping out ([dropout episodes](../views/live-can.md#dropout-episodes)). Three keys tune it per bus, each on its own:
+
+```toml
+[[bus]]
+name = "DriveTrain"
+hoot = "canivore"
+dropout_window_ms = 35
+episode_window_s = 5        # judge the last 5 seconds
+intermittent_dropouts = 3   # 3 dropout updates in them: INTERMITTENT
+sustained_percent = 20      # and silent for 20 % of them: SUSTAINED
+```
+
+The defaults (5 seconds, 3, 20 %) are provisional until they've been checked on a robot in the pit. A bus with no `[[bus]]` entry uses them. Like the dropout window, they're read each time Live CAN's connection opens. They change nothing after the match.
 
 ## `[[signal]]`: a value from the log
 

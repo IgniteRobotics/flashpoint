@@ -105,7 +105,8 @@ STEPS: dict[str, str] = {
     "history-pick-motor": "pick the hottest motor's line in History",
     "anomaly-open-first": "open the first anomaly in the queue",
     "anomaly-triage": "open the first anomaly and choose INVESTIGATE",
-    "live-can-shake": "wait for the fake robot's shake scenario to show dropouts",
+    "live-can-shake": "wait for the fake robot's shake scenario to show dropouts and an episode",
+    "live-can-episode": "wait for the fake robot's shake scenario to make a device sustained",
 }
 
 
@@ -422,6 +423,8 @@ SCREENSHOT_BUDGET_KB = 500
 WAIT_MS = 15_000
 LIVE_WAIT_MS = 60_000  # the shake scenario takes a few updates to drop a device
 DROPOUT = ".live-event[data-event='dropout']"
+EPISODE_CARD = ".mech.mech--episode"
+SUSTAINED_CARD = ".mech[data-state='sustained']"
 LIVE_SEED = 6829  # the same dropouts every capture
 LIVE_PERIOD_S = 0.5
 # Always masked: the header's lake path names a folder on the capturing machine.
@@ -510,8 +513,17 @@ def _pick_motor(page: Any, shot: dict[str, Any], pace: bool = False) -> None:
     _press(page, _target(page, "#rows tr button", shot), pace)
 
 
-def _shake(page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
+def _shake(page: Any, _shot: dict[str, Any], pace: bool = False) -> None:
     page.wait_for_selector(DROPOUT, timeout=LIVE_WAIT_MS)
+    if pace:
+        # The first dropout can arrive within a second: hold it, so the flow is long enough to
+        # follow (it measured 5.9 s of the 6 s minimum without this).
+        page.wait_for_timeout(STEP_PAUSE_MS)
+    page.wait_for_selector(EPISODE_CARD, timeout=LIVE_WAIT_MS)
+
+
+def _sustained(page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
+    page.wait_for_selector(SUSTAINED_CARD, timeout=LIVE_WAIT_MS)
 
 
 STEP_FUNCTIONS: dict[str, Any] = {
@@ -522,6 +534,7 @@ STEP_FUNCTIONS: dict[str, Any] = {
     "anomaly-open-first": _open_first_anomaly,
     "anomaly-triage": _triage,
     "live-can-shake": _shake,
+    "live-can-episode": _sustained,
 }
 # What shows once each step's start view has loaded: a recording starts here, so its first frame
 # is never the app's loading notice. A step not listed starts when its `expect` shows.
@@ -532,6 +545,7 @@ READY: dict[str, tuple[str, ...]] = {
     "anomaly-open-first": ("#queue button.anom",),
     "anomaly-triage": ("#queue button.anom",),
     "live-can-shake": ("#live-buses > *",),
+    "live-can-episode": ("#live-buses > *",),
 }
 
 

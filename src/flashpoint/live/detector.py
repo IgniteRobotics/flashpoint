@@ -3,14 +3,22 @@
 Pure: a snapshot (full topic name -> (type string, value)) and the time the server received it
 go in, events come out. Robot code counts dropouts; this only works out what rose. Dropouts are
 grouped by the snapshot they arrive in, never by matching timestamps (pitfalls #14, #38).
+Dropout episodes are judged over a rolling window of those receive times
+(live-can-dropout-episodes, design D-a to D-i).
 """
 
 import math
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol
 
 from flashpoint.live import contract
+from flashpoint.semantics.robot_config import (
+    DEFAULT_EPISODE_WINDOW_S,
+    DEFAULT_INTERMITTENT_DROPOUTS,
+    DEFAULT_SUSTAINED_PERCENT,
+)
 
 Snapshot = Mapping[str, tuple[str, Any]]
 
@@ -22,8 +30,20 @@ RECENT_S = 5.0
 # Totals that go down within this long of a restart belong to the same restart: robot code
 # zeroes everything at once, but the zeros can arrive over two NetworkTables updates.
 RESTART_GRACE_S = 2.0
+# Float slack for window edges and shares: ten 100 ms intervals add up to 0.9999999 s.
+EPSILON = 1e-9
 
 _PY_TYPES: dict[str, type] = {"int": int, "double": float, "boolean": bool, "string": str}
+
+
+@dataclass(frozen=True)
+class Thresholds:
+    """A bus's dropout window (can-dropout-window) and episode thresholds (robot-config)."""
+
+    episode_window_s: float = DEFAULT_EPISODE_WINDOW_S
+    intermittent_dropouts: int = DEFAULT_INTERMITTENT_DROPOUTS
+    sustained_percent: float = DEFAULT_SUSTAINED_PERCENT
+    dropout_window_ms: float | None = None
 
 
 @dataclass(frozen=True)
@@ -47,7 +67,7 @@ class SlotMap(Protocol):
 
     def slot_for(self, bus: str, model: str, can_id: int) -> SlotInfo | None: ...
 
-    def dropout_window_ms(self, bus: str) -> float | None: ...
+    def thresholds(self, bus: str) -> Thresholds: ...
 
     def missing(self, reported: set[tuple[str, str, int]]) -> list[MissingSlot]: ...
 
@@ -57,7 +77,9 @@ SlotResolver = Callable[[str], SlotMap | None]
 
 @dataclass
 class Event:
-    kind: str  # dropout, bus-dropout, disconnected, reconnected, reboot, fault, bus-errors, restart
+    # dropout, bus-dropout, disconnected, reconnected, reboot, fault, bus-errors, restart,
+    # episode-start, episode-escalate, episode-end
+    kind: str
     at: float  # when the server received the update (epoch seconds)
     enabled: bool | None
     bus: str | None = None
@@ -68,9 +90,109 @@ class Event:
     fault: str | None = None
     devices: list[str] | None = None
     counts: dict[str, int] | None = None
+    level: str | None = None  # an episode's: intermittent or sustained
+    dropout_updates: int | None = None
+    share: float | None = None  # of time dropped, 0-1
+    duration_s: float | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
+
+
+@dataclass
+class Episode:
+    level: str
+    first_at: float  # its first dropout update
+    last_at: float  # its latest dropout update
+    updates: int
+    silent_s: float
+    max_age_ms: float | None
+
+
+@dataclass
+class Track:
+    """A device's or bus's dropout updates over its episode window, its open episode, and its
+    totals since the connection opened (design D-i). Times are server receive times."""
+
+    first_at: float  # its baseline update
+    window: deque[tuple[float, float, float | None]] = field(default_factory=deque)
+    episode: Episode | None = None
+    silent_total_s: float = 0.0
+    worst_age_ms: float | None = None
+
+    def in_window(self, now: float, t: Thresholds) -> list[tuple[float, float, float | None]]:
+        return [u for u in self.window if now - u[0] < t.episode_window_s - EPSILON]
+
+    def share(self, now: float, t: Thresholds) -> float:
+        """Silent time in the window over the window, or over the time since the baseline when
+        that is shorter (design D-b)."""
+        span = min(t.episode_window_s, now - self.first_at)
+        if span <= 0:
+            return 0.0
+        return min(1.0, sum(silent for _, silent, _ in self.in_window(now, t)) / span)
+
+    def share_total(self, now: float) -> float:
+        span = now - self.first_at
+        return min(1.0, self.silent_total_s / span) if span > 0 else 0.0
+
+    def open_level(self, now: float, t: Thresholds) -> str | None:
+        """The open episode's level, unless a quiet window has passed since its last dropout."""
+        if self.episode is None or now - self.episode.last_at >= t.episode_window_s - EPSILON:
+            return None
+        return self.episode.level
+
+    def end(self, now: float, t: Thresholds) -> Episode | None:
+        """The episode, closed, once a whole window has passed with no dropout (design D-c)."""
+        episode = self.episode
+        if episode is None or now - episode.last_at < t.episode_window_s - EPSILON:
+            return None
+        self.episode = None
+        return episode
+
+    def add(self, now: float, silent_s: float, age_ms: float | None, t: Thresholds) -> str | None:
+        """Record a dropout update; "start" when it opens an episode, "escalate" when it makes
+        an intermittent one sustained, else None (folded, or no episode yet)."""
+        while self.window and now - self.window[0][0] >= t.episode_window_s - EPSILON:
+            self.window.popleft()
+        self.window.append((now, silent_s, age_ms))
+        self.silent_total_s += silent_s
+        if age_ms is not None:
+            self.worst_age_ms = (
+                age_ms if self.worst_age_ms is None else max(self.worst_age_ms, age_ms)
+            )
+        sustained = self.share(now, t) >= t.sustained_percent / 100 - EPSILON
+        level = "sustained" if sustained else "intermittent"
+        episode = self.episode
+        if episode is None:
+            if len(self.window) < t.intermittent_dropouts:
+                return None
+            self.episode = Episode(
+                level,
+                self.window[0][0],
+                now,
+                len(self.window),
+                sum(silent for _, silent, _ in self.window),
+                _oldest(self.window),
+            )
+            return "start"
+        episode.last_at = now
+        episode.updates += 1
+        episode.silent_s += silent_s
+        episode.max_age_ms = _oldest([(now, silent_s, age_ms)], episode.max_age_ms)
+        if episode.level == "intermittent" and sustained:
+            episode.level = "sustained"  # and stays so until it ends: no downgrade
+            return "escalate"
+        return None
+
+
+def _oldest(
+    updates: "deque[tuple[float, float, float | None]] | list[tuple[float, float, float | None]]",
+    start: float | None = None,
+) -> float | None:
+    ages = [age for _, _, age in updates if age is not None]
+    if start is not None:
+        ages.append(start)
+    return max(ages) if ages else None
 
 
 @dataclass
@@ -85,6 +207,7 @@ class DeviceState:
     resets: int = 0
     last_dropout: float | None = None
     last_reset: float | None = None
+    track: Track | None = None
 
 
 @dataclass
@@ -94,6 +217,7 @@ class BusState:
     notes: dict[str, str] = field(default_factory=dict)
     bus_dropouts: int = 0
     last_bus_dropout: float | None = None
+    track: Track | None = None
 
 
 _COUNTS = contract.DEVICE_TOTALS + contract.BUS_TOTALS + ("Faults",)
@@ -127,6 +251,14 @@ class Detector:
         self.project: str | None = None
         self.enabled: bool | None = None
         self._last_restart: float | None = None
+        self._last_at: float | None = None
+        # Topic names parsed once: every update carries the whole tree (~200 names for 30
+        # devices), and parsing them was most of an update's time.
+        self._topics: dict[str, contract.Topic | None] = {}
+
+    def thresholds(self, bus: str) -> Thresholds:
+        """The bus's dropout window and episode thresholds from the robot file, or defaults."""
+        return self._slots.thresholds(bus) if self._slots is not None else Thresholds()
 
     # --- reading a snapshot ---------------------------------------------------------------
 
@@ -166,7 +298,10 @@ class Detector:
         devices: dict[tuple[str, str], dict[str, Any]] = {}
         buses: dict[str, dict[str, Any]] = {}
         for name, (type_string, value) in snapshot.items():
-            topic = contract.parse_topic(name)
+            if name in self._topics:
+                topic = self._topics[name]
+            else:
+                topic = self._topics[name] = contract.parse_topic(name)
             if isinstance(topic, contract.DeviceTopic):
                 key = (topic.bus, contract.device_name(topic.model, topic.can_id))
                 device = self.devices.get(key)
@@ -206,6 +341,8 @@ class Detector:
             self.buses.clear()
             return []
         devices, buses = self._read(snapshot)
+        previous_at, self._last_at = self._last_at, at
+        self._baseline_tracks(devices, buses, at)
         if self._went_down(devices, buses):
             self._rebaseline(devices, buses)
             in_grace = self._last_restart is not None and at - self._last_restart < RESTART_GRACE_S
@@ -213,6 +350,7 @@ class Detector:
                 return []
             self._last_restart = at
             return [Event("restart", at, self.enabled)]
+        ended = self._end_episodes(at)
         events: list[Event] = []
         dropped: dict[str, list[tuple[DeviceState, int, float | None]]] = {}
         for key, fields in devices.items():
@@ -243,7 +381,8 @@ class Detector:
                 **{k: v for k, v in previous.items() if k not in device.notes},
                 **fields,
             }
-        events = self._dropouts(dropped, at) + events
+        interval = at - previous_at if previous_at is not None else 0.0
+        events = ended + self._dropouts(dropped, at, interval) + events
         for name, fields in buses.items():
             bus = self.buses[name]
             rises = {
@@ -254,6 +393,41 @@ class Detector:
             if rises:
                 events.append(Event("bus-errors", at, self.enabled, bus=name, counts=rises))
             bus.values = {**{k: v for k, v in bus.values.items() if k not in bus.notes}, **fields}
+        return events
+
+    def _baseline_tracks(
+        self,
+        devices: dict[tuple[str, str], dict[str, Any]],
+        buses: dict[str, dict[str, Any]],
+        at: float,
+    ) -> None:
+        """A device's or bus's first update starts its track (its share's baseline)."""
+        for key in devices:
+            device = self.devices[key]
+            if device.track is None:
+                device.track = Track(at)
+            bus = self.buses.setdefault(device.bus, BusState(device.bus))
+            if bus.track is None:
+                bus.track = Track(at)
+        for name in buses:
+            bus = self.buses[name]
+            if bus.track is None:
+                bus.track = Track(at)
+
+    def _end_episodes(self, at: float) -> list[Event]:
+        events: list[Event] = []
+        for device in self.devices.values():
+            if device.track and device.track.episode:
+                episode = device.track.end(at, self.thresholds(device.bus))
+                if episode:
+                    events.append(self._device_event("episode-end", at, device, **_ended(episode)))
+        for bus in self.buses.values():
+            if bus.track and bus.track.episode:
+                episode = bus.track.end(at, self.thresholds(bus.name))
+                if episode:
+                    events.append(
+                        Event("episode-end", at, self.enabled, bus=bus.name, **_ended(episode))
+                    )
         return events
 
     def _went_down(
@@ -280,7 +454,7 @@ class Detector:
     def _under_window(self, bus: str, age: float | None) -> bool:
         """A rise shorter than the bus's dropout window is jitter: no isolated event and no total
         (it still counts in the bus-wide check). A rise without a valid age is kept."""
-        window = self._slots.dropout_window_ms(bus) if self._slots is not None else None
+        window = self.thresholds(bus).dropout_window_ms
         return window is not None and age is not None and age < window
 
     def _rebaseline(
@@ -294,7 +468,10 @@ class Detector:
             self.buses[name].values = dict(fields)
 
     def _dropouts(
-        self, dropped: dict[str, list[tuple[DeviceState, int, float | None]]], at: float
+        self,
+        dropped: dict[str, list[tuple[DeviceState, int, float | None]]],
+        at: float,
+        interval: float,
     ) -> list[Event]:
         events: list[Event] = []
         for bus_name, rises in dropped.items():
@@ -308,6 +485,14 @@ class Detector:
                 bus.bus_dropouts += 1
                 bus.last_bus_dropout = at
                 ages = [age for _, _, age in rises if age is not None]
+                oldest = max(ages) if ages else None
+                episode = self._episode(bus.track, bus_name, at, interval, oldest)
+                if episode is not None:
+                    if episode:
+                        events.append(
+                            Event(episode[0], at, self.enabled, bus=bus_name, **episode[1])
+                        )
+                    continue  # folded into the bus's open episode, or replaced by its start
                 events.append(
                     Event(
                         "bus-dropout",
@@ -316,7 +501,7 @@ class Detector:
                         bus=bus_name,
                         devices=[d.name for d, _, _ in rises],
                         count=max(c for _, c, _ in rises),
-                        max_age_ms=max(ages) if ages else None,
+                        max_age_ms=oldest,
                     )
                 )
                 continue
@@ -325,10 +510,37 @@ class Detector:
                     continue
                 device.dropouts += count
                 device.last_dropout = at
+                episode = self._episode(device.track, bus_name, at, interval, age)
+                if episode is not None:
+                    if episode:
+                        events.append(self._device_event(episode[0], at, device, **episode[1]))
+                    continue
                 events.append(
                     self._device_event("dropout", at, device, count=count, max_age_ms=age)
                 )
         return events
+
+    def _episode(
+        self, track: Track | None, bus: str, at: float, interval: float, age: float | None
+    ) -> tuple[str, dict[str, Any]] | tuple[()] | None:
+        """Add a dropout update to `track` (design D-a, D-b, D-d). None: record the plain
+        dropout. An empty tuple: folded into the open episode, record nothing. Otherwise the
+        episode event to record in its place."""
+        if track is None:
+            return None
+        t = self.thresholds(bus)
+        silent = max(0.0, min(age / 1000, interval)) if age is not None else 0.0
+        was_open = track.episode is not None
+        change = track.add(at, silent, age, t)
+        if change is None:
+            return () if was_open else None
+        window = track.in_window(at, t)
+        return f"episode-{change}", {
+            "level": track.episode.level if track.episode else None,
+            "dropout_updates": len(window),
+            "share": track.share(at, t),
+            "max_age_ms": _oldest(window),
+        }
 
     def _slot(self, device: DeviceState) -> SlotInfo | None:
         if self._slots is None:
@@ -353,6 +565,9 @@ class Detector:
         values = device.values
         if values.get("Connected") is False:
             return "disconnected"
+        level = device.track.open_level(now, self.thresholds(device.bus)) if device.track else None
+        if level is not None:
+            return level
         if device.last_dropout is not None and now - device.last_dropout < RECENT_S:
             return "dropped"
         if device.last_reset is not None and now - device.last_reset < RECENT_S:
@@ -395,6 +610,7 @@ class Detector:
                     "min_supply_v": values.get("MinSupplyV"),
                     "faults": contract.fault_names(values.get("Faults", 0)),
                     "notes": dict(device.notes),
+                    **self._device_stats(device, now),
                 }
             )
         missing: dict[str, list[dict[str, Any]]] = {}
@@ -417,8 +633,38 @@ class Detector:
                         and now - bus.last_bus_dropout < RECENT_S
                     ),
                     "notes": dict(bus.notes) if bus else {},
+                    **self._track_stats(bus.track if bus else None, name, now),
                     "devices": by_bus.get(name, []),
                     "missing": missing.get(name, []),
                 }
             )
         return out
+
+    def _track_stats(self, track: Track | None, bus: str, now: float) -> dict[str, Any]:
+        t = self.thresholds(bus)
+        return {
+            "share_window": track.share(now, t) if track else 0.0,
+            "episode": track.open_level(now, t) if track else None,
+        }
+
+    def _device_stats(self, device: DeviceState, now: float) -> dict[str, Any]:
+        track = device.track
+        last = device.last_dropout
+        return {
+            **self._track_stats(track, device.bus, now),
+            "share_total": track.share_total(now) if track else 0.0,
+            "worst_age_ms": track.worst_age_ms if track else None,
+            "last_dropout_s": round(now - last, 1) if last is not None else None,
+            "dropped_since_connect": last is not None,
+        }
+
+
+def _ended(episode: Episode) -> dict[str, Any]:
+    duration = episode.last_at - episode.first_at
+    return {
+        "level": episode.level,
+        "duration_s": round(duration, 3),
+        "dropout_updates": episode.updates,
+        "share": min(1.0, episode.silent_s / duration) if duration > 0 else 1.0,
+        "max_age_ms": episode.max_age_ms,
+    }

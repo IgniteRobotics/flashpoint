@@ -1,6 +1,7 @@
+import shutil
 from pathlib import Path
 
-from flashpoint.live.detector import Detector
+from flashpoint.live.detector import Detector, Thresholds
 from flashpoint.live.slots import RobotSlots, load_resolver, resolver_for
 from flashpoint.semantics.robot_config import RobotConfig, load_robots
 from tests.conftest import REPO_CONFIG
@@ -112,3 +113,60 @@ def test_dropout_window_by_robot_code_bus_name() -> None:
     assert slots.dropout_window_ms("DriveTrain") == 35.0
     assert slots.dropout_window_ms("rio") is None
     assert slots.dropout_window_ms("Elevator") is None  # no [[bus]] entry: no window
+
+
+# --- live-can-dropout-episodes: per-bus thresholds ------------------------------------------
+
+
+def test_thresholds_by_robot_code_bus_name() -> None:
+    """Thresholds come by robot-code bus name, with #66's dropout window; a bus with no
+    `[[bus]]` entry gets the defaults."""
+    slots = RobotSlots(robot_2026())
+    assert slots.thresholds("DriveTrain") == Thresholds(dropout_window_ms=35.0)
+    assert slots.thresholds("rio") == Thresholds()
+    assert slots.thresholds("Elevator") == Thresholds()
+    assert Thresholds() == Thresholds(5.0, 3, 20.0, None)
+
+
+def test_thresholds_from_the_robot_file(tmp_path: Path) -> None:
+    config = edited_config(tmp_path, "intermittent_dropouts = 5\nsustained_percent = 40")
+    slots = load_resolver(config)("Robot-2026")
+    assert slots is not None
+    assert slots.thresholds("DriveTrain") == Thresholds(5.0, 5, 40.0, 35.0)
+    assert slots.thresholds("rio") == Thresholds()
+
+
+def test_load_resolver_reads_robot_files_on_each_call(tmp_path: Path) -> None:
+    """Design D-h: the resolver loads `robots/` when called, so an edit applies to the next
+    connection's detector without restarting `serve`."""
+    config = edited_config(tmp_path, "")
+    resolve = load_resolver(config)
+    first = resolve("Robot-2026")
+    assert first is not None and first.thresholds("DriveTrain").intermittent_dropouts == 3
+    edit_drivetrain(config, "intermittent_dropouts = 5")
+    second = resolve("Robot-2026")
+    assert second is not None and second.thresholds("DriveTrain").intermittent_dropouts == 5
+    (config / "robots" / "2026-comp.toml").write_text("robot = [")
+    assert resolve("Robot-2026") is None  # unreadable now: nothing maps
+
+
+WINDOW_LINE = "dropout_window_ms = 35\n"
+
+
+def edit_drivetrain(config: Path, extra: str) -> None:
+    """Add `extra` lines to the DriveTrain `[[bus]]` of the copied 2026 robot file."""
+    path = config / "robots" / "2026-comp.toml"
+    text = path.read_text()
+    assert text.count(WINDOW_LINE) == 1
+    path.write_text(text.replace(WINDOW_LINE, WINDOW_LINE + extra + "\n"))
+
+
+def edited_config(tmp_path: Path, extra: str) -> Path:
+    """A copy of the repo's configuration with `extra` on the 2026 robot's DriveTrain bus."""
+    config = tmp_path / "config"
+    shutil.copytree(REPO_CONFIG, config)
+    for other in (config / "robots").glob("*.toml"):
+        if other.name != "2026-comp.toml":
+            other.unlink()
+    edit_drivetrain(config, extra)
+    return config
