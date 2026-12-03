@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-from flashpoint.live.detector import MissingSlot, SlotInfo, SlotResolver
+from flashpoint.live.detector import MissingSlot, SlotInfo, SlotMap, SlotResolver, Thresholds
 from flashpoint.semantics.robot_config import ConfigError, RobotConfig, load_robots
 
 
@@ -12,16 +12,28 @@ class RobotSlots:
         self.config = config
         self.robot = config.robot
         self._hoot = {b.name: b.hoot for b in config.buses}
-        self._window = {b.name: b.dropout_window_ms for b in config.buses}
+        self._thresholds = {
+            b.name: Thresholds(
+                b.episode_window_s,
+                b.intermittent_dropouts,
+                b.sustained_percent,
+                b.dropout_window_ms,
+            )
+            for b in config.buses
+        }
 
     def slot_for(self, bus: str, model: str, can_id: int) -> SlotInfo | None:
         # A bus missing from [[bus]] is tried as a hoot bus name ("rio", "canivore").
         slot = self.config.slot_for(self._hoot.get(bus, bus), model, can_id)
         return SlotInfo(slot.id, slot.role, slot.subsystem) if slot else None
 
+    def thresholds(self, bus: str) -> Thresholds:
+        """The bus's dropout window and episode thresholds by robot-code name; a bus with no
+        `[[bus]]` entry has no window and the default thresholds."""
+        return self._thresholds.get(bus, Thresholds())
+
     def dropout_window_ms(self, bus: str) -> float | None:
-        """The bus's dropout window by robot-code name; a bus with no `[[bus]]` entry has none."""
-        return self._window.get(bus)
+        return self.thresholds(bus).dropout_window_ms
 
     def missing(self, reported: set[tuple[str, str, int]]) -> list[MissingSlot]:
         found = {info.id for key in reported if (info := self.slot_for(*key)) is not None}
@@ -41,10 +53,15 @@ def resolver_for(robots: list[RobotConfig]) -> SlotResolver:
 
 
 def load_resolver(config_root: Path) -> SlotResolver:
-    """A resolver over the robots in `config_root`; unreadable robot files map nothing (the
-    Setup view and `doctor` report them)."""
-    try:
-        robots = load_robots(config_root / "robots")
-    except ConfigError:
-        robots = []
-    return resolver_for(robots)
+    """A resolver over the robots in `config_root`, read on each call: the detector calls it
+    once per project per connection, so a robot-file edit applies from the next connection
+    (design D-h). Unreadable robot files map nothing (the Setup view and `doctor` report them)."""
+
+    def resolve(project: str) -> SlotMap | None:
+        try:
+            robots = load_robots(config_root / "robots")
+        except (ConfigError, OSError):
+            return None
+        return resolver_for(robots)(project)
+
+    return resolve

@@ -2526,3 +2526,18 @@ a.download:hover {
 .mech .mech__can {
   white-space: nowrap;
 }
+/* A device in a dropout episode: a fault outline beyond its state word (dashed, as FAULT is). */
+.mech--episode {
+  outline: 1px dashed var(--warn);
+  outline-offset: -1px;
+}
+.mech__nums b.hot {
+  color: var(--warn);
+}
+.mech__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--accent-dim);
+}
