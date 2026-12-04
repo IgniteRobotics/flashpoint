@@ -4,9 +4,10 @@
    it was one device or the whole bus (spec: live-can-health, ADR-0016).
 
    The server does the detecting; this view only renders its server-sent
-   events: snapshots (connection, buses, devices) and events. Marks and the
-   event log live in this page only: a reload drops them, other viewers never
-   see them. Served mode only.
+   events: snapshots (connection, buses, devices) and events. Each bus has its
+   own event log, beside its cards (live-can-bus-logs). Marks and the event
+   logs live in this page only: a reload drops them, other viewers never see
+   them. Served mode only.
    URL: #view=live
    ========================================================================== */
 (() => {
@@ -20,7 +21,8 @@
     'live-can-publisher',
     'Live CAN health guide, \u201cAdding it to robot code\u201d',
   ];
-  const MAX_LOG = 500;
+  const MAX_LOG = 500; // per bus
+  const EMPTY_LOG = 'No events on this bus yet.';
   const MAX_MARK = 60;
   // Device states, worst first, with the status language the rest of the app uses. A lone
   // dropout is a warning; repeated dropouts (an episode) are a fault (live-can-dropout-episodes).
@@ -156,7 +158,10 @@
       el,
       source: null,
       mark: '',
-      events: [],
+      // Per bus: its log element and events, and its panel. Both outlive snapshots, so a log
+      // keeps its lines, scroll position and focus while the cards re-render (design D-b).
+      logs: new Map(),
+      panels: new Map(),
       snapshot: null,
       seq: 0,
     };
@@ -231,37 +236,11 @@
       // Shown in every state, connected or not, beside any message below (public-release).
       h('p', { class: 'meta live-experimental', id: 'live-experimental-note' }),
     );
-    const log = h(
-      'div',
-      {
-        class: 'log',
-        id: 'live-log',
-        role: 'log',
-        tabIndex: 0,
-        'aria-label': 'Live CAN events, newest first',
-        'aria-live': 'polite',
-      },
-      h(
-        'p',
-        { class: 'muted', id: 'live-log-empty' },
-        'No events yet. They appear here as the robot reports them.',
-      ),
-    );
     FP.fill(
       el,
       band,
       h('div', { class: 'pad', id: 'live-message', 'aria-live': 'polite' }),
-      h(
-        'div',
-        { class: 'pad live-layout' },
-        h('div', { id: 'live-buses' }),
-        h(
-          'section',
-          { class: 'live-events', 'aria-labelledby': 'live-log-title' },
-          h('h2', { class: 'h-section', id: 'live-log-title' }, 'Events'),
-          log,
-        ),
-      ),
+      h('div', { class: 'pad', id: 'live-buses' }),
     );
     renderMark();
     renderExperimental();
@@ -309,18 +288,42 @@
     if (current) current.textContent = ui.mark ? 'marking: ' + ui.mark : 'no mark';
   }
 
-  /* ---------- events ---------- */
+  /* ---------- events: one log per bus (design D-b to D-d) ---------- */
+  // A bus's log, made the first time the bus shows up in a snapshot or an event. Found by its
+  // attribute, not an id: bus names come from robot code.
+  function logFor(bus) {
+    let log = ui.logs.get(bus);
+    if (!log) {
+      const el = h(
+        'div',
+        {
+          class: 'log live-bus__log',
+          role: 'log',
+          tabIndex: 0,
+          'aria-label': bus + ' events, newest first',
+          'aria-live': 'polite',
+          dataset: { busLog: bus },
+        },
+        h('p', { class: 'muted live-bus__empty' }, EMPTY_LOG),
+      );
+      log = { el, events: [] };
+      ui.logs.set(bus, log);
+    }
+    return log;
+  }
+
+  // An event goes to its bus's log; a robot code restart has no bus, so it goes to every log.
   function addEvent(e) {
     ui.seq += 1;
     const entry = { ...e, mark: ui.mark, n: ui.seq };
-    ui.events.unshift(entry);
-    if (ui.events.length > MAX_LOG) ui.events.length = MAX_LOG;
-    const log = document.getElementById('live-log');
-    if (!log) return;
-    const empty = document.getElementById('live-log-empty');
-    if (empty) empty.remove();
-    log.insertBefore(eventLine(entry), log.firstChild);
-    while (log.childElementCount > MAX_LOG) log.removeChild(log.lastChild);
+    const logs = e.bus ? [logFor(e.bus)] : [...ui.logs.values()];
+    for (const log of logs) {
+      log.events.unshift(entry);
+      if (log.events.length > MAX_LOG) log.events.length = MAX_LOG;
+      log.el.querySelector('.live-bus__empty')?.remove();
+      log.el.insertBefore(eventLine(entry), log.el.firstChild);
+      while (log.el.childElementCount > MAX_LOG) log.el.removeChild(log.el.lastChild);
+    }
   }
 
   function eventLine(e) {
@@ -393,8 +396,33 @@
     const said = message(s);
     FP.fill(box, said);
     box.hidden = !box.childElementCount;
-    const buses = document.getElementById('live-buses');
-    FP.fill(buses, s.status === 'ok' ? s.buses.map(busPanel) : null);
+    renderBuses(s.status === 'ok' ? s.buses : []);
+  }
+
+  // Each bus keeps one panel holding its log. A snapshot replaces the panel's other parts and
+  // leaves the log where it is: moving a node in the DOM drops its focus and scroll position.
+  function renderBuses(buses) {
+    const box = document.getElementById('live-buses');
+    const wanted = buses.map((bus) => {
+      const log = logFor(bus.name);
+      let panel = ui.panels.get(bus.name);
+      if (!panel) {
+        panel = h(
+          'section',
+          { class: 'live-bus mb-3', dataset: { bus: bus.name }, 'aria-label': 'Bus ' + bus.name },
+          log.el,
+        );
+        ui.panels.set(bus.name, panel);
+      }
+      for (const part of [...panel.children]) if (part !== log.el) part.remove();
+      for (const part of busParts(bus)) if (part) panel.insertBefore(part, log.el);
+      return panel;
+    });
+    // Only panels out of place move: a new bus, or one that stopped or started reporting.
+    for (const extra of [...box.children]) if (!wanted.includes(extra)) extra.remove();
+    wanted.forEach((panel, i) => {
+      if (box.children[i] !== panel) box.insertBefore(panel, box.children[i] || null);
+    });
   }
 
   function message(s) {
@@ -467,7 +495,8 @@
     return notes;
   }
 
-  function busPanel(bus) {
+  // A bus panel's parts other than its log: heading, counts, notes, device cards.
+  function busParts(bus) {
     const devices = bus.devices
       .slice()
       .sort(
@@ -487,12 +516,10 @@
         ),
       ),
     );
-    return h(
-      'section',
-      { class: 'mb-3', dataset: { bus: bus.name }, 'aria-label': 'Bus ' + bus.name },
+    return [
       h(
         'div',
-        { class: 'title-row' },
+        { class: 'title-row live-bus__head' },
         h('h2', { class: 'h-section' }, bus.name),
         busPill(bus),
         h(
@@ -505,7 +532,7 @@
       ),
       h(
         'div',
-        { class: 'facts mb-3' },
+        { class: 'facts mb-3 live-bus__facts' },
         h(
           'div',
           { class: 'fact' },
@@ -529,15 +556,20 @@
       Object.keys(bus.notes || {}).length
         ? h(
             'p',
-            { class: 'muted' },
+            { class: 'muted live-bus__notes' },
             'Ignored: ' +
               Object.entries(bus.notes)
                 .map(([k, v]) => k + ' (' + v + ')')
                 .join(', '),
           )
         : null,
-      h('div', { class: 'mechs' }, devices.map(deviceCard), bus.missing.map(missingCard)),
-    );
+      h(
+        'div',
+        { class: 'mechs live-bus__mechs' },
+        devices.map(deviceCard),
+        bus.missing.map(missingCard),
+      ),
+    ];
   }
 
   function busPill(bus) {

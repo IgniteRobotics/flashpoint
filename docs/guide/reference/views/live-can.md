@@ -12,8 +12,7 @@ How to set up the robot code and run a test is in [Live CAN health](../../how-to
 |---|---|
 | Band | **LIVE CAN**, the connection pill, the enabled pill, the robot line, and **MARK** |
 | Message | What's wrong with the connection, when something is |
-| Bus panels | One per CAN bus: its counts, then a card per device |
-| **EVENTS** | The event log, newest first |
+| Bus panels | One per CAN bus: its counts and a card per device, with its own event log ([EVENTS](#events)) beside them |
 
 There are no filters on this view. It needs `flashpoint serve`; a static export doesn't have it.
 
@@ -41,6 +40,8 @@ Flashpoint connects to the robot from the laptop running `serve`, at the address
 Type what you're about to do in **MARK** ("now wiggling: FL module"), at most 60 characters, and press Enter or **SET**. Every event after that carries the mark, until you set another or press **CLEAR**. Beside it: "marking: _mark_", or "no mark".
 
 ## Bus panels
+
+Each bus has its own panel: its counts and device cards on the left, and its [event log](#events) on the right. On a narrow screen, such as a phone, the panel is one column and the log sits between the counts and the cards.
 
 Each bus has a heading with its name (as robot code names it, such as `rio` or `DriveTrain`), then:
 
@@ -107,7 +108,7 @@ Live CAN has no frame counts, so its "%" is silent time. Each dropout update add
 
 ## EVENTS
 
-One line per event, newest first, up to 500. Each line has the time (to the millisecond), **ENABLED** or **DISABLED**, what happened, the mark if one was set, and the device or bus:
+Each bus has its own event log, beside that bus's cards, or above them on a narrow screen. Whatever bus you're working on, its events are next to its devices. One line per event, newest first, up to 500 per bus. A device's events and the bus's own events (**BUS DROP**, **BUS ERR**, and bus episodes) go in that bus's log only. Each line has the time (to the millisecond), **ENABLED** or **DISABLED**, what happened, the mark if one was set, and the device or bus:
 
 | Event | What it shows |
 |---|---|
@@ -121,13 +122,13 @@ One line per event, newest first, up to 500. Each line has the time (to the mill
 | **LOST** | _slot_ (_device_) on _bus_, "not heard" |
 | **BACK** | _slot_ (_device_) on _bus_, "heard again" |
 | **BUS ERR** | _bus_, and which counts rose, such as "+2 rx errors" |
-| **RESTART** | "robot code restarted", "totals start again" |
+| **RESTART** | "robot code restarted", "totals start again". A restart isn't on one bus, so it's shown in every bus's log |
 
 While an episode is open, its device's dropouts (or its bus's bus-wide dropouts) don't get lines of their own: they're counted in the device's totals and the episode, and **EPISODE END** sums them up. The first dropouts of an episode still have **DROPOUT** lines; the one that opens it is replaced by the **EPISODE** line. A device that keeps dropping out takes three or four lines, not ten a second.
 
-Robot code counts from when it started. When its totals go down, Flashpoint takes it as a robot code restart: one **RESTART** event, and counting starts again without reporting the drop as dropouts or reboots.
+Robot code counts from when it started. When its totals go down, Flashpoint takes it as a robot code restart: one **RESTART** line in each bus's log, and counting starts again without reporting the drop as dropouts or reboots.
 
-Before the first event: "No events yet. They appear here as the robot reports them."
+Before a bus's first event, its log reads "No events on this bus yet."
 
 ## Messages
 
@@ -142,4 +143,4 @@ Before the first event: "No events yet. They appear here as the robot reports th
 
 ## Shared on the network
 
-Live CAN changes nothing, so it works the same from another computer (`flashpoint serve --host 0.0.0.0`). The laptop running `serve` holds the one connection to the robot. Device totals come from it, so everyone watching sees the same totals, and they survive a reload. Marks and the event log stay in each browser: reloading the page clears them, and other people watching don't see yours.
+Live CAN changes nothing, so it works the same from another computer (`flashpoint serve --host 0.0.0.0`). The laptop running `serve` holds the one connection to the robot. Device totals come from it, so everyone watching sees the same totals, and they survive a reload. Marks and the event logs stay in each browser: reloading the page clears them, and other people watching don't see yours.
