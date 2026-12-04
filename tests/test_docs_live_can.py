@@ -93,3 +93,28 @@ def test_no_page_says_to_restart_serve_for_a_robot_file_edit() -> None:
         if re.search(r"restart `serve` after an edit", path.read_text(encoding="utf-8"), re.I)
     ]
     assert found == []
+
+
+EMPTY_LOG = "No events on this bus yet."
+
+
+def _section(page: str, heading: str) -> str:
+    match = re.search(rf"^## {heading}\n(.*?)(?=^## )", page, re.S | re.M)
+    assert match, f"no ## {heading}"
+    return match.group(1)
+
+
+def test_reference_gives_each_bus_its_own_log() -> None:
+    """live-can-bus-logs: the reference says each bus has its own log, and where it sits."""
+    page = REFERENCE.read_text(encoding="utf-8")
+    layout = _section(page, "Layout")
+    assert "The event log, newest first" not in layout
+    assert re.search(r"its own event log", layout), layout
+    events = _section(page, "EVENTS")
+    assert re.search(r"\beach bus has its own\b", events, re.I), events
+    assert re.search(r"\bbeside\b", events) and re.search(r"\babove\b", events), events
+    assert re.search(r"\bnarrow\b", events), events
+    assert re.search(r"500 per bus", events), events
+    assert re.search(r"\bRESTART\b[^\n]*\bevery bus", events), events
+    assert EMPTY_LOG in events
+    assert EMPTY_LOG in VIEW.read_text(encoding="utf-8")
