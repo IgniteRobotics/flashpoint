@@ -70,30 +70,30 @@ public void robotPeriodic() {
 3. Open the **LIVE CAN** tab. It connects to the robot while the view is open. Wait for the pill to read **CONNECTED**.
 4. Type what you're about to do in **MARK** ("now wiggling: FL module") and press Enter or **SET**. Every event after that carries the mark until you change it or press **CLEAR**.
 5. For a shake test, keep the robot disabled and wiggle one harness at a time, changing the mark as you go. For a drive test, enable and drive hard.
-6. Watch the device cards and the **EVENTS** log. A device that dropped shows **DROPPED** for 5 seconds, and the log gets a **DROPOUT** line with the mark. A device that keeps dropping shows **INTERMITTENT** or **SUSTAINED** ([reading a shake test](#reading-a-shake-test)).
+6. Watch the cards and the event log of the bus you're working on: each bus has its own log beside its cards (above them on a phone), so the rio's events don't mix with the CANivore's. A device that dropped shows **DROPPED** for 5 seconds, and its bus's log gets a **DROPOUT** line with the mark. A device that keeps dropping shows **INTERMITTENT** or **SUSTAINED** ([reading a shake test](#reading-a-shake-test)).
 7. Confirm what you found after the match in Replay's CAN health, from the hoot logs.
 
-Marks and the event log stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.
+Marks and the event logs stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.
 
 ## Check it worked
 
 - The pill reads **CONNECTED**, and the robot line shows the robot's address, "project" and the robot code's project name, and "config" and the robot file it matched.
 - Each bus has a panel with its **UTILISATION** and error counts, then a card per device, by slot. A device that's heard and has nothing new reads **OK**.
-- Before anything happens, **EVENTS** says "No events yet. They appear here as the robot reports them." Once the robot reports one, each dropout, reboot or fault is a line there, with the time, ENABLED or DISABLED, and your mark.
+- Each bus has its own event log beside its cards. Before anything happens, it says "No events on this bus yet." Once the robot reports one, each dropout, reboot or fault is a line in that bus's log, with the time, ENABLED or DISABLED, and your mark.
 - No robot to hand? The fake robot (below) makes a device drop out every few seconds, so you can see what a dropout looks like.
 
 Every state, pill and event is described in the [Live CAN view reference](../reference/views/live-can.md).
 
 ### Reading a shake test
 
-Set the mark **before** you wiggle a harness. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the **EPISODE** and **EPISODE END** lines is the one that was set when they happened.
+Set the mark **before** you wiggle a harness. The mark is on every bus, so the lines in each bus's log carry it, but read the log beside the harness's bus: that's where its device's lines are. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the **EPISODE** and **EPISODE END** lines is the one that was set when they happened.
 
 | You see | It means | Next |
 |---|---|---|
 | One **DROPOUT**, card **DROPPED** (WARN colour) and back to **OK** | A lone dropout. On a fast bus it can be timing noise | Wiggle the same harness again. If it doesn't come back, note it and move on |
 | **EPISODE** … INTERMITTENT, card **INTERMITTENT** and outlined | Several dropouts within a few seconds: something is loose and making contact some of the time | Wiggle that device's connectors one at a time, changing the mark each time, until one sets it off. Reseat or replace it |
 | **EPISODE** … SUSTAINED or **NOW SUSTAINED**, card **SUSTAINED** | The device is silent for a large share of the time: a connector that's barely holding, or a broken wire | Fix it before the robot runs. Check the CAN wires and the device's power |
-| **BUS INTERMITTENT** or **BUS SUSTAINED** on a bus panel | Most of the bus drops out together: the bus, not one device | Check the bus's wiring, its terminator and, on a CANivore, its USB cable |
+| **BUS INTERMITTENT** or **BUS SUSTAINED** on a bus panel, and **BUS DROP** lines in its log | Most of the bus drops out together: the bus, not one device | Check the bus's wiring, its terminator and, on a CANivore, its USB cable |
 
 Each card also shows its share of time dropped now and since connecting, its worst signal age and when it last dropped. A card whose drop total is in the FAULT colour has dropped since Flashpoint connected, even if it reads **OK** now, so after the test every device you need to look at still stands out. What each state and number means is in [dropout episodes](../reference/views/live-can.md#dropout-episodes).
 
@@ -109,7 +109,7 @@ Updates arrive about every 100 ms, so a dropout that crosses two updates can sho
 
 ### When robot code restarts
 
-Totals count from when robot code started. When they go down, Flashpoint takes it as a robot code restart: it logs one RESTART event and starts counting again, without reporting the drop as dropouts or reboots.
+Totals count from when robot code started. When they go down, Flashpoint takes it as a robot code restart: it puts one RESTART line in every bus's log and starts counting again, without reporting the drop as dropouts or reboots.
 
 ## Without a robot: the fake robot
 
