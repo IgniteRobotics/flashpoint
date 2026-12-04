@@ -2244,6 +2244,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dropout-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dropout episodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2967,6 +2978,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dropout-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dropout episodes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3227,6 +3249,18 @@
 <td><code>dropout_window_ms</code></td>
 <td>Optional. The shortest silence, in milliseconds, that counts as a dropout on this bus. A number greater than 0; leave it out for none</td>
 </tr>
+<tr>
+<td><code>episode_window_s</code></td>
+<td>Optional. The rolling window, in seconds, Live CAN judges <a href="#dropout-episodes">dropout episodes</a> over. A number greater than 0 and at most 60; 5 when absent</td>
+</tr>
+<tr>
+<td><code>intermittent_dropouts</code></td>
+<td>Optional. How many dropout updates in that window open an episode. A whole number, at least 2; 3 when absent</td>
+</tr>
+<tr>
+<td><code>sustained_percent</code></td>
+<td>Optional. The share of the window, in percent, a device must be silent for its episode to be sustained. A number greater than 0 and at most 100; 20 when absent</td>
+</tr>
 </tbody>
 </table>
 <p><a href="../../../robot-side/bus-status/">CAN bus status</a> and <a href="../../../how-to/live-can-health/">Live CAN</a> name buses the way robot code does. This table ties those names to the hoot's. Bus names must be unique.</p>
@@ -3234,11 +3268,22 @@
 <p>A device drops out when its signal is late by more than 2.5 of its own update periods. On a fast bus that's very short: a CANivore with signals at 250 Hz counts a 10 ms delay as a dropout, and normal timing jitter crosses that. <code>dropout_window_ms</code> sets a floor for one bus. A silence counts only when it's at least 2.5 periods <strong>and</strong> at least the window. Ignite's 2026 robot uses 35 ms on its CANivore, the value tested with the robot disabled and untouched.</p>
 <p>The window applies in two places, so they agree:</p>
 <ul>
-<li><strong>Live CAN</strong> ignores a dropout shorter than the window: it isn't an event and isn't in the device's totals. Live CAN reads robot files when <code>flashpoint serve</code> starts, so restart <code>serve</code> after an edit.</li>
+<li><strong>Live CAN</strong> ignores a dropout shorter than the window: it isn't an event and isn't in the device's totals. Live CAN reads robot files each time its connection to the robot opens, so an edit applies once every Live CAN view has been closed for about 30 seconds.</li>
 <li><strong>CAN health after the match</strong> (Replay's CAN markers, History's CAN gaps) ignores a frame gap shorter than the window. It applies when the session is derived again: run <code>flashpoint derive --all</code>.</li>
 </ul>
 <p>Short silences still count when Flashpoint decides whether the whole bus dropped. When most of a bus goes quiet at once, that's one bus-wide dropout, even if only one device's silence reached the window, and it isn't charged to any device. When every silence in it is under the window, it's ignored.</p>
 <p>What it costs: a real dropout shorter than the window is hidden too. Keep it as small as the jitter allows, and leave slow buses (the roboRIO's, at 50–100 Hz) without one.</p>
+<h3 id="dropout-episodes">Dropout episodes<a class="headerlink" href="#dropout-episodes" title="Permanent link">&para;</a></h3>
+<p>Live CAN tells a lone dropout from a device that keeps dropping out (<a href="../../views/live-can/#dropout-episodes">dropout episodes</a>). Three keys tune it per bus, each on its own:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[[bus]]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"DriveTrain"</span>
+<span class="n">hoot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"canivore"</span>
+<span class="n">dropout_window_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">35</span>
+<span class="n">episode_window_s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="w">        </span><span class="c1"># judge the last 5 seconds</span>
+<span class="n">intermittent_dropouts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">   </span><span class="c1"># 3 dropout updates in them: INTERMITTENT</span>
+<span class="n">sustained_percent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20</span><span class="w">      </span><span class="c1"># and silent for 20 % of them: SUSTAINED</span>
+</code></pre></div>
+<p>The defaults (5 seconds, 3, 20 %) are provisional until they've been checked on a robot in the pit. A bus with no <code>[[bus]]</code> entry uses them. Like the dropout window, they're read each time Live CAN's connection opens. They change nothing after the match.</p>
 <h2 id="signal-a-value-from-the-log"><code>[[signal]]</code>: a value from the log<a class="headerlink" href="#signal-a-value-from-the-log" title="Permanent link">&para;</a></h2>
 <p>A signal brings a NetworkTables value (subsystem state, PhotonVision) or a wpilog entry into Flashpoint.</p>
 <table>

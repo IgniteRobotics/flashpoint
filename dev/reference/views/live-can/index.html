@@ -2508,6 +2508,34 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dropout-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dropout episodes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dropout episodes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#share-of-time-dropped" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Share of time dropped
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3012,6 +3040,34 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dropout-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dropout episodes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dropout episodes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#share-of-time-dropped" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Share of time dropped
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3071,7 +3127,7 @@
 
 
 <h1 id="view-live-can">View: Live CAN<a class="headerlink" href="#view-live-can" title="Permanent link">&para;</a></h1>
-<p><strong>Status: experimental.</strong> Live CAN needs robot code that publishes CAN health (<a href="../../../how-to/live-can-health/#adding-it-to-robot-code">Adding it to robot code</a>), and it can report false dropouts on fast buses: on our robot's CANivore, with signals at 250 Hz, gaps under 15 ms were counted as dropouts. A <a href="../../config/robots/#the-dropout-window">dropout window</a> on that bus in the robot file hides them. Until the pit check on a real robot passes, treat a lone dropout on a fast bus with suspicion and confirm it after the match in Replay's CAN markers. The Live CAN view reads the robot while you work on it, and shows which CTRE device dropped out, rebooted or faulted, and whether it was one device or the whole bus. Use it for a shake test (robot disabled, wiggle each harness) or a drive test (robot enabled). It records nothing: the lake and the configuration don't change.</p>
+<p><strong>Status: experimental.</strong> Live CAN needs robot code that publishes CAN health (<a href="../../../how-to/live-can-health/#adding-it-to-robot-code">Adding it to robot code</a>), and it can report false dropouts on fast buses: on our robot's CANivore, with signals at 250 Hz, gaps under 15 ms were counted as dropouts. A <a href="../../config/robots/#the-dropout-window">dropout window</a> on that bus in the robot file hides them. Until the pit check on a real robot passes, treat a lone dropout on a fast bus with suspicion and confirm it after the match in Replay's CAN markers. The Live CAN view reads the robot while you work on it, and shows which CTRE device dropped out, rebooted or faulted, and whether it was one device or the whole bus. Use it for a shake test (robot disabled, wiggle each harness) or a drive test (robot enabled). It also tells a lone dropout from a device that keeps dropping out (an <a href="#dropout-episodes">episode</a>). It records nothing: the lake and the configuration don't change.</p>
 <p><img alt="Live CAN view: CAN devices with dropouts, reboots and faults during a shake test" src="../../../assets/media/live-can.png" /></p>
 <p>How to set up the robot code and run a test is in <a href="../../../how-to/live-can-health/">Live CAN health</a>. This page describes what's on the screen.</p>
 <h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h2>
@@ -3145,14 +3201,43 @@
 <h2 id="bus-panels">Bus panels<a class="headerlink" href="#bus-panels" title="Permanent link">&para;</a></h2>
 <p>Each bus has a heading with its name (as robot code names it, such as <code>rio</code> or <code>DriveTrain</code>), then:</p>
 <ul>
-<li><strong>BUS DROPPED</strong>, for 5 seconds after a bus-wide dropout;</li>
+<li>a pill, when the bus has one: <strong>BUS SUSTAINED</strong> or <strong>BUS INTERMITTENT</strong> while the bus has an open <a href="#dropout-episodes">episode</a> of bus-wide dropouts, otherwise <strong>BUS DROPPED</strong> for 5 seconds after a bus-wide dropout;</li>
 <li>"<em>n</em> reporting", and "· <em>m</em> missing" when devices in the robot file aren't reported;</li>
 <li><strong>UTILISATION</strong>, the share of the bus in use;</li>
 <li><strong>BUS OFF</strong>, <strong>TX FULL</strong>, <strong>RX ERRORS</strong> and <strong>TX ERRORS</strong>, robot code's counts for the bus;</li>
-<li><strong>BUS-WIDE DROPS</strong>, how many bus-wide dropouts the bus has had since Flashpoint connected.</li>
+<li><strong>BUS-WIDE DROPS</strong>, how many bus-wide dropouts the bus has had since Flashpoint connected;</li>
+<li><strong>DROPPED NOW</strong>, the bus's <a href="#share-of-time-dropped">share of time dropped</a> over its episode window, from bus-wide dropouts.</li>
 </ul>
 <h3 id="device-cards">Device cards<a class="headerlink" href="#device-cards" title="Permanent link">&para;</a></h3>
-<p>A card per device, slots first (by slot id), then unmapped devices. Each shows its slot (or "unmapped"), its state, the slot's role, the device name (such as <code>TalonFX-11</code>), its dropout and reset totals since Flashpoint connected ("<em>n</em> drops", "<em>n</em> resets"), its lowest supply voltage in the latest update, and any fault names (under-voltage, boot during enable, hardware, bridge brownout, bad magnet).</p>
+<p>A card per device, slots first (by slot id), then unmapped devices. Cards stay in place whatever their state, so the one you're watching doesn't move. Each shows its slot (or "unmapped"), its state, the slot's role, the device name (such as <code>TalonFX-11</code>), its dropout and reset totals since Flashpoint connected ("<em>n</em> drops", "<em>n</em> resets"), its lowest supply voltage in the latest update, and any fault names (under-voltage, boot during enable, hardware, bridge brownout, bad magnet).</p>
+<p>Below those, its dropout statistics:</p>
+<table>
+<thead>
+<tr>
+<th>Stat</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>now <em>n</em>%</td>
+<td>Its <a href="#share-of-time-dropped">share of time dropped</a> over the episode window (the last 5 seconds by default)</td>
+</tr>
+<tr>
+<td>since connect <em>n</em>%</td>
+<td>Its share of time dropped since Flashpoint connected</td>
+</tr>
+<tr>
+<td>worst <em>n</em> ms</td>
+<td>The oldest signal age in any of its dropouts since Flashpoint connected</td>
+</tr>
+<tr>
+<td>last <em>n</em> s ago</td>
+<td>How long ago its last dropout was</td>
+</tr>
+</tbody>
+</table>
+<p>A device that has dropped out since Flashpoint connected stays marked: its drop total stays in the FAULT colour whatever its state, so after a shake test you can see every device that dropped, not just the latest.</p>
 <p>A card shows one state, the first that applies:</p>
 <table>
 <thead>
@@ -3167,8 +3252,16 @@
 <td>Robot code says it isn't heard at all</td>
 </tr>
 <tr>
+<td>SUSTAINED</td>
+<td>In a sustained <a href="#dropout-episodes">dropout episode</a>: it keeps dropping out, and is silent for a large share of the time</td>
+</tr>
+<tr>
+<td>INTERMITTENT</td>
+<td>In an intermittent dropout episode: several dropouts close together</td>
+</tr>
+<tr>
 <td>DROPPED</td>
-<td>Had an isolated dropout in the last 5 seconds</td>
+<td>Had a lone isolated dropout in the last 5 seconds</td>
 </tr>
 <tr>
 <td>REBOOTED</td>
@@ -3192,9 +3285,21 @@
 </tr>
 </tbody>
 </table>
-<p>DISCONNECTED, DROPPED and REBOOTED use the FAULT colour, FAULTED the WARN colour, and MISSING and UNMAPPED the NO DATA grey.</p>
+<p>DISCONNECTED, SUSTAINED, INTERMITTENT and REBOOTED use the FAULT colour, DROPPED and FAULTED the WARN colour, and MISSING and UNMAPPED the NO DATA grey. A card in an open episode is also outlined in the FAULT colour.</p>
 <h3 id="isolated-or-bus-wide">Isolated or bus-wide<a class="headerlink" href="#isolated-or-bus-wide" title="Permanent link">&para;</a></h3>
 <p>A dropout is <strong>bus-wide</strong> when at least half of the bus's other reporting devices also dropped in the same update. It's one <strong>BUS DROP</strong> event, counted in <strong>BUS-WIDE DROPS</strong> and not against any device. Otherwise it's isolated: a <strong>DROPOUT</strong> event, charged to that device. Updates arrive about every 100 ms, so a dropout that spans two updates can show as two isolated dropouts.</p>
+<h3 id="dropout-episodes">Dropout episodes<a class="headerlink" href="#dropout-episodes" title="Permanent link">&para;</a></h3>
+<p><img alt="Live CAN view: a device in a sustained dropout episode, highlighted, with its share of time dropped" src="../../../assets/media/live-can-episode.png" /></p>
+<p>One dropout can be noise. A device that keeps dropping out is a loose connector. Live CAN watches each device's isolated dropouts over a rolling window, 5 seconds by default, counted in updates with a dropout (<em>dropout updates</em>):</p>
+<ul>
+<li><strong>INTERMITTENT</strong>: 3 dropout updates or more in the window. The episode opens at the third.</li>
+<li><strong>SUSTAINED</strong>: that, and the device silent for at least 20 % of the window.</li>
+</ul>
+<p>An episode ends when a whole window passes with no dropout from the device. Once sustained, it stays sustained until it ends. A device that drops out from the moment Flashpoint connects is sustained at once, because it has been silent for all the time it's been watched.</p>
+<p>Bus-wide dropouts make episodes for the bus, by the same rule: <strong>BUS INTERMITTENT</strong> and <strong>BUS SUSTAINED</strong>. A failing CANivore cable shows as one bus episode, not an episode on every device. Dropouts shorter than the bus's <a href="../../config/robots/#the-dropout-window">dropout window</a> don't count towards either.</p>
+<p>The thresholds can be set per bus in the robot file (<a href="../../config/robots/#dropout-episodes">dropout episodes</a>). The defaults are provisional until they've been checked on a robot in the pit. A robot code restart doesn't end or open an episode.</p>
+<h4 id="share-of-time-dropped">Share of time dropped<a class="headerlink" href="#share-of-time-dropped" title="Permanent link">&para;</a></h4>
+<p>Live CAN has no frame counts, so its "%" is silent time. Each dropout update adds the device's <code>MaxAgeMs</code> (the oldest its signal got since the previous update), capped at the time since that update. The share is that silent time over the window, or over the time since Flashpoint first heard the device when that's shorter. It includes the signal's normal age of a few ms, so it reads slightly high. It isn't a share of frames lost: that needs the hoot logs, after the match.</p>
 <h2 id="events">EVENTS<a class="headerlink" href="#events" title="Permanent link">&para;</a></h2>
 <p>One line per event, newest first, up to 500. Each line has the time (to the millisecond), <strong>ENABLED</strong> or <strong>DISABLED</strong>, what happened, the mark if one was set, and the device or bus:</p>
 <table>
@@ -3212,6 +3317,18 @@
 <tr>
 <td><strong>BUS DROP</strong></td>
 <td><em>bus</em>: every device that dropped, how many, and the oldest age</td>
+</tr>
+<tr>
+<td><strong>EPISODE</strong></td>
+<td>An episode opened: <em>slot</em> (<em>device</em>) on <em>bus</em>, or "bus <em>bus</em>"; its level (INTERMITTENT or SUSTAINED), the dropout updates in the window, the share of time dropped, and the oldest age</td>
+</tr>
+<tr>
+<td><strong>NOW SUSTAINED</strong></td>
+<td>An intermittent episode became sustained, with the same figures</td>
+</tr>
+<tr>
+<td><strong>EPISODE END</strong></td>
+<td>A whole window passed with no dropout: the level it reached, how long it lasted (first to last dropout), its dropout updates, its share of time dropped over that time, and its oldest age</td>
 </tr>
 <tr>
 <td><strong>REBOOT</strong></td>
@@ -3239,6 +3356,7 @@
 </tr>
 </tbody>
 </table>
+<p>While an episode is open, its device's dropouts (or its bus's bus-wide dropouts) don't get lines of their own: they're counted in the device's totals and the episode, and <strong>EPISODE END</strong> sums them up. The first dropouts of an episode still have <strong>DROPOUT</strong> lines; the one that opens it is replaced by the <strong>EPISODE</strong> line. A device that keeps dropping out takes three or four lines, not ten a second.</p>
 <p>Robot code counts from when it started. When its totals go down, Flashpoint takes it as a robot code restart: one <strong>RESTART</strong> event, and counting starts again without reporting the drop as dropouts or reboots.</p>
 <p>Before the first event: "No events yet. They appear here as the robot reports them."</p>
 <h2 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h2>

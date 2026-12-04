@@ -1358,6 +1358,34 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#reading-a-shake-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading a shake test
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reading a shake test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tuning-the-thresholds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tuning the thresholds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#isolated-or-bus-wide" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2927,6 +2955,34 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#reading-a-shake-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading a shake test
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reading a shake test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tuning-the-thresholds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tuning the thresholds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#isolated-or-bus-wide" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3069,7 +3125,7 @@
 </li>
 <li>Type what you're about to do in <strong>MARK</strong> ("now wiggling: FL module") and press Enter or <strong>SET</strong>. Every event after that carries the mark until you change it or press <strong>CLEAR</strong>.</li>
 <li>For a shake test, keep the robot disabled and wiggle one harness at a time, changing the mark as you go. For a drive test, enable and drive hard.</li>
-<li>Watch the device cards and the <strong>EVENTS</strong> log. A device that dropped shows <strong>DROPPED</strong> for 5 seconds, and the log gets a <strong>DROPOUT</strong> line with the mark.</li>
+<li>Watch the device cards and the <strong>EVENTS</strong> log. A device that dropped shows <strong>DROPPED</strong> for 5 seconds, and the log gets a <strong>DROPOUT</strong> line with the mark. A device that keeps dropping shows <strong>INTERMITTENT</strong> or <strong>SUSTAINED</strong> (<a href="#reading-a-shake-test">reading a shake test</a>).</li>
 <li>Confirm what you found after the match in Replay's CAN health, from the hoot logs.</li>
 </ol>
 <p>Marks and the event log stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.</p>
@@ -3081,6 +3137,42 @@
 <li>No robot to hand? The fake robot (below) makes a device drop out every few seconds, so you can see what a dropout looks like.</li>
 </ul>
 <p>Every state, pill and event is described in the <a href="../../reference/views/live-can/">Live CAN view reference</a>.</p>
+<h3 id="reading-a-shake-test">Reading a shake test<a class="headerlink" href="#reading-a-shake-test" title="Permanent link">&para;</a></h3>
+<p>Set the mark <strong>before</strong> you wiggle a harness. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the <strong>EPISODE</strong> and <strong>EPISODE END</strong> lines is the one that was set when they happened.</p>
+<table>
+<thead>
+<tr>
+<th>You see</th>
+<th>It means</th>
+<th>Next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One <strong>DROPOUT</strong>, card <strong>DROPPED</strong> (WARN colour) and back to <strong>OK</strong></td>
+<td>A lone dropout. On a fast bus it can be timing noise</td>
+<td>Wiggle the same harness again. If it doesn't come back, note it and move on</td>
+</tr>
+<tr>
+<td><strong>EPISODE</strong> … INTERMITTENT, card <strong>INTERMITTENT</strong> and outlined</td>
+<td>Several dropouts within a few seconds: something is loose and making contact some of the time</td>
+<td>Wiggle that device's connectors one at a time, changing the mark each time, until one sets it off. Reseat or replace it</td>
+</tr>
+<tr>
+<td><strong>EPISODE</strong> … SUSTAINED or <strong>NOW SUSTAINED</strong>, card <strong>SUSTAINED</strong></td>
+<td>The device is silent for a large share of the time: a connector that's barely holding, or a broken wire</td>
+<td>Fix it before the robot runs. Check the CAN wires and the device's power</td>
+</tr>
+<tr>
+<td><strong>BUS INTERMITTENT</strong> or <strong>BUS SUSTAINED</strong> on a bus panel</td>
+<td>Most of the bus drops out together: the bus, not one device</td>
+<td>Check the bus's wiring, its terminator and, on a CANivore, its USB cable</td>
+</tr>
+</tbody>
+</table>
+<p>Each card also shows its share of time dropped now and since connecting, its worst signal age and when it last dropped. A card whose drop total is in the FAULT colour has dropped since Flashpoint connected, even if it reads <strong>OK</strong> now, so after the test every device you need to look at still stands out. What each state and number means is in <a href="../../reference/views/live-can/#dropout-episodes">dropout episodes</a>.</p>
+<h4 id="tuning-the-thresholds">Tuning the thresholds<a class="headerlink" href="#tuning-the-thresholds" title="Permanent link">&para;</a></h4>
+<p>The defaults (a 5-second window, 3 dropout updates for INTERMITTENT, 20 % silent for SUSTAINED) are provisional. If an untouched, disabled robot shows episodes, or a harness you know is loose doesn't, set <code>episode_window_s</code>, <code>intermittent_dropouts</code> or <code>sustained_percent</code> on that bus in the robot file (<a href="../../reference/config/robots/#dropout-episodes">dropout episodes</a>). Live CAN reads robot files each time its connection opens, so you don't need to restart <code>serve</code>: close every Live CAN view, wait about 30 seconds, and open one again.</p>
 <h3 id="isolated-or-bus-wide">Isolated or bus-wide<a class="headerlink" href="#isolated-or-bus-wide" title="Permanent link">&para;</a></h3>
 <p>When several devices on one bus drop out in the same update, the cause is usually the bus (a CAN wire, the CANivore's USB, a terminator), not each device. Flashpoint applies the same rule as CAN health: a dropout is <strong>bus-wide</strong> when at least half of the bus's other reporting devices also dropped in that update. It's shown as one bus event and isn't counted against any device. Otherwise it's <strong>isolated</strong>, charged to that device.</p>
 <p>Updates arrive about every 100 ms, so a dropout that crosses two updates can show as two isolated dropouts instead of one bus-wide one. CAN health's after-match view has the exact timing.</p>
@@ -3091,7 +3183,7 @@
 <div class="highlight"><pre><span></span><code>poetry<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>flashpoint.live.fake_robot<span class="w"> </span>--scenario<span class="w"> </span>shake
 flashpoint<span class="w"> </span>serve<span class="w"> </span>--robot-host<span class="w"> </span><span class="m">127</span>.0.0.1
 </code></pre></div>
-<p>Scenarios: <code>shake</code> (disabled, one device at a time drops out), <code>drive</code> (enabled, bus-wide drops, reboots and bus errors), <code>restart</code> (totals climb, then robot code restarts). <code>--period</code> sets the seconds between updates. Stop it with Ctrl-C.</p>
+<p>Scenarios: <code>shake</code> (disabled, one device at a time drops out; between those, one device drops out a few times close together, an intermittent episode, and another drops out continuously until it's sustained), <code>drive</code> (enabled, bus-wide drops, reboots and bus errors), <code>restart</code> (totals climb, then robot code restarts). <code>--period</code> sets the seconds between updates. Stop it with Ctrl-C.</p>
 <h2 id="the-contract">The contract<a class="headerlink" href="#the-contract" title="Permanent link">&para;</a></h2>
 <p>Robot code publishes these NetworkTables topics, all under <code>/Flashpoint/Live/CANHealth/</code>. <code>&lt;bus&gt;</code> is the bus name your robot code uses (<code>rio</code>, or a CANivore's name such as <code>DriveTrain</code>); <code>&lt;Model&gt;-&lt;id&gt;</code> is the hoot device name (such as <code>TalonFX-11</code>), so it reads the same as Replay and your robot file. Totals count from when robot code started; "since the last update" values cover the time since robot code last published.</p>
 <table>
