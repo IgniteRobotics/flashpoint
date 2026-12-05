@@ -14,7 +14,7 @@ Follow-up to roadmap phases **P3** and **P4** (docs/rewrite/06-roadmap.md §"Imp
   - **Timing:** hoot alignment confidence, and wpilogs anchored by a fallback instead of `systemTime`;
   - **Identity and framing:** unmapped devices, no CAN inventory, missing declared signals, and matches framed without robot-mode data.
   Each problem says what it means and what to do, with the CLI command where one helps. Rows link to Replay and AdvantageScope.
-- **Missing matches from an optional schedule.** Gaps in Q numbers prove nothing (a team plays about 12 of 80), so with a The Blue Alliance read key in `acquire.toml`, derive fetches the team's qualification schedule when online and caches it in the lake. Offline or with no key, the check is skipped and the audit says so. The key is never shown.
+- **Missing matches from an optional schedule.** Gaps in Q numbers prove nothing (a team plays about 12 of 80), so with a The Blue Alliance read key in `acquire.toml`, derive fetches the team's qualification schedule when online and caches it in the lake. The cache is lake data, backed up and restored with it. Offline with no cache, or with no key, the check is skipped and the audit says so. The key is never shown.
 - **Groups below the table:** files that never became part of a match (quarantined or failed with no match in their name, and pulls that never reached the lake), and sessions with no match key.
 - **Import details in Replay:** an import light in the match header opens the match's files, how and when each arrived (robot pull, USB stick, manual), and its checks.
 
@@ -42,6 +42,6 @@ The import indicator's panel (from `import-notices`) gains a link to the Imports
 
 - `src/flashpoint/views/`: audit queries over the meta snapshots (`files`, `aliases`, `pulls`, `logs`, `hoot_logs`, `sessions`, `session_hoots`, `match_phases`, `unmapped_devices`, `missing_signals`) and the robot files; `web/api.py`: `/api/imports` endpoints; the activity reader from #23.
 - `web/static/views/imports.js` (new), `index.html`, `shell.css`; `views/replay.js` (import details).
-- `semantics/derive.py` or a new `meta/schedule.py`: the schedule fetch and cache; `acquire/config.py`: `tba_key`.
+- `semantics/derive.py` or a new `meta/schedule.py`: the schedule fetch and cache; `acquire/config.py`: `tba_key`; `acquire/backup.py`: schedules in the snapshot.
 - Docs: `docs/guide/reference/views/imports.md`, a how-to "Check an event's logs", the Replay and `acquire.toml` references, `privacy.md` (a new network call), media.
 - No lake schema or ledger change. Pitfalls: none fixed by number; it makes the "Corrupt tails" domain pitfall (03-pitfalls-and-performance.md §6) visible per match.

@@ -11,6 +11,8 @@
 - [ ] 2.3 Test first, against a local HTTP test server standing in for The Blue Alliance: "Fetched when online", "Offline at the venue" (connection refused and a server that never answers, capped at 5 s), "No key" (no request made), "Finished event is not fetched again", refetch after an hour for an unfinished event, and a malformed answer (one line printed, earlier cache kept); verify they fail
 - [ ] 2.4 Add `src/flashpoint/meta/schedule.py` (design D-d2) and call it after a successful derive; verify 2.3 passes and `pytest tests/semantics tests/test_ingest_derive_failure.py` passes, with no test touching the real network
 
+- [ ] 2.5 Test first: "Restored offline" (back up a lake with a cached `2026gacmp` schedule to a local-directory remote, restore it with no network, rebuild, compare missing match rows); then copy `meta/schedule-*.json` into the metadata snapshot in `acquire/backup.py`; verify the test and `pytest tests/acquire/test_backup.py` pass
+
 ## 3. Audit queries
 
 - [ ] 3.1 Test first: `tests/views/test_audit.py` on synthetic lakes for every scenario in "Audit checks" (hoots without a wpilog, missing CANivore hoot, low alignment, unmapped devices, practice match with a wpilog only), each check's pass case, and the file-name matching of design D-c (an `FRC_…_GADAL_Q11` name, an `EVENT_Q11_…` hoot name, an unknown event code, `bench-test.hoot`); verify they fail

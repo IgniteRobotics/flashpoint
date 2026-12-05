@@ -114,6 +114,8 @@ A quarantined or failed file SHALL count towards a match when its original file 
 ### Requirement: Qualification schedule from The Blue Alliance
 When the configuration has a team number and a The Blue Alliance read key (`tba_key` in `acquire.toml`, or the `FLASHPOINT_TBA_KEY` environment variable, which wins), each derive SHALL fetch, for each event in the lake whose season is the current one, the team's matches at that event from The Blue Alliance, and cache the qualification matches the team was scheduled in, with whether each has been played, in the lake's `meta/` folder. A schedule SHALL be fetched again only when it is older than one hour and the event has a scheduled match that has not been played, so a finished event is fetched at most once more. The request SHALL send only the team number, the event key and the read key. It SHALL time out after 5 seconds, try each event at most once per derive, and never fail the derive or change its exit code: a failure SHALL print one line naming the event and the reason, and keep any earlier cached schedule. With no key or no team number, nothing SHALL be fetched and nothing printed. A scheduled match counts as played once The Blue Alliance reports its actual time.
 
+The cached schedules are lake data: the lake backup SHALL include them in the metadata snapshot, and a restore SHALL bring them back, so a lake restored with no network still checks for missing matches.
+
 The read key SHALL never be shown in the app, in `doctor` output or in logs; where the configuration is shown, it SHALL read "set" or "not set".
 
 #### Scenario: Fetched when online
@@ -131,6 +133,10 @@ The read key SHALL never be shown in the app, in `doctor` output or in logs; whe
 #### Scenario: Finished event is not fetched again
 - **WHEN** the cached schedule for an event was fetched after its last scheduled match was played
 - **THEN** later derives make no request for that event
+
+#### Scenario: Restored offline
+- **WHEN** a lake with a cached schedule for `2026gacmp` is backed up to a local-directory remote, restored into a new lake with the network unreachable, and rebuilt
+- **THEN** the new lake's audit for `2026gacmp` shows the same missing match rows as the original
 
 #### Scenario: Key never shown
 - **WHEN** a read key is set and the user opens Setup and runs `doctor`
