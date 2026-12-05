@@ -207,7 +207,7 @@ def test_rebuild_run(tmp_path: Path, runs: FakeRuns) -> None:
 
 def _ingested(tmp_path: Path, *names: str) -> Path:
     lake = tmp_path / "lake"
-    logs = [str(_wpilog(tmp_path / n)) for n in names]
+    logs = [str(_wpilog(tmp_path / n, records=2 + i)) for i, n in enumerate(names)]
     assert main(["ingest", "--lake", str(lake), "--no-derive", *logs]) == 0
     return lake
 

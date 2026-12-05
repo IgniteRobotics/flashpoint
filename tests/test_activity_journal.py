@@ -183,8 +183,8 @@ def test_alive_thread_is_a_daemon(tmp_path: Path) -> None:
     run = activity.Run(tmp_path / "meta", "ingest", environ={})
     run.start()
     try:
-        main = threading.main_thread()
-        assert [t for t in threading.enumerate() if not t.daemon and t is not main] == []
+        mine = [t for t in threading.enumerate() if t.name.startswith("activity-")]
+        assert mine and all(t.daemon for t in mine)
     finally:
         run.end("ok")
 

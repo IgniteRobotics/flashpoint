@@ -176,7 +176,7 @@ def test_anomalies_refresh_after_a_derive(page: Any, views: dict[str, Any]) -> N
     calls = _api_calls(page)
     _open(page, views["url"], "#view=anomalies&robot=practice")
     page.wait_for_selector("#import-indicator[data-state]")
-    page.wait_for_function("() => document.querySelector('#f-robot').value === 'practice'")
+    page.wait_for_function("() => document.querySelector('#f-robot')?.value === 'practice'")
     page.wait_for_timeout(500)
     before = _count(calls, "/api/anomalies?")
     badge_before = _count(calls, "/api/anomalies/summary")

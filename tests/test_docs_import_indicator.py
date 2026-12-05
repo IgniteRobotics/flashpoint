@@ -40,7 +40,7 @@ def test_reference_names_every_state_and_warning(words: tuple[str, ...]) -> None
 
 
 def test_journal_is_described_as_lake_data() -> None:
-    cli = _text(GUIDE / "cli-reference.md")
+    cli = _text(GUIDE / "reference" / "cli.md")
     assert "meta/activity.jsonl" in cli
     for page in ("how-to/back-up-the-lake.md", "how-to/move-to-another-laptop.md"):
         assert "activity" in _text(GUIDE / page).lower(), page
