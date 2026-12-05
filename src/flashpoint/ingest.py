@@ -19,6 +19,7 @@ import polars as pl
 import pyarrow as pa
 
 from flashpoint import config
+from flashpoint.activity import Run
 from flashpoint.lake import bronze, raw
 from flashpoint.lake.ledger import Ledger, Stage
 from flashpoint.lake.paths import LakePaths
@@ -27,6 +28,7 @@ from flashpoint.readers import hoot
 from flashpoint.readers.hoot import HootConversion, HootError, OwletRegistry
 from flashpoint.readers.reasons import SUSPECT_ATTEMPTS, ReasonKind, kind_of
 from flashpoint.readers.wpilog import CatalogEntry, WpilogError, WpilogReader
+from flashpoint.semantics.match_identity import identify
 
 SUFFIX_KIND = {".wpilog": "wpilog", ".hoot": "hoot"}
 SHORT_COVERAGE_RATIO = 0.8  # a hoot covering < 80% of its longest session sibling is flagged
@@ -92,6 +94,7 @@ class Ingestor:
         profile: str = "health",
         jobs: int | None = None,
         log: Callable[[str], None] = lambda _msg: None,
+        run: Run | None = None,
     ) -> None:
         if profile not in hoot.PROFILES:
             raise ValueError(f"unknown profile {profile!r}")
@@ -100,6 +103,7 @@ class Ingestor:
         self.profile = profile
         self.jobs = jobs or max(1, (os.cpu_count() or 2) // 2)
         self.log = log
+        self.activity = run  # the activity journal's run, started once the work is known
         self.run_id = _run_id()
         lake.ensure()
         bronze.clean_staging(lake)
@@ -133,6 +137,8 @@ class Ingestor:
                 continue
             seen.add(sha)
             todo.append((path, sha, kind))
+        if self.activity is not None:
+            self.activity.start(files=len(todo), skipped=len(report.results))
         report.results += self._process(todo)
         self._check_hoot_coverage(report)
         report.elapsed_s = time.perf_counter() - started
@@ -163,6 +169,8 @@ class Ingestor:
             if quarantined:
                 self.ledger.reset_attempts(row["sha256"])
             todo.append((path, row["sha256"], row["kind"]))
+        if self.activity is not None:
+            self.activity.start(files=len(todo), skipped=0)
         report = IngestReport(missing + self._process(todo))
         self._check_hoot_coverage(report)
         report.elapsed_s = time.perf_counter() - started
@@ -214,6 +222,7 @@ class Ingestor:
         joined = ",".join(warnings) or None
         self.ledger.set_stage(sha, Stage.SUCCESS, config.PIPELINE_VERSION, warnings=joined)
         self.log(f"ingested    {name}" + (f" (warnings: {joined})" if joined else ""))
+        self._record(name, sha, kind, "success", None, warnings)
         return FileResult(path, sha, kind, "success", warnings=warnings)
 
     def _unprocessed(
@@ -227,10 +236,54 @@ class Ingestor:
             attempts = self.ledger.fail(sha, reason, config.PIPELINE_VERSION)
             if reason_kind is ReasonKind.ENVIRONMENT or attempts < SUSPECT_ATTEMPTS:
                 self.log(f"failed      {name}: {detail} (attempt {attempts}, will retry)")
+                self._record(name, sha, kind, "failed", reason, [])
                 return FileResult(path, sha, kind, "failed", reason)
         self.ledger.quarantine(sha, reason, config.PIPELINE_VERSION)
         self.log(f"quarantined {name}: {detail}")
+        self._record(name, sha, kind, "quarantined", reason, [])
         return FileResult(path, sha, kind, "quarantined", reason)
+
+    def _record(
+        self, name: str, sha: str, kind: str, result: str, reason: str | None,
+        warnings: list[str],
+    ) -> None:  # fmt: skip
+        """One `file` event in the activity journal (import-activity)."""
+        if self.activity is None:
+            return
+        self.activity.event(
+            "file", name=name, sha256=sha, type=kind, result=result, reason=reason,
+            warnings=list(warnings), match=self._match_of(sha, kind, name),
+        )  # fmt: skip
+
+    def _match_of(self, sha: str, kind: str, name: str) -> str | None:
+        """The match key the file names, as derive will see it (FMS, then filename), or None."""
+        try:
+            if kind == "wpilog":
+                rows = self.ledger.query(
+                    "SELECT season, fms_event, fms_match_type, fms_match_number, fms_replay,"
+                    " file_event, file_match_type, file_match_number FROM logs WHERE log_id = ?",
+                    (sha,),
+                )
+                if not rows:
+                    return None
+                r = rows[0]
+                return identify(
+                    str(r["season"] or "unknown"), r["fms_event"], r["fms_match_type"],
+                    r["fms_match_number"], r["fms_replay"], r["file_event"],
+                    r["file_match_type"], r["file_match_number"],
+                ).key  # fmt: skip
+            parsed = extract.parse_hoot_filename(name)
+            if not (parsed.event and parsed.match and parsed.session_stamp):
+                return None
+            level, number = parsed.match[:1], parsed.match[1:]
+            if not number.isdigit():
+                return None
+            season = parsed.session_stamp[:4]
+            return identify(
+                season, None, None, None, None, None, None, None, parsed.event, level, int(number)
+            ).key
+        except Exception:  # noqa: BLE001 - a match key is a nicety; never fail the file for it
+            return None
 
     def _display_name(self, sha: str, path: Path) -> str:
         """Original filename (metadata comes from names; raw copies are named by hash)."""

@@ -275,3 +275,12 @@ It changes nothing and downloads nothing. It exits `1` when any check is a probl
 ```sh
 flashpoint doctor
 ```
+
+## The activity journal
+
+`ingest`, `rebuild`, `derive`, `report` and `acquire` each write what they do to the lake's activity journal, `meta/activity.jsonl`: one JSON line per event, such as a run starting, each file's result, files pulled from the robot or a USB stick, and how the run ended. A command started by another (the `derive` that `ingest` runs) names its parent, so the app shows one import from start to finish. The [import indicator](views/import-indicator.md) reads it; nothing else needs it.
+
+- It's part of the lake: `flashpoint backup` copies it with the rest of the lake's metadata, `flashpoint restore` brings it back, and a lake folder copied to another laptop keeps it.
+- Past 5 MB it's renamed `activity.1.jsonl` and a new one starts; the 3 newest older parts (`activity.1.jsonl` to `activity.3.jsonl`) are kept.
+- It's safe to delete: imports start a new one, and the app shows "No imports yet" until then.
+- If it can't be written (a full disk, no permission), the command prints one warning naming the file and goes on: the import's results and exit code don't depend on it.

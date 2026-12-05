@@ -65,7 +65,7 @@ Move the lake and your configuration to a new laptop without losing any history 
 
 With no backup, copy the folders by hand, after step 1:
 
-1. Copy the whole lake folder (`~/flashpoint-lake` by default) and the whole config folder from the old laptop to the new one, on a USB drive or over the network.
+1. Copy the whole lake folder (`~/flashpoint-lake` by default) and the whole config folder from the old laptop to the new one, on a USB drive or over the network. The lake folder holds everything, including the import activity the app's [import indicator](../reference/views/import-indicator.md) shows; a restore brings that back too.
 2. Install Flashpoint on the new laptop (step 3 above), without running `flashpoint init`.
 3. Put the config folder where Flashpoint looks: `~/.config/flashpoint/` on macOS and Linux, `%APPDATA%\flashpoint` on Windows.
 4. Re-point `lake` in `acquire.toml` to where you put the lake (step 6 above).

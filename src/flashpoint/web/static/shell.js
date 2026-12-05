@@ -1029,6 +1029,503 @@
     return { el, body };
   };
 
+  /* ---------- Imports (spec: import-notices): the header indicator, its panel, finish
+     notices, opt-in desktop notifications, and views refreshing in place. Served mode only:
+     the page polls GET /api/activity (live-import-updates design D-d). ---------- */
+  // [visible, hidden] poll periods in ms; `__FP_ACTIVITY_POLL__` is a test hook only.
+  const POLL_MS = Array.isArray(window.__FP_ACTIVITY_POLL__)
+    ? window.__FP_ACTIVITY_POLL__
+    : [2000, 15000];
+  const NOTICE_MS = 10000;
+  const MAX_NOTICES = 3;
+  const NOTIFY_KEY = 'fp.importNotify';
+  const NOTIFIED_KEY = 'fp.importNotified';
+  const imports = { state: null, json: '', known: null, timer: null, open: false };
+  FP.newMatches = new Set(); // matches an import added while the page was open
+
+  function stored(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+  function store(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (_) {
+      /* storage unavailable: the setting is not remembered */
+    }
+  }
+  const pageHidden = () => document.visibilityState === 'hidden';
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  function clock(iso) {
+    const d = new Date(iso);
+    if (!iso || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  const MATCH_LEVEL = { qm: 'Q', pm: 'P', e: 'E' };
+  FP.matchLabel = (key) => {
+    const entry = FP.indexData?.matches?.find((m) => m.key === key);
+    if (entry) return entry.label;
+    const m = /_(qm|pm|e)(\d+)(?:r(\d+))?$/.exec(key);
+    return m ? MATCH_LEVEL[m[1]] + m[2] + (m[3] ? ' R' + m[3] : '') : key;
+  };
+  const TRIGGERS = { manual: 'Manual import', acquire: 'Auto-import', setup: 'Robot file saved' };
+  const OUTCOMES = {
+    ok: ['ok', 'OK'],
+    problems: ['warn', 'PROBLEMS'],
+    failed: ['fault', 'FAILED'],
+    stopped: ['warn', 'STOPPED'],
+    interrupted: ['warn', 'INTERRUPTED'],
+  };
+
+  function busyText(i) {
+    let text;
+    if (i.phase === 'pulling' || i.phase === 'copying') {
+      const verb = i.phase === 'pulling' ? 'Pulling ' : 'Copying ';
+      text = verb + plural(i.planned || 0, 'file', 'files') + ' from ' + (i.source || '?');
+    } else if (i.phase === 'importing') {
+      text =
+        i.planned != null
+          ? 'Importing ' + i.done + ' of ' + plural(i.planned, 'file', 'files')
+          : 'Importing';
+    } else if (i.phase === 'deriving') text = 'Deriving';
+    else text = 'Building Replay';
+    return text + (i.trigger === 'setup' ? ' (robot file saved)' : '');
+  }
+
+  /* Busy, else the most serious warning, else idle (spec: "Import indicator"). */
+  function indicatorView(s) {
+    if (s.current.length) {
+      const more = s.current.length - 1;
+      return { state: 'busy', text: busyText(s.current[0]) + (more ? ' +' + more + ' more' : '') };
+    }
+    const warnings = [...s.warnings];
+    const newest = s.recent[0];
+    if (newest?.outcome === 'interrupted') {
+      warnings.push({ level: 'warning', message: 'Import interrupted ' + clock(newest.started) });
+    }
+    warnings.sort((a, b) => (a.level === 'problem' ? 0 : 1) - (b.level === 'problem' ? 0 : 1));
+    if (warnings.length) {
+      const top = warnings[0];
+      const more = warnings.length > 1 ? ' (+' + (warnings.length - 1) + ')' : '';
+      return { state: top.level === 'problem' ? 'problem' : 'warning', text: top.message + more };
+    }
+    const watch = s.watch?.running ? ' · auto-import on' : '';
+    if (!newest) return { state: 'idle', text: 'No imports yet' + watch };
+    return { state: 'idle', text: 'Last import ' + clock(newest.ended || newest.started) + watch };
+  }
+
+  function renderIndicator() {
+    const slot = document.getElementById('import-slot');
+    if (!slot) return;
+    let button = document.getElementById('import-indicator');
+    if (!button) {
+      button = h('button', {
+        type: 'button',
+        id: 'import-indicator',
+        class: 'import-indicator',
+        'aria-haspopup': 'dialog',
+        'aria-controls': 'import-panel',
+        on: { click: togglePanel },
+      });
+      FP.fill(slot, button);
+    }
+    button.setAttribute('aria-expanded', String(imports.open));
+    if (!imports.state) {
+      button.textContent = 'IMPORTS';
+      return;
+    }
+    const view = indicatorView(imports.state);
+    button.dataset.state = view.state;
+    button.textContent = view.text;
+    button.title = view.text + ' (open the import panel)';
+  }
+
+  /* ---------- the panel ---------- */
+  function panelEl() {
+    let panel = document.getElementById('import-panel');
+    if (!panel) {
+      panel = h('div', {
+        id: 'import-panel',
+        class: 'import-panel',
+        role: 'dialog',
+        'aria-label': 'Imports',
+        hidden: true,
+      });
+      document.body.appendChild(panel);
+    }
+    return panel;
+  }
+  function openPanel() {
+    imports.open = true;
+    renderPanel();
+    const panel = panelEl();
+    // Just under the indicator: on a phone the header is several rows tall.
+    const below = document.getElementById('import-indicator')?.getBoundingClientRect().bottom;
+    if (below != null) {
+      panel.style.top = Math.round(below + 8) + 'px';
+      panel.style.maxHeight = 'calc(100vh - ' + Math.round(below + 24) + 'px)';
+    }
+    panel.hidden = false;
+    renderIndicator();
+  }
+  function closePanel(focus = true) {
+    if (!imports.open) return;
+    imports.open = false;
+    panelEl().hidden = true;
+    renderIndicator();
+    if (focus) document.getElementById('import-indicator')?.focus();
+  }
+  function togglePanel(event) {
+    event.stopPropagation();
+    if (imports.open) closePanel();
+    else openPanel();
+  }
+
+  function fixView(fix) {
+    if (!fix) return null;
+    if (fix.kind === 'setup') {
+      return h(
+        'a',
+        {
+          class: 'import-fix',
+          href: FP.link({ view: 'setup', tab: 'checks', check: fix.action }),
+          on: { click: () => closePanel(false) },
+        },
+        'Fix it in Setup',
+      );
+    }
+    if (fix.kind === 'command') return h('code', { class: 'code import-fix' }, fix.command);
+    return FP.docLink(fix.topic, 'What to do', { class: 'import-fix' });
+  }
+
+  function errorText(e) {
+    if (e.step === 'derive') {
+      return (
+        'Derive failed: Replay data was not built. Once the cause is fixed, run flashpoint derive --report. (' +
+        e.error +
+        ')'
+      );
+    }
+    if (e.step === 'report') return 'Replay build failed: run flashpoint report. (' + e.error + ')';
+    return e.step + ' failed: ' + e.error;
+  }
+  const problemText = (p) => p.name + ': ' + p.result + ' (' + p.reason + ')';
+  function filesText(i) {
+    const parts = [plural(i.files.ingested, 'file', 'files') + ' imported'];
+    if (i.files.failed) parts.push(i.files.failed + ' failed');
+    if (i.files.quarantined) parts.push(i.files.quarantined + ' quarantined');
+    if (i.files.skipped) parts.push(i.files.skipped + ' already in the lake');
+    return parts.join(' · ');
+  }
+  function matchLinks(keys, attrs) {
+    return keys.map((k, n) => [
+      n ? ', ' : '',
+      h('a', { ...attrs, href: FP.link({ view: 'replay', m: k }) }, FP.matchLabel(k)),
+    ]);
+  }
+
+  function itemView(i) {
+    const [level, word] = OUTCOMES[i.outcome] || ['warn', String(i.outcome).toUpperCase()];
+    return h(
+      'div',
+      { class: 'import-item', dataset: { id: i.id, outcome: i.outcome } },
+      h(
+        'div',
+        { class: 'import-item__head' },
+        h('b', null, clock(i.ended || i.started)),
+        ' ',
+        TRIGGERS[i.trigger] || i.trigger,
+        i.source ? ' · ' + i.source : '',
+        ' ',
+        FP.status(level, word),
+      ),
+      h('div', { class: 'meta' }, filesText(i)),
+      i.problems.map((p) => h('div', { class: 'import-problem' }, problemText(p))),
+      i.errors.map((e) => h('div', { class: 'import-problem' }, errorText(e))),
+      i.matches.length
+        ? h(
+            'div',
+            { class: 'import-matches' },
+            'Replay: ',
+            matchLinks(i.matches, {
+              class: 'import-match',
+              on: { click: () => closePanel(false) },
+            }),
+          )
+        : null,
+    );
+  }
+
+  function notifyUnavailable() {
+    if (!('Notification' in window)) return "This browser can't show desktop notifications.";
+    if (!window.isSecureContext) {
+      return 'Desktop notifications need the app opened on the laptop running flashpoint serve, at its own address (127.0.0.1).';
+    }
+    if (window.Notification.permission === 'denied') {
+      return 'Notifications are blocked for this page in the browser settings.';
+    }
+    return null;
+  }
+  async function onNotifyChange(event) {
+    const input = event.target;
+    if (!input.checked) {
+      store(NOTIFY_KEY, '0');
+      return;
+    }
+    let permission = window.Notification.permission;
+    if (permission !== 'granted') {
+      try {
+        permission = await window.Notification.requestPermission();
+      } catch (_) {
+        permission = 'denied';
+      }
+    }
+    if (permission === 'granted') {
+      store(NOTIFY_KEY, '1');
+      return;
+    }
+    input.checked = false;
+    store(NOTIFY_KEY, '0');
+    const reason = document.getElementById('import-notify-reason');
+    if (reason) reason.textContent = notifyUnavailable() || 'Notifications were not allowed.';
+  }
+  function notifyView() {
+    const why = notifyUnavailable();
+    return h(
+      'div',
+      { class: 'import-notify' },
+      h(
+        'label',
+        { for: 'import-notify' },
+        h('input', {
+          type: 'checkbox',
+          id: 'import-notify',
+          checked: !why && stored(NOTIFY_KEY) === '1',
+          disabled: Boolean(why),
+          on: { change: onNotifyChange },
+        }),
+        ' Desktop notifications while this tab is in the background',
+      ),
+      h('div', { id: 'import-notify-reason', class: 'meta' }, why || ''),
+    );
+  }
+
+  function renderPanel() {
+    const s = imports.state || { current: [], recent: [], warnings: [], watch: null };
+    FP.fill(
+      panelEl(),
+      h('h2', { class: 'label' }, 'IMPORTS'),
+      s.current.length
+        ? h(
+            'section',
+            { id: 'import-current' },
+            s.current.map((i) =>
+              h(
+                'p',
+                { class: 'import-current' },
+                h('b', null, busyText(i)),
+                h(
+                  'span',
+                  { class: 'meta' },
+                  ' · ',
+                  TRIGGERS[i.trigger] || i.trigger,
+                  ' · since ',
+                  clock(i.started),
+                ),
+              ),
+            ),
+          )
+        : null,
+      s.warnings.length
+        ? h(
+            'section',
+            { id: 'import-warnings' },
+            s.warnings.map((w) =>
+              h(
+                'div',
+                { class: 'import-warning', dataset: { id: w.id, level: w.level } },
+                FP.status(w.level === 'problem' ? 'fault' : 'warn', w.level.toUpperCase()),
+                ' ',
+                w.message,
+                ' ',
+                fixView(w.fix),
+              ),
+            ),
+          )
+        : null,
+      h(
+        'section',
+        { id: 'import-recent' },
+        h('h3', { class: 'label' }, 'RECENT IMPORTS'),
+        s.recent.length ? s.recent.map(itemView) : h('p', { class: 'meta' }, 'No imports yet.'),
+      ),
+      notifyView(),
+      h('p', { class: 'meta' }, FP.docLink('import-indicator', 'About imports and this panel')),
+    );
+  }
+
+  /* ---------- finish notices and desktop notifications ---------- */
+  function noticesEl() {
+    let box = document.getElementById('import-notices');
+    if (!box) {
+      box = h('div', { id: 'import-notices', class: 'import-notices', 'aria-live': 'polite' });
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+  function headline(i) {
+    const shown = i.matches.slice(0, 5);
+    const files = i.files.ingested ? ' · ' + plural(i.files.ingested, 'file', 'files') : '';
+    if (!shown.length) return ['Import finished', files];
+    const more = i.matches.length > 5 ? ' +' + (i.matches.length - 5) + ' more' : '';
+    return ['Imported ', matchLinks(shown, {}), more, files];
+  }
+  function plainHeadline(i) {
+    const shown = i.matches.slice(0, 5).map(FP.matchLabel).join(', ');
+    const more = i.matches.length > 5 ? ' +' + (i.matches.length - 5) + ' more' : '';
+    const files = i.files.ingested ? ' · ' + plural(i.files.ingested, 'file', 'files') : '';
+    return (shown ? 'Imported ' + shown + more : 'Import finished') + files;
+  }
+  function showNotice(i) {
+    const level = i.errors.length ? 'fault' : i.problems.length ? 'warn' : 'ok';
+    const box = noticesEl();
+    const notice = h(
+      'div',
+      {
+        class: 'import-notice',
+        role: level === 'ok' ? 'status' : 'alert',
+        dataset: { level, id: i.id },
+      },
+      h(
+        'div',
+        { class: 'import-notice__body' },
+        h('p', null, headline(i)),
+        i.problems.map((p) => h('p', { class: 'meta' }, problemText(p))),
+        i.errors.map((e) => h('p', { class: 'meta' }, errorText(e))),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn--sm btn--ghost import-notice__dismiss',
+          'aria-label': 'Dismiss',
+          on: { click: () => notice.remove() },
+        },
+        '✕',
+      ),
+    );
+    box.appendChild(notice);
+    while (box.children.length > MAX_NOTICES) box.firstChild.remove();
+    if (level !== 'ok') return; // problems stay until dismissed
+    let timer = null;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (notice.matches(':hover') || notice.contains(document.activeElement)) arm();
+        else notice.remove();
+      }, NOTICE_MS);
+    };
+    notice.addEventListener('mouseenter', () => clearTimeout(timer));
+    notice.addEventListener('focusin', () => clearTimeout(timer));
+    notice.addEventListener('mouseleave', arm);
+    notice.addEventListener('focusout', arm);
+    arm();
+  }
+
+  /* One desktop notification per import per browser: the tabs take turns (Web Locks) and the
+     first records the import (design D-i; the tag also merges duplicates). */
+  function notifyDesktop(i) {
+    if (!pageHidden() || notifyUnavailable() || stored(NOTIFY_KEY) !== '1') return;
+    if (window.Notification.permission !== 'granted') return;
+    const send = () => {
+      const sent = (stored(NOTIFIED_KEY) || '').split(' ').filter(Boolean);
+      if (sent.includes(i.id)) return;
+      store(NOTIFIED_KEY, [i.id, ...sent].slice(0, 50).join(' '));
+      try {
+        const body = [...i.problems.map(problemText), ...i.errors.map(errorText)].join('\n');
+        const note = new window.Notification('Flashpoint: ' + plainHeadline(i), {
+          body,
+          tag: i.id,
+        });
+        note.onclick = () => {
+          window.focus();
+          if (i.matches[0]) FP.go({ view: 'replay', m: i.matches[0] });
+          note.close();
+        };
+      } catch (_) {
+        /* the browser refused: the in-page notice is still there */
+      }
+    };
+    if (navigator.locks?.request) {
+      navigator.locks.request('fp-import-notify', send).catch(send);
+    } else send();
+  }
+
+  /* An import finished: notice, desktop notification, and fresh data for the open view. */
+  function finished(i) {
+    const changed = i.files.ingested + i.files.failed + i.files.quarantined;
+    if (changed || i.matches.length || i.errors.length) {
+      showNotice(i);
+      notifyDesktop(i);
+    }
+    if (!i.matches.length && !i.derived) return;
+    for (const key of i.matches) delete matches[key];
+    if (i.matches.length) FP.indexData = null;
+    if (i.derived) FP.refreshBadges();
+    if (current?.refresh) current.refresh({ matches: i.matches, derived: i.derived });
+    else if (i.matches.length) FP.loadIndex();
+  }
+
+  function handleActivity(s) {
+    const done = s.recent.filter((i) => i.outcome !== 'interrupted');
+    if (imports.known === null) {
+      imports.known = new Set(done.map((i) => i.id)); // finished before the page opened: no notice
+    } else {
+      for (const i of done.reverse()) {
+        if (imports.known.has(i.id)) continue;
+        imports.known.add(i.id);
+        finished(i);
+      }
+    }
+    const json = JSON.stringify(s);
+    const changed = json !== imports.json;
+    imports.json = json;
+    imports.state = s;
+    renderIndicator();
+    if (imports.open && changed) renderPanel();
+  }
+
+  async function pollActivity() {
+    clearTimeout(imports.timer);
+    try {
+      const response = await fetch('api/activity', { headers: { Accept: 'application/json' } });
+      if (response.ok) handleActivity(await response.json());
+    } catch (_) {
+      /* the server is restarting: try again on the next tick */
+    }
+    imports.timer = setTimeout(pollActivity, pageHidden() ? POLL_MS[1] : POLL_MS[0]);
+  }
+  function startImports() {
+    if (MODE.static) return;
+    FP.docs();
+    document.addEventListener('visibilitychange', () => {
+      if (!pageHidden()) pollActivity();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && imports.open) closePanel();
+    });
+    document.addEventListener('click', (event) => {
+      if (!imports.open) return;
+      const panel = panelEl();
+      if (panel.contains(event.target) || event.target.closest?.('#import-indicator')) return;
+      closePanel();
+    });
+    pollActivity();
+  }
+
   /* ---------- Views and the router ---------- */
   const views = [];
   FP.view = (view) => {
@@ -1099,6 +1596,7 @@
       ),
       nav,
       h('div', { class: 'app-header__spacer' }),
+      MODE.static ? null : h('span', { class: 'import-slot', id: 'import-slot' }),
       MODE.static
         ? h('span', { class: 'pill mode-pill' }, 'STATIC EXPORT')
         : h('span', { class: 'lake-path', id: 'lake-path', title: 'Lake' }),
@@ -1142,6 +1640,7 @@
       }
     }
     document.title = view.label + ' · Flashpoint' + (TEAM ? ' · ' + TEAM : '');
+    renderIndicator();
     FP.refreshBadges();
     view.mount(document.getElementById('view'), state);
   }
@@ -1159,6 +1658,7 @@
     }
     window.addEventListener('hashchange', route);
     FP.loadIndex().finally(route);
+    startImports();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

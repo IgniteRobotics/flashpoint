@@ -41,6 +41,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from flashpoint import activity
 from flashpoint.acquire.config import BackupConfig
 from flashpoint.acquire.cycle import CycleResult, run_subprocess
 from flashpoint.lake.ledger import BUSY_TIMEOUT_MS, Ledger
@@ -154,6 +155,17 @@ def snapshot_config(root: Path, target: Path) -> list[str]:
     return names
 
 
+def _snapshot_journal(lake: LakePaths, target: Path) -> None:
+    """The activity journal and its parts are lake data (import-activity): copied whole while no
+    writer is appending. A journal locked past the timeout is left out of this backup."""
+    with activity.journal_lock(lake.meta) as locked:
+        if not locked:
+            log.warning("activity journal busy; this backup leaves it out")
+            return
+        for path in activity.journal_parts(lake.meta):
+            shutil.copyfile(path, target / path.name)
+
+
 def snapshot_meta(lake: LakePaths) -> Path:
     """Write `<lake>/tmp/meta-snapshot/` (sqlite image, Parquet snapshots, status); its path."""
     if not lake.ledger.is_file():
@@ -176,6 +188,7 @@ def snapshot_meta(lake: LakePaths) -> Path:
         image_path.with_name(image_path.name + suffix).unlink(missing_ok=True)
     for path in sorted(lake.meta.glob("*.parquet")):
         shutil.copyfile(path, target / path.name)
+    _snapshot_journal(lake, target)
     if lake.status.is_file():
         shutil.copyfile(lake.status, target / lake.status.name)
     return target

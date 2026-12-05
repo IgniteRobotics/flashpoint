@@ -71,6 +71,7 @@
     ui = {
       el,
       tab: TABS.some(([t]) => t === state.tab) ? state.tab : 'checks',
+      focusCheck: state.check || null, // the import indicator's fix link: scroll to this check
       checks: null,
       config: null,
       writable: false,
@@ -301,6 +302,18 @@
         ),
       ),
     );
+    if (ui.focusCheck) {
+      const prefix = ui.focusCheck;
+      ui.focusCheck = null;
+      const found = Array.from(document.querySelectorAll('#checks [data-check]')).find(
+        (el) => el.dataset.check === prefix || el.dataset.check.startsWith(prefix + ':'),
+      );
+      if (found) {
+        found.scrollIntoView({ block: 'center' });
+        const control = found.querySelector('button, code');
+        if (control?.focus) control.focus({ preventScroll: true });
+      }
+    }
   }
 
   /* ---------- configuration ---------- */
@@ -1276,9 +1289,9 @@
       if (ui !== mine) return;
       if (reply.saved) {
         const next = reply.rebuild_pending
-          ? 'Rebuilding the lake in the background; reload Replay when it finishes (a minute or two).'
+          ? 'Rebuilding the lake in the background (a minute or two): the import indicator at the top shows its progress, and Replay updates when it finishes.'
           : reply.rebuild_running
-            ? 'A rebuild is already running on this lake; reload Replay when it finishes.'
+            ? 'A rebuild is already running on this lake: the import indicator at the top shows its progress.'
             : reply.rebuild_error
               ? reply.rebuild_error + '. Next: ' + reply.affects + '.'
               : 'Next: ' + reply.affects + '.';
@@ -1353,6 +1366,10 @@
     label: 'Setup',
     needsApi: true,
     mount,
+    /* After an import's derive (spec: import-notices): re-run the checks. */
+    refresh: (info) => {
+      if (ui && info.derived && ui.tab === 'checks') loadChecks().then(() => ui && render());
+    },
     unmount: () => {
       if (ui) clearTimeout(ui.previewTimer);
       ui = null;

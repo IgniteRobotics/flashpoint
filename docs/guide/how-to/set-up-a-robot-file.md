@@ -29,7 +29,7 @@ A robot file tells Flashpoint which motor is which. You rarely write one from sc
     1. Run `flashpoint serve` and open <http://127.0.0.1:8000/#view=setup&tab=draft>.
     2. Pick an imported log in the list, then press **DRAFT FROM THIS LOG**. Every CAN device in its hoots becomes a slot.
     3. Check **ROBOT ID**. It's also the file's name, such as `2026-practice`.
-    4. Press **SAVE ROBOT**. The lake rebuilds in the background: "Saved _file_. Rebuilding the lake in the background; reload Replay when it finishes (a minute or two)."
+    4. Press **SAVE ROBOT**. The lake rebuilds in the background (a minute or two). The [import indicator](../reference/views/import-indicator.md) at the top shows its progress, and Replay updates on its own when it finishes.
 
     The [Setup view reference](../reference/views/setup.md#draft-robot) explains each line of the draft.
 

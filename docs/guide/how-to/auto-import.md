@@ -58,7 +58,9 @@ Each new log is ingested, derived, checked for anomalies, and built into Replay 
 
 ## Check it worked
 
-Run `flashpoint doctor`. Its `acquire` section shows the last cycle and each source with its result (`ok`, `unreachable` or `error`) and what it copied. The pulled matches are in Replay after you reload the page. [Check the status](#check-the-status) lists everything the section can show.
+With `flashpoint serve` open, watch the [import indicator](../reference/views/import-indicator.md) at the top of any view: it goes from "Pulling 3 files from 10.68.29.2" to "Importing", "Deriving" and "Building Replay", then a notice names the new matches, and Replay lists them without a reload. Its panel shows "· auto-import on" while the watch runs, and warns "Auto-import stopped" if it stops.
+
+Run `flashpoint doctor` for the details. Its `acquire` section shows the last cycle and each source with its result (`ok`, `unreachable` or `error`) and what it copied. [Check the status](#check-the-status) lists everything the section can show.
 
 Each cycle of the watch ends with a log line like this:
 
@@ -75,7 +77,7 @@ Every cycle (default every 30 seconds) the watch does the following, in order:
 1. **Robot:** it tries each configured robot address until one answers, then lists the `.wpilog` and `.hoot` files in the log folders on the roboRIO (internal storage and its USB stick). New files are copied over SFTP into the lake's `inbox/`. Each copy is checked against the size and SHA-256 hash of the file on the robot.
 2. **USB drives:** it looks for removable drives plugged into this computer, finds `.wpilog` and `.hoot` files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says `volume <name> (<path>) is safe to remove`. The drive that holds the lake or your config folder is never scanned, and neither is any drive listed in `exclude_volumes`; the log says so once when the drive is plugged in.
 3. **Ingest:** everything in `inbox/` is ingested, then derived, then run through detection. This includes files you drop in `inbox/` by hand.
-4. **Replay:** after a successful derive, it builds the Replay data for the new or changed matches only (the same build as `flashpoint report`). A running `flashpoint serve` lists a new match in Replay after you reload the page; you don't need to restart it. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.
+4. **Replay:** after a successful derive, it builds the Replay data for the new or changed matches only (the same build as `flashpoint report`). A running `flashpoint serve` lists a new match in an open Replay within a few seconds, with no reload or restart, and the [import indicator](../reference/views/import-indicator.md) shows each step as it runs. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.
 5. **Backup:** if a backup is configured and due, it runs.
 
 **It never changes anything on the robot or the stick.** It doesn't delete, move, or rename anything there, and it has no option to.

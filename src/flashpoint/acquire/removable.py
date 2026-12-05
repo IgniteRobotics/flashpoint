@@ -244,8 +244,10 @@ def pull_volume(
     selection: VolumeSelection,
     *,
     stop: threading.Event,
+    on_result: Callable[[TransferResult], None] | None = None,
 ) -> list[TransferResult]:
-    """Copy the selected files into `inbox/usb-<label>/<relpath>`, one result per attempt.
+    """Copy the selected files into `inbox/usb-<label>/<relpath>`, one result per attempt;
+    `on_result` hears each one as it finishes.
 
     Stops early on the stop flag or a lost volume; the rest wait for the next cycle.
     """
@@ -282,6 +284,8 @@ def pull_volume(
                 f.relpath, dest, 0, TransferStatus.RETRY, "volume-removed", source_lost=True
             )
         results.append(result)
+        if on_result is not None:
+            on_result(result)
         if result.status == TransferStatus.STOPPED or result.source_lost:
             break
     return results
@@ -455,25 +459,36 @@ class RemovableMedia:
         )
 
     def pull(
-        self, selections: list[VolumeSelection], *, stop: threading.Event
+        self,
+        selections: list[VolumeSelection],
+        *,
+        stop: threading.Event,
+        on_result: Callable[[TransferResult], None] | None = None,
+        on_eject: Callable[[Volume], None] | None = None,
     ) -> list[TransferResult]:
-        """Copy each selection, then log safe-to-eject for volumes with nothing left to do."""
+        """Copy each selection, then log safe-to-eject for volumes with nothing left to do
+        (and tell `on_eject`, once per insertion)."""
         results: list[TransferResult] = []
         for selection in selections:
-            results.extend(pull_volume(self._ledger, self._inbox, selection, stop=stop))
+            results.extend(
+                pull_volume(self._ledger, self._inbox, selection, stop=stop, on_result=on_result)
+            )
             if stop.is_set():
                 break
-            self._announce_if_done(selection)
+            if self._announce_if_done(selection) and on_eject is not None:
+                on_eject(selection.volume)
         return results
 
     def cycle(self, *, stop: threading.Event) -> list[TransferResult]:
         selections, _skipped = self.select()
         return self.pull(selections, stop=stop)
 
-    def _announce_if_done(self, selection: VolumeSelection) -> None:
+    def _announce_if_done(self, selection: VolumeSelection) -> bool:
         if selection.insertion in self._announced or selection.scan_errors:
-            return
+            return False
         volume = selection.volume
         if all(self._ledger.is_pulled(volume_key(volume, f)) for f in selection.files):
             self._announced.add(selection.insertion)
             log.info("volume %s (%s) is safe to remove", volume.label, volume.mount)
+            return True
+        return False

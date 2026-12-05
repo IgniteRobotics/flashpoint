@@ -75,7 +75,7 @@ You can delete the copies on the laptop afterwards: the lake keeps an untouched 
 
 ## Check it worked
 
-The summary's first count is the number of files ingested. **Replay** lists each competition match by its key, such as `2026gacmp_qm7`. Replay lists matches only: a log is a match when it holds FMS data from the field, or its file name has the match in it, the way the Driver Station names match logs (`FRC_yyyyMMdd_HHmmss_EVENT_Q7.wpilog`). Logs from the shop, the practice field or the pit get no Replay entry, but **History** counts their motor usage ([How matches are identified](../user-guide.md#how-matches-are-identified)).
+The summary's first count is the number of files ingested. If `flashpoint serve` is already open, you don't need to reload it: the [import indicator](../reference/views/import-indicator.md) at the top shows the import as it runs ("Importing 2 of 7 files", then "Deriving" and "Building Replay"), a notice names the new matches when it ends, and Replay lists them on its own. **Replay** lists each competition match by its key, such as `2026gacmp_qm7`. Replay lists matches only: a log is a match when it holds FMS data from the field, or its file name has the match in it, the way the Driver Station names match logs (`FRC_yyyyMMdd_HHmmss_EVENT_Q7.wpilog`). Logs from the shop, the practice field or the pit get no Replay entry, but **History** counts their motor usage ([How matches are identified](../user-guide.md#how-matches-are-identified)).
 
 `report` prints a line when some sessions had no match key:
 

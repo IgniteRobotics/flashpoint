@@ -64,7 +64,7 @@ If the check is a warning or a problem, see [The backup is overdue](../troublesh
 ## What a backup holds
 
 - **Raw logs**, copied once and never overwritten.
-- **Metadata**, including anomaly triage: a consistent snapshot in `meta/latest` on the remote. Each backup moves the files it replaces into `meta/history/<UTC time>/`, so a backup from a wrong or empty lake can't destroy the last good one. Nothing deletes old history folders; remove them by hand when you want the space.
+- **Metadata**, including anomaly triage and the activity journal behind the [import indicator](../reference/views/import-indicator.md)'s recent imports: a consistent snapshot in `meta/latest` on the remote. Each backup moves the files it replaces into `meta/history/<UTC time>/`, so a backup from a wrong or empty lake can't destroy the last good one. Nothing deletes old history folders; remove them by hand when you want the space.
 - **Your configuration**, in `config/latest`: the TOML files at the top of the config folder and in `seasons/` and `robots/`, and the CSV files in `units/`. Nothing else in that folder is copied: not the service's `env` file, not the Setup view's `.backups/`, not notes you left there. `flashpoint init` puts copies of the default files in the folder, so they're backed up too, even if you never changed them. Each backup moves the files it replaces or deletes into `config/history/<UTC time>/`.
 
 Bronze, silver, gold and the Replay data aren't backed up: they're rebuilt from raw.
