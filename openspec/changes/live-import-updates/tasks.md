@@ -66,6 +66,7 @@
 
 ## 9. Verify and hand over
 
-- [ ] 9.1 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, `-m browser` with `env -u NODE_OPTIONS`, `-m corpus`), `ruff check .`, `mypy`, and `openspec validate live-import-updates --strict`; verify all pass
+- [x] 9.1 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, `-m browser` with `env -u NODE_OPTIONS`, `-m corpus`), `ruff check .`, `mypy`, and `openspec validate live-import-updates --strict`; verify all pass
+  Done 2026-12-05: default suite, `-m browser` (205 + 49 docs-site tests, with the `docs` dependency group installed), `-m corpus` (128 passed; two tests first failed on a full disk and passed on re-run), `ruff`, `mypy src tests tools` and `openspec validate --strict` all pass.
 - [ ] 9.2 [HUMAN] Pit check with the robot, not before 2026-12-12 (the robot is out the week of 2026-12-05): `serve` and the acquire watch running on the pit laptop, play a match, and watch the robot pull. Verify the indicator goes pulling → importing → deriving → building Replay, one notice names the match, an open Replay lists it without a reload, and stopping the watch shows "watch stopped" within 2 minutes. Record the result on #13 "At the robot"
 - [ ] 9.3 [HUMAN] Desktop notifications on macOS (Chrome and Safari) and Windows 11 (Edge): with the tab in the background, import corpus `2026-gacmp-q7` from a USB stick. Verify one notification per import and that clicking it opens the match. Record the result on #13
