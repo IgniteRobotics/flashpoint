@@ -18,6 +18,8 @@
 - [ ] 3.5 Write the events from `acquire/cycle.py` and `acquire/watch.py`, setting the trigger and parent for its subprocesses; verify 3.4 passes and `pytest tests/acquire` passes
 - [ ] 3.6 Test first, then implement: `serve`'s robot-file rebuild sets trigger `setup` with no parent (scenario "Robot-file save" in `import-activity`); verify the test and `tests/web/test_api.py` pass
 
+- [ ] 3.7 Test first: "Backup and restore keep the history" (local-directory remote), "Backup during an import" (a writer appending while `snapshot_meta` runs), and "Lake moved by copying the folder"; then copy the journal and its parts into the metadata snapshot under the journal lock (design D-k); verify the tests and `pytest tests/acquire/test_backup.py tests/acquire/test_backup_corpus.py` pass
+
 ## 4. Served activity state
 
 - [ ] 4.1 Test first: reader tests for grouping by root, phases and progress, recent imports (10, newest first, with every field in "Served activity state"), interrupted runs ("Killed ingest", "Long conversion is not interrupted", with an injected clock), rotation ("Rotation"), and an empty lake; verify they fail
@@ -47,7 +49,7 @@
 ## 8. Docs
 
 - [ ] 8.1 Add `docs/guide/reference/views/import-indicator.md` (states and their order, the panel, warnings with their thresholds and fixes, notices, desktop notifications and where they work, refresh in place) and link it from the views reference nav; verify `pytest tests/test_docs.py tests/test_docs_links.py` passes
-- [ ] 8.2 Update `docs/guide/how-to/auto-import.md` and `import-from-usb.md` (watch imports in the app; drop "reload the page"), `troubleshooting.md` (the owlet, disk and watch-stopped warnings, an interrupted import), and `cli-reference.md` (the journal at `meta/activity.jsonl`, its parts, and that it is safe to delete); verify `pytest tests/test_docs_how_to.py tests/test_docs_troubleshooting.py` passes and no page under `docs/guide/` tells users to reload Replay after an import
+- [ ] 8.2 Update `docs/guide/how-to/auto-import.md` and `import-from-usb.md` (watch imports in the app; drop "reload the page"), `troubleshooting.md` (the owlet, disk and watch-stopped warnings, an interrupted import), `cli-reference.md` (the journal at `meta/activity.jsonl`, its parts, and that it is safe to delete), and `back-up-the-lake.md` / `move-to-another-laptop.md` (the activity history travels with the lake); verify `pytest tests/test_docs_how_to.py tests/test_docs_troubleshooting.py` passes and no page under `docs/guide/` tells users to reload Replay after an import
 - [ ] 8.3 Add screenshots `import-indicator-busy` and `import-notice` to `docs/media-manifest.toml` and steps to `tools/docs-media.py` (driving a test journal), and capture them; verify the docs-media check passes
 - [ ] 8.4 Update `docs/rewrite/06-roadmap.md` §"Live import updates": polling, not an event stream (D-d); data problems and the one problem list move to the Import status view (#19); verify the section matches this change's proposal
 

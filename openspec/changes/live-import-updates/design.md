@@ -41,6 +41,8 @@ The ADRs that apply: ADR-0013 / D7 (one local, read-only app), ADR-0017 (Setup w
 
 **D-i. Desktop notifications use the import id as the tag.** `new Notification(text, { tag: importId })`: a browser shows one notification per tag, so two tabs sending the same import's notification show it once. Only secure contexts may notify, and `http://127.0.0.1` and `localhost` count; a pit-network address does not, so the setting explains that. The on/off choice is in `localStorage` (wrapped in try/catch; it falls back to off).
 
+**D-k. The journal is lake data, so the backup carries it.** `acquire/backup.py`'s `snapshot_meta` copies the SQLite image, `meta/*.parquet` and the status file; it would miss the journal. It gains a step that takes the journal lock and copies `activity*.jsonl`. `restore` already moves every file in the snapshot into `meta/` (dropping only the status file), so restore needs no change, only a test. The journal is small (at most about 20 MB with its parts), so it adds little to a backup.
+
 **D-j. Files.** `src/flashpoint/activity.py` holds the writer (`ActivityJournal.event`, the `alive` thread, rotation), the environment linking, and the reader model. `web/server.py` adds `GET /api/activity`. `shell.js` adds the indicator, panel, notices, polling and the `refresh()` hook; `shell.css` styles them with the existing tokens.
 
 ## Risks / Trade-offs

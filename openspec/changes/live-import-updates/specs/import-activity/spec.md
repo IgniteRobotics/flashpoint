@@ -31,6 +31,21 @@ Files skipped because they are already in the lake SHALL be counted, not listed 
 - **WHEN** the acquire watch runs 10 cycles that find no robot, no volume and an empty inbox
 - **THEN** the journal gains no lines
 
+### Requirement: The journal belongs to the lake
+The journal and its older parts SHALL live only in the lake's `meta/` folder, never in the configuration root, the download cache or a temporary folder, so a lake copied or moved to another laptop keeps its activity history. The lake backup SHALL include the journal and its parts in the metadata snapshot, each copied whole while no writer is appending (under the journal's lock), and a restore SHALL bring them back with the rest of the metadata. A lake restored from a backup made before this change SHALL simply start a new journal.
+
+#### Scenario: Backup and restore keep the history
+- **WHEN** a lake holding an ingest of corpus `2026-gacmp-q7` in its journal is backed up to a local-directory remote and restored into a new lake
+- **THEN** the new lake's `meta/activity.jsonl` holds the same lines, and the served activity state lists the Q7 import
+
+#### Scenario: Backup during an import
+- **WHEN** a backup snapshots the metadata while `flashpoint ingest` is writing to the journal
+- **THEN** every line in the backed-up journal parses as JSON
+
+#### Scenario: Lake moved by copying the folder
+- **WHEN** a lake folder is copied to another path and `flashpoint serve` is pointed at the copy
+- **THEN** the import panel lists the same recent imports
+
 ### Requirement: Linked steps
 A step started by another step SHALL record the starting step's run id as its `parent` and inherit its `trigger`. A run with no parent is the **root** of an import, and an import is its root run with every run descended from it. The ingest that the acquire watch starts, and the derive and Replay build that follow, SHALL be descendants of the cycle's `acquire` run. The derive and Replay build that the Setup view starts after a robot-file save SHALL be a root run with trigger `setup`. A manual `flashpoint ingest`, `rebuild`, `derive` or `report` SHALL be a root run with trigger `manual`. A root run's `run-end` SHALL be written after every run it started has ended.
 
