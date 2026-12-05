@@ -336,7 +336,9 @@ def test_draft_save_starts_a_rebuild(page: Any, tmp_path: Path) -> None:
         text = _draft_and_save(page, f"http://127.0.0.1:{server.server_address[1]}/")
     finally:
         _stop(server)
-    assert "rebuilding" in text.lower() and "reload Replay" in text
+    # import-notices "Views refresh in place": the message points at the import indicator.
+    assert "rebuilding" in text.lower() and "import indicator" in text
+    assert "reload" not in text.lower()
     (argv,) = spawned
     assert argv[1:] == ["-m", "flashpoint", "derive", "--lake", str(tmp_path / "lake"), "--report"]
 

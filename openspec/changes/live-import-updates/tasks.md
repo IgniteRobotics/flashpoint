@@ -1,7 +1,9 @@
 ## 1. Before starting
 
-- [ ] 1.1 Rebase `feature/23-live-import-updates` onto `development`, and check that no change merged since 2026-12-05 touches `cli._derive_and_report`, `acquire/cycle.py`'s subprocess steps or `FP.loadIndex`; verify `openspec validate live-import-updates --strict` passes
-- [ ] 1.2 File a follow-up issue "Byte-level pull progress in the import indicator" (MB done and MB/s for a robot pull, needs the robot to test), labelled `enhancement`, linked from #23; verify the issue exists and is linked
+- [x] 1.1 Rebase `feature/23-live-import-updates` onto `development`, and check that no change merged since 2026-12-05 touches `cli._derive_and_report`, `acquire/cycle.py`'s subprocess steps or `FP.loadIndex`; verify `openspec validate live-import-updates --strict` passes
+  Done 2026-12-05: `development` has no commits since 58dd298, so no rebase was needed; validate passes.
+- [x] 1.2 File a follow-up issue "Byte-level pull progress in the import indicator" (MB done and MB/s for a robot pull, needs the robot to test), labelled `enhancement`, linked from #23; verify the issue exists and is linked
+  Done 2026-12-05: #148, labelled `enhancement`, linked from #23 in a comment.
 
 ## 2. The journal
 
