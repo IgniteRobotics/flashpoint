@@ -3149,11 +3149,7 @@
 </tr>
 <tr>
 <td>Bus panels</td>
-<td>One per CAN bus: its counts, then a card per device</td>
-</tr>
-<tr>
-<td><strong>EVENTS</strong></td>
-<td>The event log, newest first</td>
+<td>One per CAN bus: its counts and a card per device, with its own event log (<a href="#events">EVENTS</a>) beside them</td>
 </tr>
 </tbody>
 </table>
@@ -3199,6 +3195,7 @@
 <h3 id="mark">MARK<a class="headerlink" href="#mark" title="Permanent link">&para;</a></h3>
 <p>Type what you're about to do in <strong>MARK</strong> ("now wiggling: FL module"), at most 60 characters, and press Enter or <strong>SET</strong>. Every event after that carries the mark, until you set another or press <strong>CLEAR</strong>. Beside it: "marking: <em>mark</em>", or "no mark".</p>
 <h2 id="bus-panels">Bus panels<a class="headerlink" href="#bus-panels" title="Permanent link">&para;</a></h2>
+<p>Each bus has its own panel: its counts and device cards on the left, and its <a href="#events">event log</a> on the right. On a narrow screen, such as a phone, the panel is one column and the log sits between the counts and the cards.</p>
 <p>Each bus has a heading with its name (as robot code names it, such as <code>rio</code> or <code>DriveTrain</code>), then:</p>
 <ul>
 <li>a pill, when the bus has one: <strong>BUS SUSTAINED</strong> or <strong>BUS INTERMITTENT</strong> while the bus has an open <a href="#dropout-episodes">episode</a> of bus-wide dropouts, otherwise <strong>BUS DROPPED</strong> for 5 seconds after a bus-wide dropout;</li>
@@ -3301,7 +3298,7 @@
 <h4 id="share-of-time-dropped">Share of time dropped<a class="headerlink" href="#share-of-time-dropped" title="Permanent link">&para;</a></h4>
 <p>Live CAN has no frame counts, so its "%" is silent time. Each dropout update adds the device's <code>MaxAgeMs</code> (the oldest its signal got since the previous update), capped at the time since that update. The share is that silent time over the window, or over the time since Flashpoint first heard the device when that's shorter. It includes the signal's normal age of a few ms, so it reads slightly high. It isn't a share of frames lost: that needs the hoot logs, after the match.</p>
 <h2 id="events">EVENTS<a class="headerlink" href="#events" title="Permanent link">&para;</a></h2>
-<p>One line per event, newest first, up to 500. Each line has the time (to the millisecond), <strong>ENABLED</strong> or <strong>DISABLED</strong>, what happened, the mark if one was set, and the device or bus:</p>
+<p>Each bus has its own event log, beside that bus's cards, or above them on a narrow screen. Whatever bus you're working on, its events are next to its devices. One line per event, newest first, up to 500 per bus. A device's events and the bus's own events (<strong>BUS DROP</strong>, <strong>BUS ERR</strong>, and bus episodes) go in that bus's log only. Each line has the time (to the millisecond), <strong>ENABLED</strong> or <strong>DISABLED</strong>, what happened, the mark if one was set, and the device or bus:</p>
 <table>
 <thead>
 <tr>
@@ -3352,13 +3349,13 @@
 </tr>
 <tr>
 <td><strong>RESTART</strong></td>
-<td>"robot code restarted", "totals start again"</td>
+<td>"robot code restarted", "totals start again". A restart isn't on one bus, so it's shown in every bus's log</td>
 </tr>
 </tbody>
 </table>
 <p>While an episode is open, its device's dropouts (or its bus's bus-wide dropouts) don't get lines of their own: they're counted in the device's totals and the episode, and <strong>EPISODE END</strong> sums them up. The first dropouts of an episode still have <strong>DROPOUT</strong> lines; the one that opens it is replaced by the <strong>EPISODE</strong> line. A device that keeps dropping out takes three or four lines, not ten a second.</p>
-<p>Robot code counts from when it started. When its totals go down, Flashpoint takes it as a robot code restart: one <strong>RESTART</strong> event, and counting starts again without reporting the drop as dropouts or reboots.</p>
-<p>Before the first event: "No events yet. They appear here as the robot reports them."</p>
+<p>Robot code counts from when it started. When its totals go down, Flashpoint takes it as a robot code restart: one <strong>RESTART</strong> line in each bus's log, and counting starts again without reporting the drop as dropouts or reboots.</p>
+<p>Before a bus's first event, its log reads "No events on this bus yet."</p>
 <h2 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3395,7 +3392,7 @@
 </tbody>
 </table>
 <h2 id="shared-on-the-network">Shared on the network<a class="headerlink" href="#shared-on-the-network" title="Permanent link">&para;</a></h2>
-<p>Live CAN changes nothing, so it works the same from another computer (<code>flashpoint serve --host 0.0.0.0</code>). The laptop running <code>serve</code> holds the one connection to the robot. Device totals come from it, so everyone watching sees the same totals, and they survive a reload. Marks and the event log stay in each browser: reloading the page clears them, and other people watching don't see yours.</p>
+<p>Live CAN changes nothing, so it works the same from another computer (<code>flashpoint serve --host 0.0.0.0</code>). The laptop running <code>serve</code> holds the one connection to the robot. Device totals come from it, so everyone watching sees the same totals, and they survive a reload. Marks and the event logs stay in each browser: reloading the page clears them, and other people watching don't see yours.</p>
 
 
 

@@ -3125,20 +3125,20 @@
 </li>
 <li>Type what you're about to do in <strong>MARK</strong> ("now wiggling: FL module") and press Enter or <strong>SET</strong>. Every event after that carries the mark until you change it or press <strong>CLEAR</strong>.</li>
 <li>For a shake test, keep the robot disabled and wiggle one harness at a time, changing the mark as you go. For a drive test, enable and drive hard.</li>
-<li>Watch the device cards and the <strong>EVENTS</strong> log. A device that dropped shows <strong>DROPPED</strong> for 5 seconds, and the log gets a <strong>DROPOUT</strong> line with the mark. A device that keeps dropping shows <strong>INTERMITTENT</strong> or <strong>SUSTAINED</strong> (<a href="#reading-a-shake-test">reading a shake test</a>).</li>
+<li>Watch the cards and the event log of the bus you're working on: each bus has its own log beside its cards (above them on a phone), so the rio's events don't mix with the CANivore's. A device that dropped shows <strong>DROPPED</strong> for 5 seconds, and its bus's log gets a <strong>DROPOUT</strong> line with the mark. A device that keeps dropping shows <strong>INTERMITTENT</strong> or <strong>SUSTAINED</strong> (<a href="#reading-a-shake-test">reading a shake test</a>).</li>
 <li>Confirm what you found after the match in Replay's CAN health, from the hoot logs.</li>
 </ol>
-<p>Marks and the event log stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.</p>
+<p>Marks and the event logs stay in your browser only: reloading the page clears them, and other people watching don't see them. Device totals come from the server: everyone watching sees the same totals, and they survive a reload. They start again from zero when nobody has had the view open for about 30 seconds.</p>
 <h2 id="check-it-worked">Check it worked<a class="headerlink" href="#check-it-worked" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The pill reads <strong>CONNECTED</strong>, and the robot line shows the robot's address, "project" and the robot code's project name, and "config" and the robot file it matched.</li>
 <li>Each bus has a panel with its <strong>UTILISATION</strong> and error counts, then a card per device, by slot. A device that's heard and has nothing new reads <strong>OK</strong>.</li>
-<li>Before anything happens, <strong>EVENTS</strong> says "No events yet. They appear here as the robot reports them." Once the robot reports one, each dropout, reboot or fault is a line there, with the time, ENABLED or DISABLED, and your mark.</li>
+<li>Each bus has its own event log beside its cards. Before anything happens, it says "No events on this bus yet." Once the robot reports one, each dropout, reboot or fault is a line in that bus's log, with the time, ENABLED or DISABLED, and your mark.</li>
 <li>No robot to hand? The fake robot (below) makes a device drop out every few seconds, so you can see what a dropout looks like.</li>
 </ul>
 <p>Every state, pill and event is described in the <a href="../../reference/views/live-can/">Live CAN view reference</a>.</p>
 <h3 id="reading-a-shake-test">Reading a shake test<a class="headerlink" href="#reading-a-shake-test" title="Permanent link">&para;</a></h3>
-<p>Set the mark <strong>before</strong> you wiggle a harness. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the <strong>EPISODE</strong> and <strong>EPISODE END</strong> lines is the one that was set when they happened.</p>
+<p>Set the mark <strong>before</strong> you wiggle a harness. The mark is on every bus, so the lines in each bus's log carry it, but read the log beside the harness's bus: that's where its device's lines are. While a device is in an episode its dropouts don't get lines of their own, so the mark you see on the <strong>EPISODE</strong> and <strong>EPISODE END</strong> lines is the one that was set when they happened.</p>
 <table>
 <thead>
 <tr>
@@ -3164,7 +3164,7 @@
 <td>Fix it before the robot runs. Check the CAN wires and the device's power</td>
 </tr>
 <tr>
-<td><strong>BUS INTERMITTENT</strong> or <strong>BUS SUSTAINED</strong> on a bus panel</td>
+<td><strong>BUS INTERMITTENT</strong> or <strong>BUS SUSTAINED</strong> on a bus panel, and <strong>BUS DROP</strong> lines in its log</td>
 <td>Most of the bus drops out together: the bus, not one device</td>
 <td>Check the bus's wiring, its terminator and, on a CANivore, its USB cable</td>
 </tr>
@@ -3177,7 +3177,7 @@
 <p>When several devices on one bus drop out in the same update, the cause is usually the bus (a CAN wire, the CANivore's USB, a terminator), not each device. Flashpoint applies the same rule as CAN health: a dropout is <strong>bus-wide</strong> when at least half of the bus's other reporting devices also dropped in that update. It's shown as one bus event and isn't counted against any device. Otherwise it's <strong>isolated</strong>, charged to that device.</p>
 <p>Updates arrive about every 100 ms, so a dropout that crosses two updates can show as two isolated dropouts instead of one bus-wide one. CAN health's after-match view has the exact timing.</p>
 <h3 id="when-robot-code-restarts">When robot code restarts<a class="headerlink" href="#when-robot-code-restarts" title="Permanent link">&para;</a></h3>
-<p>Totals count from when robot code started. When they go down, Flashpoint takes it as a robot code restart: it logs one RESTART event and starts counting again, without reporting the drop as dropouts or reboots.</p>
+<p>Totals count from when robot code started. When they go down, Flashpoint takes it as a robot code restart: it puts one RESTART line in every bus's log and starts counting again, without reporting the drop as dropouts or reboots.</p>
 <h2 id="without-a-robot-the-fake-robot">Without a robot: the fake robot<a class="headerlink" href="#without-a-robot-the-fake-robot" title="Permanent link">&para;</a></h2>
 <p>Flashpoint has a fake robot that publishes the contract for Ignite's 2026 robot, for trying the view or working on it. Run it from a Flashpoint checkout (<a href="../../under-the-hood/developer-guide/">developer guide</a>); a uv or pipx install can't run it with plain <code>python</code>:</p>
 <div class="highlight"><pre><span></span><code>poetry<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>flashpoint.live.fake_robot<span class="w"> </span>--scenario<span class="w"> </span>shake

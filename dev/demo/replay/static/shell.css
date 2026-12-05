@@ -2459,29 +2459,55 @@ a.download:hover {
   gap: var(--sp-2);
 }
 
-/* ---------- Live CAN: buses beside the event log, stacked on narrow screens ---------- */
-.live-layout {
+/* ---------- Live CAN: each bus's cards beside its own event log ---------- */
+.live-bus {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: var(--sp-6);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    "head log"
+    "facts log"
+    "notes log"
+    "mechs log";
+  column-gap: var(--sp-6);
   align-items: start;
 }
-@media (max-width: 960px) {
-  .live-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.live-bus__head {
+  grid-area: head;
 }
-@media (max-width: 960px) {
-  .live-events {
-    order: -1;
-  }
-} /* the log is what a shake test watches */
-#live-log {
+.live-bus__facts {
+  grid-area: facts;
+}
+.live-bus__notes {
+  grid-area: notes;
+}
+.live-bus__mechs {
+  grid-area: mechs;
+}
+.live-bus__log {
+  grid-area: log;
   max-height: 70vh;
   overflow-y: auto;
 }
-#live-log:focus-visible {
+.live-bus__log:focus-visible {
   outline: 1px solid var(--accent);
+}
+/* One column: the bus's log above its cards, the log being what a shake test watches. */
+@media (max-width: 960px) {
+  .live-bus {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "head"
+      "facts"
+      "notes"
+      "log"
+      "mechs";
+  }
+  .live-bus__log {
+    max-height: 40vh;
+    margin-bottom: var(--sp-3);
+  }
 }
 .live-event {
   padding: var(--sp-2) 0;
