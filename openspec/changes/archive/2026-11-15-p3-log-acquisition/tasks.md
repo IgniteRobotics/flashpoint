@@ -75,11 +75,13 @@
 
 ## 11. Human verification
 
-- [ ] 11.1 [HUMAN] Live rio: first, reboot the rio with no Driver Station connected and list the log mtimes (for example `stat -c '%y %n'` on each root's files), to confirm whether the clock reset breaks the newest-by-mtime active-file rule. Then confirm the log roots, `sha256sum` and `df` presence, auth as `lvuser`, transfer MB/s over the radio and the tether, `sha256sum` time per 100 MB; record the results in design.md
+- [x] 11.1 [HUMAN] Live rio: first, reboot the rio with no Driver Station connected and list the log mtimes (for example `stat -c '%y %n'` on each root's files), to confirm whether the clock reset breaks the newest-by-mtime active-file rule. Then confirm the log roots, `sha256sum` and `df` presence, auth as `lvuser`, transfer MB/s over the radio and the tether, `sha256sum` time per 100 MB; record the results in design.md
   - Open at archive (2026-11-15); tracked in #13
+  - ✓ 2026-12-09: clock-reset rule held; ~675 KB/s over tether and radio (rio CPU-bound); hash ~16 s per 100 MB; no `nice` on the rio (#149). design.md "Live rio results (2026-12-09)" and #74
 - [x] 11.2 [HUMAN] Robot USB stick on macOS: detected, copied, safe-to-eject notice, stick unchanged
   - macOS ✓ 2026-10-05: Johnson stick (74 files, 1.7 GB), 69 transferred+verified+ingested in 3m35s, safe-to-remove logged, stick fingerprint unchanged. Linux and Windows were reworded out of this task at archive (2026-11-15) and are tracked in #13 as nice-to-have
-- [ ] 11.3 [HUMAN] Unattended exit check: watch running as a service, plug in the robot after a practice match, match in gold within 5 min
+- [x] 11.3 [HUMAN] Unattended exit check: watch running as a service, plug in the robot after a practice match, match in gold within 5 min
   - Open at archive (2026-11-15); tracked in #13
+  - ✓ 2026-12-09 (Josh, #13); cycle time not recorded
 - [ ] 11.4 [HUMAN] Configure the team's rclone remote (Drive), run one backup, run the restore drill into a scratch lake
   - Open at archive (2026-11-15); tracked in #13

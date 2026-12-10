@@ -21,4 +21,5 @@
 ## 4. Wrap-up
 
 - [x] 4.1 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, `-m browser`, `-m corpus`), `ruff check .`, `ruff format --check`, `mypy src tests tools`, and `openspec validate live-can-bus-logs --strict`; verify all pass
-- [ ] 4.2 [HUMAN] Pit check on the robot: a shake test with marks, checking each bus's log only shows its own events and sits beside its bus on the pit laptop. Record on #67 (and on #13 if still open at archive)
+- [x] 4.2 [HUMAN] Pit check on the robot: a shake test with marks, checking each bus's log only shows its own events and sits beside its bus on the pit laptop. Record on #67 (and on #13 if still open at archive)
+  - ✓ 2026-12-09 (Josh, at the robot): each bus log shows only its own events, a code restart shows once per bus, logs sit beside their cards. Recorded on #67
