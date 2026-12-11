@@ -29,7 +29,12 @@ from typing import Any
 from flashpoint import config as flashpoint_config
 from flashpoint.acquire.config import AcquireConfig
 from flashpoint.acquire.pulls import PullLedger, PullStatus
-from flashpoint.acquire.removable import RemovableMedia, VolumeSelection, volume_source
+from flashpoint.acquire.removable import (
+    RemovableMedia,
+    SkippedVolume,
+    VolumeSelection,
+    volume_source,
+)
 from flashpoint.acquire.robot import (
     LowSpaceWarning,
     RobotClient,
@@ -129,6 +134,8 @@ class CycleResult:
     dry_run: bool = False
     stopped: bool = False
     sources: list[SourceOutcome] = field(default_factory=list)
+    # Detected but not scanned (the lake's or configuration's drive, exclude_volumes).
+    skipped_volumes: list[SkippedVolume] = field(default_factory=list)
     low_space: list[LowSpaceWarning] = field(default_factory=list)
     space_readings: list[SpaceReading] = field(default_factory=list)  # roots whose df was read
     size_verified_hosts: list[str] = field(default_factory=list)
@@ -245,7 +252,7 @@ def run_cycle(  # noqa: C901 - grandfathered (code-quality-gates)
         _robot_step(config, pulls, lake, result, stop, include_active, dry_run, sleep, connect)
     )
     if not stop.is_set():
-        result.sources += _volume_step(media, stop, dry_run)
+        result.sources += _volume_step(media, result, stop, dry_run)
     if not dry_run and not stop.is_set():
         try:
             _inbox_step(config, lake, pulls, result, stop, sleep, ingest_command)
@@ -347,10 +354,10 @@ def _unexpected(exc: BaseException) -> bool:
 
 
 def _volume_step(
-    media: RemovableMedia, stop: threading.Event, dry_run: bool
+    media: RemovableMedia, result: CycleResult, stop: threading.Event, dry_run: bool
 ) -> list[SourceOutcome]:
     try:
-        selections = media.select()
+        selections, result.skipped_volumes = media.select()
     except Exception as exc:
         log.exception("removable volume detection failed")
         return [SourceOutcome("volume", "", "", SourceStatus.ERROR, _describe(exc))]

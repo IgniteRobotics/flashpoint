@@ -2,12 +2,14 @@
 
 import hashlib
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from flashpoint.lake.ledger import Ledger
 from tests.wpilog_builder import WpilogBuilder
 
 S = 10**9
+INTERNAL_DEV = 1  # the fake device number of everything outside a fake mount
 
 
 def synthetic_wpilog(records: int = 2) -> bytes:
@@ -58,3 +60,20 @@ def ledger_rows(db: Path, sql: str) -> list[dict[str, object]]:
         return ledger.query(sql)
     finally:
         ledger.close()
+
+
+def fake_devices(*mounts: tuple[Path, int]) -> Callable[[Path], int]:
+    """A stand-in for `os.stat(path).st_dev`: a path is on the device of the deepest mount it
+    is under, else on the internal disk. Paths are compared as given (not resolved), and a
+    missing path raises, as `os.stat` does.
+    """
+    # Each mount as given and resolved (a Windows temp path may be an 8.3 short name).
+    table = [(m, dev) for mount, dev in mounts for m in {mount, mount.resolve()}]
+
+    def dev_of(path: Path) -> int:
+        if not path.exists():
+            raise FileNotFoundError(2, "No such file or directory", str(path))
+        under = [(m, d) for m, d in table if path == m or m in path.parents]
+        return max(under, key=lambda md: len(md[0].parts))[1] if under else INTERNAL_DEV
+
+    return dev_of

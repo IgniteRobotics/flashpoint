@@ -147,3 +147,24 @@ def test_no_team_refuses_to_acquire(
     assert main(["acquire", "--no-usb", "--lake", str(lake)]) != 0
     assert "flashpoint init" in capsys.readouterr().err
     assert not lake.exists()  # nothing transferred, not even a lock file
+
+
+def test_exclude_volumes_defaults_to_none(tmp_path: Path) -> None:
+    assert AcquireConfig.load(tmp_path).exclude_volumes == []
+
+
+def test_exclude_volumes_loads_labels_and_ids(tmp_path: Path) -> None:
+    (tmp_path / "acquire.toml").write_text(
+        'exclude_volumes = ["DataPort", "7C1E2A90-1D3B-4F5A-9E2C-0A1B2C3D4E5F"]\n'
+    )
+    assert AcquireConfig.load(tmp_path).exclude_volumes == [
+        "DataPort",
+        "7C1E2A90-1D3B-4F5A-9E2C-0A1B2C3D4E5F",
+    ]
+
+
+@pytest.mark.parametrize("value", ['[""]', '"DataPort"', "[1]"])
+def test_bad_exclude_volumes_names_the_key(tmp_path: Path, value: str) -> None:
+    (tmp_path / "acquire.toml").write_text(f"exclude_volumes = {value}\n")
+    with pytest.raises(AcquireConfigError, match="exclude_volumes"):
+        AcquireConfig.load(tmp_path)

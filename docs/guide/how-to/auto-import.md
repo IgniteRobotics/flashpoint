@@ -73,7 +73,7 @@ If a source is `unreachable` or a file failed to copy, see the [table below](#tr
 Every cycle (default every 30 seconds) the watch does the following, in order:
 
 1. **Robot:** it tries each configured robot address until one answers, then lists the `.wpilog` and `.hoot` files in the log folders on the roboRIO (internal storage and its USB stick). New files are copied over SFTP into the lake's `inbox/`. Each copy is checked against the size and SHA-256 hash of the file on the robot.
-2. **USB drives:** it looks for removable drives plugged into this computer, finds `.wpilog` and `.hoot` files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says `volume <name> (<path>) is safe to remove`.
+2. **USB drives:** it looks for removable drives plugged into this computer, finds `.wpilog` and `.hoot` files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says `volume <name> (<path>) is safe to remove`. The drive that holds the lake or your config folder is never scanned, and neither is any drive listed in `exclude_volumes`; the log says so once when the drive is plugged in.
 3. **Ingest:** everything in `inbox/` is ingested, then derived, then run through detection. This includes files you drop in `inbox/` by hand.
 4. **Replay:** after a successful derive, it builds the Replay data for the new or changed matches only (the same build as `flashpoint report`). A running `flashpoint serve` lists a new match in Replay after you reload the page; you don't need to restart it. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.
 5. **Backup:** if a backup is configured and due, it runs.
@@ -174,6 +174,7 @@ The `acquire` section shows:
 
 - the last cycle;
 - each source with its result (`ok`, `unreachable`, `error`) and what it copied;
+- drives that were not scanned, and why (`volume DataVault: not scanned (holds the lake)`);
 - low-space warnings;
 - files that failed to copy, with the reason;
 - whether derive is pending or failed;
@@ -191,6 +192,8 @@ These are the problems specific to pulling logs. For problems importing the file
 | `robot: unreachable` in the dry run, or `unreachable` in `doctor` | None of `hosts` answered. That's normal when the robot is off, and the watch keeps trying | Check that the robot is on and this computer is on its network (radio or USB tether). Try `flashpoint acquire --dry-run --host 10.68.29.2`. Check `team` in `acquire.toml` |
 | `robot <host>: cannot open a session: ...` | The robot answered but SSH login failed | Check `user` and `password` in `acquire.toml` |
 | A USB stick is plugged in but nothing is copied | The drive isn't seen as removable, isn't mounted, or has no logs within four folders of its top | Make sure the drive shows up in Finder, File Explorer, or `lsblk`. On a Linux computer with no desktop, set up udiskie. Check that `removable_media` isn't `false` |
+| `volume <name> (<path>) holds the lake; not scanned` | The lake is on that drive. Flashpoint never scans the lake's own drive, or the drive with your config folder, so it doesn't copy its own files back into the inbox | Nothing, this is expected. Logs you keep on the same drive as the lake aren't imported automatically: drop them in `inbox/` or run `flashpoint ingest <folder>` on them |
+| A drive you never want scanned, such as a backup drive, is copied every time it's plugged in | Every removable drive is scanned by default | Add its label or volume ID to `exclude_volumes` in [`acquire.toml`](../reference/config/acquire.md), then restart the watch. The log then says `volume <name> (<path>) is in exclude_volumes; not scanned` |
 | `removable volume detection failed`, followed by the error | The operating system's drive listing failed | It retries next cycle. If it repeats, run the watch in a terminal to see the full error |
 | The newest log on the robot isn't pulled | It's still open, and the watch skips open files | Restart the robot code or power-cycle the robot, or run `flashpoint acquire --include-active` once |
 | `robot <host>: low space on <root>: N MB free` | The robot is close to deleting old logs on its own | Pull the logs, then free space on the rio |

@@ -15,6 +15,7 @@ poll_s = 30
 settle_s = 5
 low_space_mb = 100
 removable_media = true
+exclude_volumes = []
 
 [backup]
 remote = "gdrive:flashpoint"
@@ -34,6 +35,7 @@ overdue_h = 24
 | `settle_s` | `5` | Seconds to wait and re-check a file's size before copying it, so half-written files are skipped |
 | `low_space_mb` | `100` | Warn when a robot log folder has less free space than this ([Disk space](../../robot-side/disk-space.md)) |
 | `removable_media` | `true` | Scan USB drives plugged into this computer. `--no-usb` turns it off for one run |
+| `exclude_volumes` | `[]` | Drives that are never scanned, such as a backup drive: `["DataPort"]`. Each entry is a volume label or a volume ID. Case doesn't matter, but the whole name must match: `Data` doesn't exclude `DataPort`. To find a volume's ID, look for "Volume UUID" in Disk Utility's info for the drive on macOS, run `lsblk -o NAME,LABEL,UUID` on Linux, or `Get-Volume` in PowerShell on Windows. The drive that holds the lake or the config folder is never scanned anyway, so it doesn't need to be listed |
 | `backup` | none | The `[backup]` table. Without it, nothing is backed up |
 | `remote` | none (no backup) | In `[backup]`: the rclone remote and path, such as `gdrive:flashpoint` ([Back up the lake](../../how-to/back-up-the-lake.md)) |
 | `interval_min` | `15` | In `[backup]`: minutes between backups in `--watch` |
