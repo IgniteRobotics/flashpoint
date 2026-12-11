@@ -5,7 +5,9 @@ A file SHALL be pulled only once it is stable. Stable means its size and modific
 
 The system SHALL fall back to the timestamp rule in these cases: the newest `.wpilog` in each directory, and every `.hoot` in each root's newest hoot session directory, are active. The fallback applies:
 - to every file, when the robot can't list its open files, or the listing is empty, and
-- to one kind of log under one root, when that root has files of that kind but the listing shows none of them open (robot code stopped, or its writer can't be seen).
+- to the hoots under one root, when that root has hoots but the listing shows none of them open (robot code stopped, or a hoot writer that can't be seen).
+
+When the listing is usable and shows no wpilog open under a root, that root's wpilogs SHALL be treated as closed: robot code writes them as the same user acquisition logs in as, so an open one would be listed.
 
 The first time in a connection that the fallback is used, and why, SHALL be logged once. An explicit include-active option SHALL pull active files immediately, and every file pulled that way SHALL be marked `incomplete-read` in the ledger.
 
@@ -31,7 +33,7 @@ The first time in a connection that the fallback is used, and why, SHALL be logg
 
 #### Scenario: Robot code stopped
 - **WHEN** the listing works but shows no log file open under a root that holds both wpilogs and hoots
-- **THEN** that root's wpilogs and hoots use the fallback rule, and one log line says no open log was seen there
+- **THEN** that root's wpilogs are treated as closed and pulled once stable, its hoots use the fallback rule, and one log line says no open hoot was seen there
 
 #### Scenario: Hoot writer not visible
 - **WHEN** the listing shows the current wpilog open but no hoot open under a root that holds hoot session folders

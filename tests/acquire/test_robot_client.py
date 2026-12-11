@@ -390,6 +390,7 @@ def test_open_logs_returns_open_log_files_under_each_root(
 
 def test_open_logs_drops_deleted_files(fake_robot: FakeRobot, client: RobotClient) -> None:
     _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.open_files = set()
     open_logs = client.open_logs()
     # The fake always lists one deleted FRC_TBD_ wpilog under the root.
     assert open_logs == frozenset()

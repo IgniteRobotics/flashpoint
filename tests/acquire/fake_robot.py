@@ -72,8 +72,9 @@ class FakeRobot:
         self.read_delay_s = 0.0  # sleep before answering each SFTP read (a slow link)
         # The open-file listing: remote paths robot code holds open (by their real path),
         # roots reached through a symlink (root -> real path), no readable /proc (no `->`
-        # lines at all), and busybox's `ls -l` column layout.
-        self.open_files: set[str] = set()
+        # lines at all), and busybox's `ls -l` column layout. `open_files` None is robot code
+        # running as usual: the newest `.wpilog` in each folder is open (no hoot is).
+        self.open_files: set[str] | None = None
         self.root_links: dict[str, str] = {}
         self.proc_unreadable = False
         self.busybox_ls = False
@@ -311,9 +312,27 @@ class _Server(paramiko.ServerInterface):
             shell = ["pipe:[30001]", "pipe:[30002]", "pipe:[30003]"]
             lines += self._fd_dir(_SHELL_PID, shell)
             held = ["/dev/null", "socket:[17001]", "/var/local/natinst/log/errlog.txt"]
-            held += [*sorted(robot.open_files), f"{DELETED_LOG} (deleted)"]
+            held += [*sorted(self._open_files()), f"{DELETED_LOG} (deleted)"]
             lines += self._fd_dir(_ROBOT_PID, held)
         return 1, ("\n".join(lines) + "\n").encode(), b""
+
+    def _open_files(self) -> set[str]:
+        robot = self.robot
+        if robot.open_files is not None:
+            return robot.open_files
+        newest: dict[Path, list[Path]] = {}
+        for path in robot.root.rglob("*"):
+            if path.is_file() and path.suffix.lower() == ".wpilog":
+                newest.setdefault(path.parent, []).append(path)
+        found: set[str] = set()
+        for group in newest.values():
+            top = max(p.stat().st_mtime_ns for p in group)
+            found |= {
+                "/" + p.relative_to(robot.root).as_posix()
+                for p in group
+                if p.stat().st_mtime_ns == top
+            }
+        return found
 
     def _fd_dir(self, pid: int, targets: list[str]) -> list[str]:
         if self.robot.busybox_ls:

@@ -1,6 +1,7 @@
 """Self-test: every fault switch on the fake robot does what it says."""
 
 import hashlib
+import os
 import shlex
 import socket
 import struct
@@ -290,6 +291,7 @@ def _roots(out: str) -> list[list[str]]:
 
 
 def test_listing_names_each_root_and_the_shell_streams(robot: FakeRobot) -> None:
+    robot.open_files = set()  # robot code stopped
     with connect(robot) as t:
         code, out, _ = run(t, LISTING)
     assert code == 1  # like ls when another user's /proc entry is unreadable
@@ -298,6 +300,18 @@ def test_listing_names_each_root_and_the_shell_streams(robot: FakeRobot) -> None
     assert targets[:3] == ["pipe:[30001]", "pipe:[30002]", "pipe:[30003]"]
     assert any(t.endswith(".wpilog (deleted)") for t in targets)
     assert not [t for t in targets if t.endswith((".wpilog", ".hoot"))]  # nothing open
+
+
+def test_listing_by_default_has_the_newest_wpilog_per_folder_open(robot: FakeRobot) -> None:
+    older = robot.root / "home/lvuser/logs/FRC_0.wpilog"
+    older.write_bytes(b"old")
+    os.utime(older, ns=(1, 1))
+    (robot.root / "home/lvuser/logs/S1").mkdir()
+    (robot.root / "home/lvuser/logs/S1/rio.hoot").write_bytes(b"hoot")
+    with connect(robot) as t:
+        _, out, _ = run(t, LISTING)
+    logs = [t for t in _targets(out) if t.endswith((".wpilog", ".hoot"))]
+    assert logs == [LOG_PATH]  # robot code running: its current wpilog; no hoot is listed
 
 
 def test_listing_shows_open_files(robot: FakeRobot) -> None:

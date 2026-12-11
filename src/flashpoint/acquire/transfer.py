@@ -84,8 +84,8 @@ def _is_tbd(f: RemoteFile) -> bool:
 @dataclass(frozen=True)
 class ActiveRule:
     active: frozenset[RemoteFile]
-    # (root, kind) pairs judged by the newest-file rule because none of their files is open.
-    fallback: tuple[tuple[str, str], ...] = ()
+    # Roots whose hoots were judged by the newest-file rule because none of them is open.
+    fallback: tuple[str, ...] = ()
 
 
 def active_rule(
@@ -95,9 +95,11 @@ def active_rule(
 ) -> ActiveRule:
     """Robot files still being written: those a process holds open (`open_paths`).
 
-    A root and kind (wpilog, hoot) with files but none of them open (robot code stopped, or a
-    writer we can't see) uses the newest-file rule, as does everything when `open_paths` is
-    None (the robot couldn't list its open files). Never worse than the newest-file rule.
+    A root whose hoots are none of them open (robot code stopped, or a hoot writer we can't
+    see) uses the newest-file rule for its hoots, as does everything when `open_paths` is None
+    (the robot couldn't list its open files). Wpilogs are robot code's own, written as the user
+    that lists, so with a usable listing one that isn't open is closed: a stopped program's
+    `FRC_TBD_` log is pulled before its next start deletes it.
     """
     files = list(files)
     if open_paths is None:
@@ -106,14 +108,14 @@ def active_rule(
     for f in files:
         groups.setdefault((f.root, _kind(f)), []).append(f)
     active: set[RemoteFile] = set()
-    fallback: list[tuple[str, str]] = []
+    fallback: list[str] = []
     unseen: list[RemoteFile] = []
     for key, group in sorted(groups.items()):
         held = [f for f in group if (f.root, f.relpath) in open_paths]
-        if held:
+        if held or key[1] != HOOT_SUFFIX:
             active.update(held)
         else:
-            fallback.append(key)
+            fallback.append(key[0])
             unseen += group
     return ActiveRule(frozenset(active | _newest_rule(unseen, dir_mtime_ns)), tuple(fallback))
 
@@ -132,13 +134,10 @@ def _log_fallback(host: str, open_paths: OpenLogs | None, rule: ActiveRule) -> N
     if open_paths is None:
         log.info("robot %s: cannot list open files; using the newest-file rule", host)
         return
-    kinds: dict[str, list[str]] = {}
-    for root, kind in rule.fallback:
-        kinds.setdefault(root, []).append(kind)
-    for root, found in kinds.items():
-        what = "log" if len(found) > 1 else found[0]
-        log.info("robot %s: no open %s seen under %s; using the newest-file rule there",
-                 host, what, root)  # fmt: skip
+    for root in rule.fallback:
+        log.info(
+            "robot %s: no open .hoot seen under %s; using the newest-file rule there", host, root
+        )
 
 
 def settle(

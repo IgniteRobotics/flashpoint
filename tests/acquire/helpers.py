@@ -116,7 +116,8 @@ def clock_reset_session(
     """One hoot folder holding two earlier boots' finished hoots and the current boot's open
     rio and CANivore hoots, plus an open `FRC_TBD_` wpilog next to an older closed `FRC_` one.
 
-    `held_open` puts the current boot's files in `robot.open_files` (robot code running).
+    `held_open` puts the current boot's files in `robot.open_files` (robot code running);
+    without it nothing is open (robot code stopped).
     """
     session = ClockReset(
         root=root,
@@ -138,6 +139,6 @@ def clock_reset_session(
     for index, (relpath, mtime) in enumerate(mtimes.items()):
         put_robot_file(base, relpath, f"{relpath}:{index}".encode() * (index + 1), mtime)
     set_dir_mtime(base / CLOCK_RESET_DIR, 60488)  # 16:48:08, the newest hoot folder
-    if held_open:
-        robot.open_files |= {session.remote(r) for r in session.open_relpaths}
+    current = {session.remote(r) for r in session.open_relpaths} if held_open else set()
+    robot.open_files = (robot.open_files or set()) | current
     return session

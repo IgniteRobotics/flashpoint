@@ -297,7 +297,7 @@ def test_unavailable_listing_uses_the_newest_file_rule_and_says_so_once(
     assert "cannot list open files" in line and robot_client.host in line
 
 
-def test_robot_code_stopped_falls_back_per_root_with_one_line(
+def test_robot_code_stopped_pulls_wpilogs_and_falls_back_for_hoots(
     fake_robot: FakeRobot,
     robot_client: RobotClient,
     pull_ledger: PullLedger,
@@ -308,12 +308,12 @@ def test_robot_code_stopped_falls_back_per_root_with_one_line(
     selection = select_robot_files(
         robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
     )
-    assert _names(selection.pull) == [session.closed_wpilog]
-    assert _names(selection.skipped_active) == sorted(
-        [*session.earlier_boots, *session.open_hoots, session.tbd]
-    )
+    # Closed wpilogs, the FRC_TBD_ one too, are pulled before robot code's next start.
+    assert _names(selection.pull) == sorted([session.closed_wpilog, session.tbd])
+    assert _names(selection.skipped_active) == sorted([*session.earlier_boots, *session.open_hoots])
+    assert selection.tbd_active == []
     (line,) = _fallback_lines(caplog)
-    assert f"no open log seen under {ROOT}" in line and robot_client.host in line
+    assert f"no open .hoot seen under {ROOT}" in line and robot_client.host in line
 
 
 def test_hoot_writer_not_visible_falls_back_for_hoots_only(

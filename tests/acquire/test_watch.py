@@ -1001,6 +1001,22 @@ def test_dry_run_warns_about_an_open_tbd_log_and_does_not_count_it(
     assert not [line for line in planned if session.tbd in line]
 
 
+def test_closed_tbd_log_is_pulled_with_no_warning(
+    lake: LakePaths, fake_robot: FakeRobot, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = clock_reset_session(fake_robot, held_open=False)  # robot code stopped
+    host = f"{fake_robot.host}:{fake_robot.port}"
+    config = AcquireConfig(hosts=[host], roots=[ROOT], settle_s=0, removable_media=False)
+
+    assert run_acquire(config, lake, dry_run=True, stop=threading.Event()) == 0
+
+    out = capsys.readouterr().out
+    assert "WARNING" not in out
+    (planned,) = [line for line in out.splitlines() if session.tbd in line]
+    assert planned.endswith(" bytes")
+    assert f"robot {host}: ok, 2 to copy" in out  # both wpilogs; the hoots wait (fallback)
+
+
 def test_renamed_tbd_log_clears_the_warning_without_a_loss(
     lake: LakePaths, caplog: pytest.LogCaptureFixture
 ) -> None:

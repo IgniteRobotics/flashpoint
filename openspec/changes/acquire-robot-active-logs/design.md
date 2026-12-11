@@ -12,7 +12,7 @@ Decisions: no D1–D11 decision is touched. The rule "never delete logs on the r
 
 **Goals:**
 - Pull finished files whatever their names and timestamps, and skip only what is open.
-- Never do worse than today. Every case the new rule can't see falls back to today's rule.
+- Never do worse than today. Every case the new rule can't see falls back to today's rule, with one exception: wpilogs under a root where a usable listing shows none open are pulled (decided 2026-12-11, see decision 2).
 - Make `FRC_TBD_` loss visible before and after it happens.
 
 **Non-Goals:**
@@ -41,15 +41,17 @@ ls -l /proc/[0-9]*/fd/ 2>/dev/null
 
 The listing runs once per cycle, after `list_logs()` and before the settle wait. A file that opens between the two is new, and the settle check sees it grow.
 
-### 2. Active = open, with a fallback per root and per kind
+### 2. Active = open, with a fallback per root for hoots
 
 `active_files(files, dir_mtime_ns, open_paths)`:
 
 - `open_paths is None` → today's rule for everything. Log once per connection: `robot <host>: cannot list open files; using the newest-file rule`.
-- For each root and each kind (wpilog, hoot): if the root has files of that kind but none of them is in `open_paths`, use today's rule for that root and kind. Log once per connection: `robot <host>: no open <kind> seen under <root>; using the newest-file rule there`.
-- Otherwise a file is active if it is in `open_paths`.
+- For each root: if it has hoots but none of them is in `open_paths`, use today's rule for that root's hoots. Log once per connection: `robot <host>: no open .hoot seen under <root>; using the newest-file rule there`.
+- Otherwise a file is active if it is in `open_paths`. That includes every wpilog: with a usable listing, a wpilog that isn't listed is closed.
 
-Why per kind: the worry is a hoot writer that `lvuser` can't see (for example a CANivore hoot written by a root-owned process). Then the wpilog shows open and no hoot does, and hoots keep today's behaviour instead of being pulled while open. When robot code is stopped nothing is open, and everything falls back. That is conservative: it is exactly today's behaviour, never worse.
+Why hoots only: the worry is a hoot writer that `lvuser` can't see (for example a CANivore hoot written by a root-owned process). Then the wpilog shows open and no hoot does, and hoots keep today's behaviour instead of being pulled while open. Wpilogs are written by robot code itself, as `lvuser`, the same user that runs the listing, so a usable listing (it shows the listing shell's own fds) would show an open one. When robot code is stopped nothing is open: hoots fall back, and wpilogs are pulled once stable. That saves a stopped program's `FRC_TBD_` log before the next start deletes it (#151), which a wpilog fallback would leave to be deleted (decided 2026-12-11).
+
+Accepted gap: if robot code's open wpilog can't be seen after all, it is pulled while open. It grows continuously, so the settle check skips it, and if a copy starts anyway, decision 3 retries it without counting an attempt. The field check (task 7.1) confirms the wpilog shows as open.
 
 Accepted gap: if the rio hoot is visible but the CANivore hoot isn't, the CANivore hoot counts as closed. The settle check skips it while it grows (hoots are written continuously). If it gets through, decision 3 keeps it from being failed. The field check (task 7.1) confirms both hoots show up as open. If they don't, apply stops and the design is revised.
 
