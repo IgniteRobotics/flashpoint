@@ -28,4 +28,4 @@
 ## 6. Check
 
 - [x] 6.1 Run `env -u NODE_OPTIONS openspec validate acquire-volume-exclusions --strict` and the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`). Verify both pass.
-- [ ] 6.2 [HUMAN] On the pit Mac with the lake at `/Volumes/DataVault/flashpoint-lake`, plug in a robot stick and run `flashpoint acquire --dry-run`, then one watch cycle. Verify: `DataVault` is listed as not scanned because it holds the lake, the stick's logs are listed and copied, `doctor` shows the skip, and no `DataVault` files appear in the inbox. Add `exclude_volumes = ["DataPort"]` and verify `DataPort` is reported as excluded. Record the result on #150.
+- [x] 6.2 [HUMAN] On the pit Mac with the lake at `/Volumes/DataVault/flashpoint-lake`, plug in a robot stick and run `flashpoint acquire --dry-run`, then one watch cycle. Verify: `DataVault` is listed as not scanned because it holds the lake, the stick's logs are listed and copied, `doctor` shows the skip, and no `DataVault` files appear in the inbox. Add `exclude_volumes = ["DataPort"]` and verify `DataPort` is reported as excluded. Record the result on #150.
