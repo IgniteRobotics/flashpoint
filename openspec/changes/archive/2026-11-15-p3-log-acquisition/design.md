@@ -159,3 +159,15 @@ The idle-cycle and watch-RSS budgets get perf tests against the fake SFTP server
 - **Windows-only P1/P2 bugs** could balloon. The 2-hour-per-task rule and `skipif` fallback cap the damage, and any skips are listed in the PR.
 - **Headless Linux USB** depends on an automounter outside Flashpoint. It's documented, not automated.
 - **Host-key auto-accept** means a spoofed robot on the pit LAN could feed us logs. Impact is limited to bad data in the lake: content is quarantined if it's malformed, and we never send credentials that matter.
+
+## Live rio results (2026-12-09)
+
+Measured on Ignite's roboRIO at the pit with robot code running (P3 11.1 and 11.3, `mvp-install-and-first-run` 8.4, #74).
+
+- **Transfer:** about 675 KB/s over the USB tether, and about the same over the radio. Plain `scp` of the same file ran at the same speed, and faster with robot code stopped. The limit is the rio's CPU, shared with robot code, not the link or paramiko. Enabled or disabled makes no difference. That's well under the 3 MB/s the Risks section assumed, so the 5-minute budget's headroom is used up: a large hoot session can take minutes on its own.
+- **Hash:** a 60.6 MB wpilog in 9.6 s at normal priority (about 16 s per 100 MB), 9.1 s under `chrt -i 0 ionice -c 3`.
+- **`nice`:** not on the rio (no `busybox nice` applet either), so today the hash runs at normal priority. `chrt`, `ionice` and `renice` are there and work as `lvuser`. Switching to them is #149.
+- **Clock reset:** the rio clock was wrong (the open wpilog's mtime read Apr 5), but the open file was still the newest by mtime, so the active rule held.
+- **Loop overruns during a pull:** not measured, by decision. Pulls happen with the robot disabled in the pit, and enabled state doesn't change the load.
+- **Login and tools:** `lvuser` login works; `sha256sum`, `chrt` and `ionice` are present. One `flashpoint acquire` against the robot printed a `cycle done` line in the spec's shape.
+- **Unattended exit (11.3):** plug-in to gold within 5 minutes passed (#13). The cycle time wasn't recorded.

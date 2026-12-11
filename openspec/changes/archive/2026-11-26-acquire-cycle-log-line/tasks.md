@@ -14,4 +14,5 @@
 
 ## 4. Field check
 
-- [ ] 4.1 [HUMAN] Run `flashpoint acquire` once against a robot or a USB stick and confirm the `cycle done` line reads like the spec (no dict reprs).
+- [x] 4.1 [HUMAN] Run `flashpoint acquire` once against a robot or a USB stick and confirm the `cycle done` line reads like the spec (no dict reprs).
+  - ✓ 2026-12-09 (Josh, against the roboRIO): the line reads like the spec, no dict reprs. Recorded on #17
