@@ -7,6 +7,8 @@
 - Non-Pro hoots are expected input. History reads **NEEDS PRO** for a motor whose hoots aren't Phoenix Pro-licensed, and **N/A** for a gyro or CANcoder, where it used to read NO DATA. Replay names each bus without temperature. Detection skips missing temperature and counts what it skipped. `flashpoint doctor` and the Setup view report Phoenix Pro coverage, as information only. (#75, #10)
 - AdvantageKit logs: `/DriverStation/` FMS fields, `akit_…` filenames and the epoch-time entry are read, so an AdvantageKit wpilog gets its match identity and pairs with its hoots. When a wpilog has no identity, the hoots' filenames give it. (#76)
 - The Anomalies view shows a BETA tag and a note linking its guide page. (#77)
+- Acquire warns when the robot's open wpilog is still named `FRC_TBD_`, which robot code deletes when it next starts: once in the watch log, and in the dry run and `flashpoint doctor`. It says how to keep the log (connect the Driver Station, or `flashpoint acquire --include-active` before restarting robot code). The watch reports one deleted before it could be pulled, and `doctor` lists the last 10. (#151)
+- `exclude_volumes` in `acquire.toml` lists removable drives, by label or volume ID, that the watch never scans. (#150)
 
 ### Changed
 
@@ -18,6 +20,8 @@
 
 ### Fixed
 
+- Acquire skips only the robot files robot code holds open (it asks the roboRIO), so finished hoots are pulled even when a reset clock put several boots in one hoot folder. When robot code is stopped, its wpilogs are pulled. If the roboRIO can't list open files, the old newest-file rule applies, as it still does for hoots when none shows open. A file that changes while being copied is retried next cycle and no longer counts as a failed copy. (#152, #151)
+- The acquire watch no longer scans the removable drive that holds the lake or the config folder, which copied the lake's own files back into the inbox. Skipped drives show in the dry run and `flashpoint doctor`. (#150)
 - A relative lake path (`--lake lake`, `FLASHPOINT_LAKE`, or `lake` in `acquire.toml`) no longer crashes detection or the Anomalies view. Every command turns the lake into an absolute folder, taken from the folder it runs in, and `~` is expanded from every source. (#107)
 
 ## 0.2.0 - 2026-11-13
