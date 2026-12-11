@@ -6,6 +6,7 @@ import socket
 from collections.abc import Iterator
 from pathlib import Path
 
+import paramiko
 import pytest
 
 from flashpoint.acquire.config import AcquireConfig
@@ -365,3 +366,81 @@ def test_client_low_space_warnings_follow_free_space(
     assert all(w.host == client.host and w.free_bytes == 80 * MB for w in warnings)
     fake_robot.df_free_kb = 500 * 1024
     assert client.low_space_warnings() == []
+
+
+# --- open files (acquire-robot-active-logs design §1) --------------------------------------
+
+
+def test_open_logs_returns_open_log_files_under_each_root(
+    fake_robot: FakeRobot, client: RobotClient
+) -> None:
+    _write(fake_robot, f"{INTERNAL}/FRC_TBD_fe4731cded486e3e.wpilog")
+    _write(fake_robot, f"{INTERNAL}/S1/rio.hoot")
+    fake_robot.open_files = {
+        f"{INTERNAL}/FRC_TBD_fe4731cded486e3e.wpilog",
+        f"{INTERNAL}/S1/RIO.HOOT",  # suffixes match whatever their case
+        f"{INTERNAL}/notes.txt",  # not a log
+        f"{INTERNAL}2/other.wpilog",  # a sibling directory, not under the root
+        "/tmp/elsewhere.hoot",  # not under any root  # noqa: S108 - a robot path, never opened
+    }
+    assert client.open_logs() == frozenset(
+        {(INTERNAL, "FRC_TBD_fe4731cded486e3e.wpilog"), (INTERNAL, "S1/RIO.HOOT")}
+    )
+
+
+def test_open_logs_drops_deleted_files(fake_robot: FakeRobot, client: RobotClient) -> None:
+    _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.open_files = set()
+    open_logs = client.open_logs()
+    # The fake always lists one deleted FRC_TBD_ wpilog under the root.
+    assert open_logs == frozenset()
+
+
+def test_open_logs_maps_a_symlinked_root_to_its_configured_path(
+    fake_robot: FakeRobot, client: RobotClient
+) -> None:
+    _write(fake_robot, f"{USB}/FRC_1.wpilog")
+    fake_robot.root_links = {USB: "/media/sda1/logs"}
+    fake_robot.open_files = {"/media/sda1/logs/FRC_1.wpilog"}
+    assert client.open_logs() == frozenset({(USB, "FRC_1.wpilog")})
+
+
+def test_open_logs_ignores_a_missing_root(fake_robot: FakeRobot, client: RobotClient) -> None:
+    _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.open_files = {f"{USB}/FRC_1.wpilog"}  # /u/logs: no real path (no stick)
+    assert client.open_logs() == frozenset()
+
+
+def test_open_logs_parses_busybox_output(fake_robot: FakeRobot, client: RobotClient) -> None:
+    _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.open_files = {f"{INTERNAL}/a.wpilog"}
+    fake_robot.busybox_ls = True
+    assert client.open_logs() == frozenset({(INTERNAL, "a.wpilog")})
+
+
+def test_open_logs_is_none_when_proc_is_unreadable(
+    fake_robot: FakeRobot, client: RobotClient
+) -> None:
+    _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.open_files = {f"{INTERNAL}/a.wpilog"}
+    fake_robot.proc_unreadable = True
+    assert client.open_logs() is None
+
+
+def test_open_logs_is_none_when_the_exec_fails(
+    client: RobotClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(command: str) -> tuple[int, str, str]:
+        raise paramiko.SSHException("channel refused")
+
+    monkeypatch.setattr(client, "_exec", broken)
+    assert client.open_logs() is None
+
+
+def test_open_logs_is_one_read_only_exec(fake_robot: FakeRobot, client: RobotClient) -> None:
+    _write(fake_robot, f"{INTERNAL}/a.wpilog")
+    fake_robot.reset_counters()
+    client.open_logs()
+    assert len(fake_robot.exec_log) == 1
+    assert "/proc/[0-9]*/fd/" in fake_robot.exec_log[0]
+    assert fake_robot.write_attempts == []

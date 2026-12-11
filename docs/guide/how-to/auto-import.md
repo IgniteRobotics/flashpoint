@@ -84,7 +84,9 @@ Pulling from the robot is slow while the robot code runs, because the copy share
 
 A file is pulled once. The pull history lives in the lake, so restarting the watch, or plugging the same stick in again, copies only what's new.
 
-Files still being written are skipped. On the robot, the newest `.wpilog` in each folder and the newest hoot session are still open while the robot code runs. The watch leaves them and pulls them on a later cycle, after the robot code restarts or the robot is power-cycled. Files that change while being listed are also left for the next cycle. To take open files anyway, run `flashpoint acquire --include-active` once. Those copies are tagged as incomplete reads.
+Files still being written are skipped. The watch asks the roboRIO which log files robot code holds open, and skips only those, so finished files are pulled even when the rio clock was reset and several boots share one hoot folder. The open ones are pulled on a later cycle, after the robot code restarts or the robot is power-cycled. If the roboRIO can't list its open files, the watch falls back to skipping the newest `.wpilog` in each folder and the newest hoot session, and logs that once per connection. When robot code is stopped, nothing is open: the wpilogs are pulled (that saves an `FRC_TBD_` log before robot code deletes it on its next start), and the newest hoot session waits as before, because some hoot writers can't be seen. Files that change while being listed, or while being copied, are also left for the next cycle; that never counts as a failed copy. To take open files anyway, run `flashpoint acquire --include-active` once. Those copies are tagged as incomplete reads.
+
+An open log still named `FRC_TBD_` is one robot code will delete when it restarts ([DataLog](../robot-side/datalog.md)). The watch warns once per file, and `doctor` and the dry run show it. If the watch then sees the file gone without having pulled it, it logs that it was deleted by robot code, and `doctor` lists the last 10 since the watch started. Keep the watch running all session: it can't report a loss it didn't see.
 
 WPILib and Phoenix start deleting old logs when the robot's disk gets close to full. When a log folder on the robot has less than `low_space_mb` free (default 100 MB), the watch logs a warning, and `doctor` shows it. Pull the logs and clear space on the robot by hand before it starts deleting them ([Disk space](../robot-side/disk-space.md)).
 
@@ -176,6 +178,7 @@ The `acquire` section shows:
 - each source with its result (`ok`, `unreachable`, `error`) and what it copied;
 - drives that were not scanned, and why (`volume DataVault: not scanned (holds the lake)`);
 - low-space warnings;
+- open `FRC_TBD_` logs robot code will delete, and ones it deleted before they were pulled;
 - files that failed to copy, with the reason;
 - whether derive is pending or failed;
 - whether a Replay build is owed (`Replay build pending`) or failed (`Replay build error: ...`, with the end of its output);
@@ -196,6 +199,9 @@ These are the problems specific to pulling logs. For problems importing the file
 | A drive you never want scanned, such as a backup drive, is copied every time it's plugged in | Every removable drive is scanned by default | Add its label or volume ID to `exclude_volumes` in [`acquire.toml`](../reference/config/acquire.md), then restart the watch. The log then says `volume <name> (<path>) is in exclude_volumes; not scanned` |
 | `removable volume detection failed`, followed by the error | The operating system's drive listing failed | It retries next cycle. If it repeats, run the watch in a terminal to see the full error |
 | The newest log on the robot isn't pulled | It's still open, and the watch skips open files | Restart the robot code or power-cycle the robot, or run `flashpoint acquire --include-active` once |
+| `robot <host>: <path> is still named FRC_TBD_; robot code deletes it when it restarts...` | The Driver Station hasn't connected since robot code started, so the log was never renamed. Robot code deletes it the next time it starts | Connect the Driver Station for a few seconds (disabled is fine) so the log is renamed, or run `flashpoint acquire --include-active` before you restart robot code |
+| `robot <host>: <path> was deleted by robot code before it could be pulled` | An `FRC_TBD_` log was deleted when robot code restarted. That session's wpilog is gone | Nothing can bring it back. Next time, connect the Driver Station before restarting robot code. Hoots from the same session are still pulled |
+| `robot <host>: cannot list open files; using the newest-file rule` | The roboRIO didn't answer the open-file listing, so the watch skips the newest `.wpilog` per folder and the newest hoot session, as older versions did | Nothing breaks, but finished files in the newest hoot folder wait for the next robot code restart. If it repeats, run the watch in a terminal and report it |
 | `robot <host>: low space on <root>: N MB free` | The robot is close to deleting old logs on its own | Pull the logs, then free space on the rio |
 | `robot <host> has no sha256sum; files are accepted on size` | The rio image is missing a tool, so copies are checked by size only | Safe to ignore; size checks still catch truncated copies |
 | `another acquire is running on this lake (pid ... on ... since ...)` | Another `acquire`, or a `backup`, is using this lake | Stop the other one, or let it finish. If that process has already exited, just run again: the lock is released automatically, so there is never a stale lock to delete |

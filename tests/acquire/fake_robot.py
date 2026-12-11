@@ -11,6 +11,7 @@ request (``rotate_host_key`` and ``auth_*`` to the next connection).
 import contextlib
 import hashlib
 import os
+import re
 import shlex
 import socket
 import struct
@@ -40,6 +41,12 @@ from paramiko.sftp_si import SFTPServerInterface
 
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 _STATVFS_BLOCK = 1024
+# The open-file listing (acquire-robot-active-logs design §1): root lines, then `ls -l` of fds.
+_LISTING_MARK = "/proc/[0-9]*/fd/"
+_LISTING_ROOTS = re.compile(r"for r in (.*?); do")
+_SHELL_PID = 4242  # the listing shell: its own stdin, stdout and stderr
+_ROBOT_PID = 1500  # robot code: the open log files
+DELETED_LOG = "/home/lvuser/logs/FRC_TBD_0000000000000000.wpilog"  # always listed (deleted)
 
 
 class FakeRobot:
@@ -63,6 +70,14 @@ class FakeRobot:
         self.df_free_kb = 10_000_000  # free space reported by df and statvfs
         self.auth_reject = False  # reject every auth method
         self.read_delay_s = 0.0  # sleep before answering each SFTP read (a slow link)
+        # The open-file listing: remote paths robot code holds open (by their real path),
+        # roots reached through a symlink (root -> real path), no readable /proc (no `->`
+        # lines at all), and busybox's `ls -l` column layout. `open_files` None is robot code
+        # running as usual: the newest `.wpilog` in each folder is open (no hoot is).
+        self.open_files: set[str] | None = None
+        self.root_links: dict[str, str] = {}
+        self.proc_unreadable = False
+        self.busybox_ls = False
 
         # Observations.
         self.bytes_served = 0  # SFTP file bytes sent to clients
@@ -232,6 +247,8 @@ class _Server(paramiko.ServerInterface):
                 channel.close()
 
     def _execute(self, command: str) -> tuple[int, bytes, bytes]:
+        if _LISTING_MARK in command:
+            return self._open_file_listing(command)
         try:
             argv = shlex.split(command)
         except ValueError:
@@ -275,6 +292,57 @@ class _Server(paramiko.ServerInterface):
                 digest = hashlib.sha256(digest.encode()).hexdigest()
             out.append(f"{digest}  {arg}\n")
         return code, "".join(out).encode(), "".join(err).encode()
+
+    def _open_file_listing(self, command: str) -> tuple[int, bytes, bytes]:
+        """A `root<TAB><root><TAB><real path>` line per root, then `ls -l /proc/[0-9]*/fd/`.
+
+        Exits 1, as `ls` does whenever another user's process can't be read.
+        """
+        robot = self.robot
+        match = _LISTING_ROOTS.search(command)
+        roots = shlex.split(match.group(1)) if match else []
+        lines = []
+        for root in roots:
+            real = robot.root_links.get(root)
+            if real is None:
+                local = robot.resolve(root)
+                real = root if local is not None and local.is_dir() else ""
+            lines.append(f"root\t{root}\t{real}")
+        if not robot.proc_unreadable:
+            shell = ["pipe:[30001]", "pipe:[30002]", "pipe:[30003]"]
+            lines += self._fd_dir(_SHELL_PID, shell)
+            held = ["/dev/null", "socket:[17001]", "/var/local/natinst/log/errlog.txt"]
+            held += [*sorted(self._open_files()), f"{DELETED_LOG} (deleted)"]
+            lines += self._fd_dir(_ROBOT_PID, held)
+        return 1, ("\n".join(lines) + "\n").encode(), b""
+
+    def _open_files(self) -> set[str]:
+        robot = self.robot
+        if robot.open_files is not None:
+            return robot.open_files
+        newest: dict[Path, list[Path]] = {}
+        for path in robot.root.rglob("*"):
+            if path.is_file() and path.suffix.lower() == ".wpilog":
+                newest.setdefault(path.parent, []).append(path)
+        found: set[str] = set()
+        for group in newest.values():
+            top = max(p.stat().st_mtime_ns for p in group)
+            found |= {
+                "/" + p.relative_to(robot.root).as_posix()
+                for p in group
+                if p.stat().st_mtime_ns == top
+            }
+        return found
+
+    def _fd_dir(self, pid: int, targets: list[str]) -> list[str]:
+        if self.robot.busybox_ls:
+            out = [f"/proc/{pid}/fd:"]
+            row = "lrwx------    1 lvuser   ni              64 Apr  5 16:52 {fd} -> {target}"
+        else:
+            out = [f"/proc/{pid}/fd/:", "total 0"]
+            row = "lrwx------ 1 lvuser ni 64 Apr  5 16:52 {fd} -> {target}"
+        out += [row.format(fd=fd, target=target) for fd, target in enumerate(targets)]
+        return [*out, ""]
 
     def _df(self, args: list[str]) -> tuple[int, bytes, bytes]:
         paths = [a for a in args if not a.startswith("-")] or ["/"]

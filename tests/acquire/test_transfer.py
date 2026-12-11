@@ -717,3 +717,106 @@ def test_sweep_parts_removes_stale_parts_only(tmp_path: Path) -> None:
     assert sweep_parts(inbox) == 1
     assert not stale.exists() and kept.exists()
     assert sweep_parts(tmp_path / "missing") == 0
+
+
+# --- a file that changes during its copy (acquire-robot-active-logs design §3) --------------
+
+
+class _GrowOnClose:
+    """A robot reader whose file grows while it is being copied (robot code still writing)."""
+
+    def __init__(self, inner: ByteSource, local: Path) -> None:
+        self.inner = inner
+        self.local = local
+
+    def read(self, size: int, /) -> bytes:
+        return self.inner.read(size)
+
+    def close(self) -> None:
+        self.inner.close()
+        st = self.local.stat()
+        with self.local.open("ab") as f:
+            f.write(b"+more")
+        os.utime(self.local, ns=(st.st_atime_ns, st.st_mtime_ns + S))
+
+
+def _growing(
+    client: RobotClient, monkeypatch: pytest.MonkeyPatch, robot: FakeRobot, relpath: str
+) -> None:
+    original = client.open_remote
+    local = robot.root / ROOT.lstrip("/") / relpath
+    assert local.is_file()
+
+    def open_remote(remote_path: str, size: int) -> ByteSource:
+        reader = original(remote_path, size)
+        return _GrowOnClose(reader, local) if remote_path == f"{ROOT}/{relpath}" else reader
+
+    monkeypatch.setattr(client, "open_remote", open_remote)
+
+
+def _hoot_session(robot: FakeRobot) -> None:
+    """A finished hoot (judged not active) next to the current, open one."""
+    _put(robot, f"{ROOT}/S1/rio_16-48-07.hoot", _payload(5000), 61889)
+    _put(robot, f"{ROOT}/S1/rio_16-48-08.hoot", _payload(4000, seed=2), 60736)
+    robot.open_files = {f"{ROOT}/S1/rio_16-48-08.hoot"}
+
+
+def test_hoot_that_grows_during_its_copy_is_retried_without_an_attempt(
+    fake_robot: FakeRobot,
+    connect_robot: Callable[[], RobotClient],
+    pull_ledger: PullLedger,
+    inbox: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hoot_session(fake_robot)
+    client = connect_robot()
+    _growing(client, monkeypatch, fake_robot, "S1/rio_16-48-07.hoot")
+    selection = select_robot_files(
+        client, pull_ledger, include_active=False, settle_s=5, sleep=_no_sleep
+    )
+    (result,) = pull_robot(client, pull_ledger, inbox, selection, stop=threading.Event())
+    assert (result.status, result.reason) == (TransferStatus.RETRY, "changed-during-copy")
+    assert not result.source_lost
+    assert _inbox_files(inbox) == []
+    assert pull_ledger.query("SELECT * FROM pulls") == []  # not an attempt
+
+    pulled = _cycle(connect_robot, pull_ledger, inbox)  # stopped growing: pulled
+    assert [r.status for r in pulled] == [TransferStatus.VERIFIED]
+    assert [p.name for p in _inbox_files(inbox)] == ["rio_16-48-07.hoot"]
+
+
+def test_three_growing_cycles_never_fail_the_file(
+    fake_robot: FakeRobot,
+    connect_robot: Callable[[], RobotClient],
+    pull_ledger: PullLedger,
+    inbox: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hoot_session(fake_robot)
+    for _ in range(3):
+        client = connect_robot()
+        _growing(client, monkeypatch, fake_robot, "S1/rio_16-48-07.hoot")
+        selection = select_robot_files(
+            client, pull_ledger, include_active=False, settle_s=5, sleep=_no_sleep
+        )
+        (result,) = pull_robot(client, pull_ledger, inbox, selection, stop=threading.Event())
+        assert result.status == TransferStatus.RETRY
+    assert pull_ledger.failed() == []
+    assert pull_ledger.query("SELECT * FROM pulls WHERE attempts > 0") == []
+    assert [r.status for r in _cycle(connect_robot, pull_ledger, inbox)] == [
+        TransferStatus.VERIFIED
+    ]
+
+
+def test_unchanged_file_with_a_bad_hash_still_fails_on_its_third_attempt(
+    fake_robot: FakeRobot,
+    connect_robot: Callable[[], RobotClient],
+    pull_ledger: PullLedger,
+    inbox: Path,
+) -> None:
+    _hoot_session(fake_robot)
+    fake_robot.wrong_hash = True
+    statuses = [_cycle(connect_robot, pull_ledger, inbox)[0].status for _ in range(3)]
+    assert statuses == [TransferStatus.RETRY, TransferStatus.RETRY, TransferStatus.FAILED]
+    (failed,) = pull_ledger.failed()
+    assert (failed["reason"], failed["attempts"]) == ("hash-mismatch", 3)
