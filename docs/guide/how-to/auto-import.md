@@ -80,6 +80,8 @@ Every cycle (default every 30 seconds) the watch does the following, in order:
 
 **It never changes anything on the robot or the stick.** It doesn't delete, move, or rename anything there, and it has no option to.
 
+Pulling from the robot is slow while the robot code runs, because the copy shares the roboRIO's processor with it. On Ignite's roboRIO, copies ran at about 0.7 MB/s over both the radio and the USB tether, so a 60 MB match log takes about a minute and a half. Leave the robot on until the `cycle done` line lists the new files.
+
 A file is pulled once. The pull history lives in the lake, so restarting the watch, or plugging the same stick in again, copies only what's new.
 
 Files still being written are skipped. On the robot, the newest `.wpilog` in each folder and the newest hoot session are still open while the robot code runs. The watch leaves them and pulls them on a later cycle, after the robot code restarts or the robot is power-cycled. Files that change while being listed are also left for the next cycle. To take open files anyway, run `flashpoint acquire --include-active` once. Those copies are tagged as incomplete reads.
