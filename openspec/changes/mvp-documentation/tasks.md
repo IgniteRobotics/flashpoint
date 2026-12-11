@@ -177,7 +177,8 @@
 - [x] 7.10 After #76 merges, write `robot-side/advantagekit.md`: what AdvantageKit logs get (identity per #76), what they don't (full alignment and framing), and "not tested on real logs" until 12.8 says otherwise. Verify: the link check passes, and the page matches the support matrix row.
   - 2026-11-25: `mvp-outside-team-logs` 7.1 wrote the page content (branch `feature/75-mvp-outside-team-logs`). Once that merges, this task is the matrix check.
   - Done 2026-12-01: the page (merged with #128) matches the matrix's "AdvantageKit wpilog with hoots" row: identity from `/DriverStation` fields, `akit_` names, then the hoots' names; alignment wall-clock only at very low confidence; "not tested on real logs" throughout. The strict build (broken links and anchors) and `check-site` pass. 12.8 updates both if outside AdvantageKit logs arrive.
-- [ ] 7.11 [HUMAN] By 2026-12-12 (the `mvp-public-release` M2 gate), a mentor other than the author reviews the Robot side section and its samples against a real robot project. Verify: the review is recorded on #83, and each finding is fixed or filed.
+- [ ] 7.11 [HUMAN] By 2026-12-12 (the `mvp-public-release` M2 gate), the lead programming student reviews the Robot side section and its samples against a real robot project. Verify: the review is recorded on #83, and each finding is fixed or filed.
+  - Reviewer changed 2026-12-11 (Josh): the lead programming student, not a second mentor
 
 ## 8. Generated screenshots and animations (M2; final capture in M3)
 
