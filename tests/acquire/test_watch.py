@@ -43,7 +43,7 @@ from flashpoint.acquire.watch import (
 from flashpoint.cli import main
 from flashpoint.lake.paths import LakePaths
 from tests.acquire.fake_robot import FakeRobot
-from tests.acquire.helpers import fake_devices
+from tests.acquire.helpers import clock_reset_session, fake_devices
 
 ROOT = "/home/lvuser/logs"
 S = 10**9
@@ -932,3 +932,157 @@ def test_status_from_before_skipped_volumes_still_describes() -> None:
     lines = describe_status(old)
     assert lines[:2] == ["last cycle 2026-12-01T10:00:00+00:00", "robot 10.68.29.2: ok; 2 verified"]
     assert not any("not scanned" in line for line in lines)
+
+
+# --- logs robot code will delete (acquire-robot-active-logs) -------------------------------
+
+RIO = "10.68.29.2"
+TBD = f"{ROOT}/FRC_TBD_fe4731cded486e3e.wpilog"
+CLOSED = f"{ROOT}/FRC_20261209_231512.wpilog"
+WATCH_LOGGER = "flashpoint.acquire.watch"
+
+
+def _listed(
+    wpilogs: dict[str, int], tbd: tuple[str, ...] = (), host: str = RIO, started: str = "t"
+) -> CycleResult:
+    """A cycle whose robot listing held `wpilogs` (path -> size), `tbd` among them active."""
+    robot = SourceOutcome("robot", host, host, tbd_active=list(tbd), listed_wpilogs=wpilogs)
+    return CycleResult(started=started, sources=[robot])
+
+
+def _unreachable() -> CycleResult:
+    return CycleResult(started="t", sources=[_robot("", SourceStatus.UNREACHABLE)])
+
+
+def _tbd_warnings(status: dict[str, Any]) -> list[dict[str, Any]]:
+    return [w for w in status["warnings"] if w["kind"] == "tbd-active"]
+
+
+def _watch_warnings(caplog: pytest.LogCaptureFixture, text: str) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == WATCH_LOGGER and r.levelno == logging.WARNING and text in r.getMessage()
+    ]
+
+
+def test_open_tbd_log_is_warned_once_and_shown_after_every_cycle(
+    lake: LakePaths, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=WATCH_LOGGER)
+    tracker = StatusTracker(lake.status)
+    for cycle in range(10):
+        status = tracker.record(_listed({TBD: 1000 + cycle, CLOSED: 50}, tbd=(TBD,)))
+        assert _tbd_warnings(status) == [{"kind": "tbd-active", "host": RIO, "path": TBD}]
+    (line,) = _watch_warnings(caplog, "FRC_TBD_")
+    assert TBD in line and "Driver Station" in line and "--include-active" in line
+    assert status["tbd_lost"] == []
+    lines = describe_status(status)
+    (shown,) = [x for x in lines if TBD in x]
+    assert "Driver Station" in shown and "--include-active" in shown
+
+
+def test_dry_run_warns_about_an_open_tbd_log_and_does_not_count_it(
+    lake: LakePaths, fake_robot: FakeRobot, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = clock_reset_session(fake_robot)
+    host = f"{fake_robot.host}:{fake_robot.port}"
+    config = AcquireConfig(hosts=[host], roots=[ROOT], settle_s=0, removable_media=False)
+
+    assert run_acquire(config, lake, dry_run=True, stop=threading.Event()) == 0
+
+    out = capsys.readouterr().out
+    (warning,) = [line for line in out.splitlines() if "WARNING" in line]
+    assert session.remote(session.tbd) in warning
+    assert "FRC_TBD_" in warning and "Driver Station" in warning
+    assert "--include-active" in warning
+    assert f"robot {host}: ok, 5 to copy" in out  # 4 earlier-boot hoots and the closed wpilog
+    planned = [line for line in out.splitlines() if line.endswith(" bytes")]
+    assert not [line for line in planned if session.tbd in line]
+
+
+def test_renamed_tbd_log_clears_the_warning_without_a_loss(
+    lake: LakePaths, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=WATCH_LOGGER)
+    tracker = StatusTracker(lake.status)
+    tracker.record(_listed({TBD: 1000, CLOSED: 50}, tbd=(TBD,)))
+    renamed = f"{ROOT}/FRC_20261209_235900.wpilog"  # the DS connected: same file, new name
+    status = tracker.record(_listed({renamed: 1200, CLOSED: 50}))
+    assert _tbd_warnings(status) == []
+    assert status["tbd_lost"] == []
+    assert _watch_warnings(caplog, "deleted by robot code") == []
+
+
+def test_tbd_log_deleted_before_it_was_pulled_is_reported_once(
+    lake: LakePaths, caplog: pytest.LogCaptureFixture, config_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    caplog.set_level(logging.WARNING, logger=WATCH_LOGGER)
+    tracker = StatusTracker(lake.status)
+    tracker.record(_listed({TBD: 1000, CLOSED: 50}, tbd=(TBD,), started="2026-12-09T23:10:00Z"))
+    new_boot = f"{ROOT}/FRC_TBD_0123456789abcdef.wpilog"  # robot code restarted: a new log
+    for _ in range(3):
+        status = tracker.record(_listed({new_boot: 10, CLOSED: 50}, tbd=(new_boot,)))
+    (line,) = _watch_warnings(caplog, "deleted by robot code")
+    assert line == f"robot {RIO}: {TBD} was deleted by robot code before it could be pulled"
+    assert status["tbd_lost"] == [{"host": RIO, "path": TBD, "seen": "2026-12-09T23:10:00Z"}]
+    tracker.write()
+
+    main(["doctor", "--lake", str(lake.root)])  # minimal config: checks may report problems
+    out = capsys.readouterr().out
+    (shown,) = [x for x in out.splitlines() if TBD in x]
+    assert "deleted by robot code before it could be pulled" in shown and RIO in shown
+
+
+def test_tbd_losses_are_listed_newest_first_and_at_most_ten(lake: LakePaths) -> None:
+    tracker = StatusTracker(lake.status)
+    for boot in range(12):
+        path = f"{ROOT}/FRC_TBD_{boot:016x}.wpilog"
+        tracker.record(_listed({path: 1000}, tbd=(path,), started=f"boot {boot}"))
+        status = tracker.record(_listed({}))  # robot code restarted and deleted it
+    assert [x["seen"] for x in status["tbd_lost"]] == [f"boot {b}" for b in range(11, 1, -1)]
+
+
+def test_tbd_log_pulled_with_include_active_is_not_a_loss(
+    lake: LakePaths, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=WATCH_LOGGER)
+    pulls = PullLedger(lake.ledger)
+    try:
+        pulled = RemoteFile(ROOT, TBD.rsplit("/", 1)[1], 900, 60736 * S)
+        pulls.record_success(robot_key("172.22.11.2", pulled), "0" * 64, PullStatus.VERIFIED, True)
+        tracker = StatusTracker(lake.status, pulled=pulls.was_pulled)
+        tracker.record(_listed({TBD: 1000}, tbd=(TBD,)))
+        status = tracker.record(_listed({}))
+    finally:
+        pulls.close()
+    assert status["tbd_lost"] == []
+    assert _watch_warnings(caplog, "deleted by robot code") == []
+
+
+def test_unreachable_robot_is_not_a_tbd_loss(lake: LakePaths) -> None:
+    tracker = StatusTracker(lake.status)
+    tracker.record(_listed({TBD: 1000}, tbd=(TBD,)))
+    status = tracker.record(_unreachable())
+    assert status["tbd_lost"] == []
+    assert _tbd_warnings(status) == [{"kind": "tbd-active", "host": RIO, "path": TBD}]
+    status = tracker.record(_listed({TBD: 1100}, tbd=(TBD,)))
+    assert status["tbd_lost"] == []
+
+
+def test_tbd_log_no_longer_active_is_forgotten(lake: LakePaths) -> None:
+    tracker = StatusTracker(lake.status)
+    tracker.record(_listed({TBD: 1000}, tbd=(TBD,)))
+    status = tracker.record(_listed({TBD: 1000}))  # robot code stopped: closed, still there
+    assert _tbd_warnings(status) == []
+    status = tracker.record(_listed({}))  # pulled and later deleted: not reported
+    assert status["tbd_lost"] == []
+
+
+def test_status_from_before_tbd_logs_still_describes() -> None:
+    old = {"version": 1, "last_cycle": {"finished": "2026-12-01T10:00:00+00:00"},
+           "sources": [], "warnings": [{"kind": "size-verified", "host": RIO}]}  # fmt: skip
+    lines = describe_status(old)
+    assert lines[:2] == ["last cycle 2026-12-01T10:00:00+00:00", f"size-verified {RIO}"]
+    assert not any("FRC_TBD_" in line or "deleted by robot code" in line for line in lines)

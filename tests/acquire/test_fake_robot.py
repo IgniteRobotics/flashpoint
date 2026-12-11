@@ -269,3 +269,67 @@ def test_lifecycle_distinct_ports_and_prompt_stop_with_silent_client(tmp_path: P
             break
         time.sleep(0.01)
     assert leftover == []
+
+
+# --- open-file listing (acquire-robot-active-logs design §1) ------------------------------
+
+USB_DIR = "/u/logs"
+LISTING = (
+    f"for r in {shlex.quote(LOG_DIR)} {shlex.quote(USB_DIR)}; do"
+    ' printf \'root\\t%s\\t%s\\n\' "$r" "$(readlink -f -- "$r" 2>/dev/null)"; done;'
+    " ls -l /proc/[0-9]*/fd/ 2>/dev/null"
+)
+
+
+def _targets(out: str) -> list[str]:
+    return [line.rsplit(" -> ", 1)[1] for line in out.splitlines() if " -> " in line]
+
+
+def _roots(out: str) -> list[list[str]]:
+    return [line.split("\t")[1:] for line in out.splitlines() if line.startswith("root\t")]
+
+
+def test_listing_names_each_root_and_the_shell_streams(robot: FakeRobot) -> None:
+    with connect(robot) as t:
+        code, out, _ = run(t, LISTING)
+    assert code == 1  # like ls when another user's /proc entry is unreadable
+    assert _roots(out) == [[LOG_DIR, LOG_DIR], [USB_DIR, ""]]  # no USB stick: empty real path
+    targets = _targets(out)
+    assert targets[:3] == ["pipe:[30001]", "pipe:[30002]", "pipe:[30003]"]
+    assert any(t.endswith(".wpilog (deleted)") for t in targets)
+    assert not [t for t in targets if t.endswith((".wpilog", ".hoot"))]  # nothing open
+
+
+def test_listing_shows_open_files(robot: FakeRobot) -> None:
+    robot.open_files = {LOG_PATH, f"{LOG_DIR}/S1/rio.hoot"}
+    with connect(robot) as t:
+        _, out, _ = run(t, LISTING)
+    assert {LOG_PATH, f"{LOG_DIR}/S1/rio.hoot"} <= set(_targets(out))
+    assert "/proc/1500/fd/:" in out and "total 0" in out
+
+
+def test_listing_maps_a_symlinked_root(robot: FakeRobot) -> None:
+    robot.root_links = {USB_DIR: "/media/sda1/logs"}
+    with connect(robot) as t:
+        _, out, _ = run(t, LISTING)
+    assert _roots(out)[1] == [USB_DIR, "/media/sda1/logs"]
+
+
+def test_listing_with_unreadable_proc_has_no_fd_lines(robot: FakeRobot) -> None:
+    robot.open_files = {LOG_PATH}
+    robot.proc_unreadable = True
+    with connect(robot) as t:
+        _, out, _ = run(t, LISTING)
+    assert len(_roots(out)) == 2
+    assert " -> " not in out
+
+
+def test_busybox_listing_has_another_layout_and_the_same_targets(robot: FakeRobot) -> None:
+    robot.open_files = {LOG_PATH}
+    with connect(robot) as t:
+        _, coreutils, _ = run(t, LISTING)
+        robot.busybox_ls = True
+        _, busybox, _ = run(t, LISTING)
+    assert busybox != coreutils
+    assert "/proc/1500/fd:" in busybox and "total 0" not in busybox
+    assert _targets(busybox) == _targets(coreutils)

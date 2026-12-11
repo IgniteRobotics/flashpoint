@@ -2,10 +2,13 @@
 
 import hashlib
 import os
+import posixpath
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from flashpoint.lake.ledger import Ledger
+from tests.acquire.fake_robot import FakeRobot
 from tests.wpilog_builder import WpilogBuilder
 
 S = 10**9
@@ -77,3 +80,64 @@ def fake_devices(*mounts: tuple[Path, int]) -> Callable[[Path], int]:
         return max(under, key=lambda md: len(md[0].parts))[1] if under else INTERNAL_DEV
 
     return dev_of
+
+
+# --- a clock-reset session (#152, the listing seen on 2026-12-09) ----------------------------
+
+CLOCK_RESET_DIR = "2026-04-05_16-47-47"  # every boot since the reset writes its hoots here
+CANIVORE = "6E94C1B2"  # the CANivore's hoot name prefix
+
+
+def _hoot(bus: str, started: str) -> str:
+    return f"{CLOCK_RESET_DIR}/{bus}_2026-04-05_{started}.hoot"
+
+
+@dataclass(frozen=True)
+class ClockReset:
+    """Relative paths under `root`. Seconds-of-day mtimes, as the reset clock wrote them."""
+
+    root: str
+    earlier_boots: tuple[str, ...]  # finished hoots; one has a later mtime than the open ones
+    open_hoots: tuple[str, ...]  # the current boot's rio and CANivore hoots
+    tbd: str  # the current boot's wpilog, still FRC_TBD_ (open)
+    closed_wpilog: str  # an older, finished wpilog
+
+    @property
+    def open_relpaths(self) -> tuple[str, ...]:
+        return (*self.open_hoots, self.tbd)
+
+    def remote(self, relpath: str) -> str:
+        return posixpath.join(self.root, relpath)
+
+
+def clock_reset_session(
+    robot: FakeRobot, root: str = "/home/lvuser/logs", *, held_open: bool = True
+) -> ClockReset:
+    """One hoot folder holding two earlier boots' finished hoots and the current boot's open
+    rio and CANivore hoots, plus an open `FRC_TBD_` wpilog next to an older closed `FRC_` one.
+
+    `held_open` puts the current boot's files in `robot.open_files` (robot code running).
+    """
+    session = ClockReset(
+        root=root,
+        earlier_boots=(
+            _hoot(CANIVORE, "16-48-02"), _hoot("rio", "16-48-03"),  # tonight's 40-min session
+            _hoot(CANIVORE, "16-48-07"), _hoot("rio", "16-48-07"),
+        ),
+        open_hoots=(_hoot(CANIVORE, "16-48-08"), _hoot("rio", "16-48-08")),
+        tbd="FRC_TBD_fe4731cded486e3e.wpilog",
+        closed_wpilog="FRC_20261209_231512.wpilog",
+    )  # fmt: skip
+    mtimes = {  # 17:28:07 for the first boot: later than the open hoots' 16:52:16
+        session.earlier_boots[0]: 62887, session.earlier_boots[1]: 62887,
+        session.earlier_boots[2]: 61887, session.earlier_boots[3]: 61889,
+        session.open_hoots[0]: 60736, session.open_hoots[1]: 60736,
+        session.tbd: 60736, session.closed_wpilog: 50000,
+    }  # fmt: skip
+    base = robot.root / root.lstrip("/")
+    for index, (relpath, mtime) in enumerate(mtimes.items()):
+        put_robot_file(base, relpath, f"{relpath}:{index}".encode() * (index + 1), mtime)
+    set_dir_mtime(base / CLOCK_RESET_DIR, 60488)  # 16:48:08, the newest hoot folder
+    if held_open:
+        robot.open_files |= {session.remote(r) for r in session.open_relpaths}
+    return session

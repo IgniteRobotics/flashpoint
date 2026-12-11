@@ -43,6 +43,7 @@ from flashpoint.acquire.robot import (
 )
 from flashpoint.acquire.transfer import (
     ROBOT_ERRORS,
+    WPILOG_SUFFIX,
     TransferResult,
     TransferStatus,
     pull_robot,
@@ -102,6 +103,9 @@ class SourceOutcome:
     planned: list[PlannedFile] = field(default_factory=list)  # dry run only
     unstable: int = 0  # changed during the settle wait; next cycle
     skipped_active: int = 0  # robot files still being written (no --include-active)
+    tbd_active: list[str] = field(default_factory=list)  # active wpilogs still named FRC_TBD_
+    # Every wpilog the robot listed (remote path -> size); None when it wasn't listed.
+    listed_wpilogs: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -333,6 +337,12 @@ def _robot_step(
             )
             outcome.unstable = len(selection.unstable)
             outcome.skipped_active = len(selection.skipped_active)
+            outcome.tbd_active = [f.remote_path for f in selection.tbd_active]
+            outcome.listed_wpilogs = {
+                f.remote_path: f.size
+                for f in selection.listing
+                if f.relpath.lower().endswith(WPILOG_SUFFIX)
+            }
             if dry_run:
                 outcome.planned = [
                     PlannedFile(client.host, f.remote_path, f.size) for f in selection.pull

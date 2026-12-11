@@ -35,6 +35,16 @@ SHA256_HEX_LEN = 64
 _STATVFS_FORMAT = ">11Q"  # f_bsize, f_frsize, f_blocks, f_bfree, f_bavail, ...
 _BYTES_PER_MB = 1024 * 1024
 MAX_READ_REQUESTS = 32  # 32 x 32 KiB SFTP reads in flight: one 1 MiB transfer chunk
+# Each root's real path, then every fd we may read. `ls` exits non-zero whenever another user's
+# process is unreadable, so its status is ignored; only the ` -> target` tail is parsed.
+_OPEN_FILES_COMMAND = (
+    "for r in {roots}; do"
+    ' printf \'root\\t%s\\t%s\\n\' "$r" "$(readlink -f -- "$r" 2>/dev/null)"; done;'
+    " ls -l /proc/[0-9]*/fd/ 2>/dev/null"
+)
+_DELETED = " (deleted)"
+
+OpenLogs = frozenset[tuple[str, str]]  # (configured root, relpath) of open log files
 
 
 @dataclass(frozen=True)
@@ -288,6 +298,20 @@ class RobotClient:
                     RemoteFile(root, child_rel, attr.st_size or 0, (attr.st_mtime or 0) * 10**9)
                 )
 
+    def open_logs(self) -> OpenLogs | None:
+        """Log files some process on the robot holds open, as (root, relpath); one exec.
+
+        None when the robot can't list open files (no readable `/proc`, or the exec failed):
+        the caller then falls back to the newest-file rule.
+        """
+        roots = " ".join(shlex.quote(r) for r in self._config.roots)
+        try:
+            _, out, _ = self._exec(_OPEN_FILES_COMMAND.format(roots=roots))
+        except (OSError, EOFError, paramiko.SSHException) as exc:
+            log.debug("robot %s: open-file listing failed: %s", self.host, exc)
+            return None
+        return parse_open_logs(out, self._config.roots)
+
     def stat(self, remote_path: str) -> tuple[int, int]:
         """(size, mtime_ns) of a file or directory, with the listing's mtime resolution."""
         attr = self._sftp.stat(remote_path)
@@ -369,6 +393,35 @@ class RobotClient:
             return channel.recv_exit_status(), out, err
         finally:
             channel.close()
+
+
+def parse_open_logs(out: str, roots: list[str]) -> OpenLogs | None:
+    """Open log files in the listing, as (configured root, relpath).
+
+    None when the listing has no `->` line at all: the listing shell's own streams are always
+    there, so none means `/proc` could not be read. Targets are matched against each root's
+    real path (a root reached through a symlink still matches); a root with no real path (not
+    there) matches nothing, and deleted files are dropped.
+    """
+    real: dict[str, str] = {}
+    targets: list[str] = []
+    for line in out.splitlines():
+        if line.startswith("root\t"):
+            _, root, path = [*line.split("\t", 2), "", ""][:3]
+            if root in roots and path:
+                real[root] = path.rstrip("/") + "/"
+        elif " -> " in line:
+            targets.append(line.rsplit(" -> ", 1)[1])
+    if not targets:
+        return None
+    found: set[tuple[str, str]] = set()
+    for target in targets:
+        if target.endswith(_DELETED) or not target.lower().endswith(LOG_SUFFIXES):
+            continue
+        for root, prefix in real.items():
+            if target.startswith(prefix):
+                found.add((root, target[len(prefix) :]))
+    return frozenset(found)
 
 
 def _authenticate(transport: paramiko.Transport, config: AcquireConfig) -> None:
