@@ -112,6 +112,7 @@ P2 mapped CAN devices (slots and units) into robot config, and deliberately left
   - copies to the inbox, verifies size and hash, and **never deletes on the robot by default**;
   - is aware of rotation: warn when robot free space is under 100 MB, since WPILib and Phoenix prune at 50 MB (WPILib Developers, 2026b; CTR Electronics, n.d.-a).
 - **Removable media:** USB sticks (macOS, Linux, Windows) are a pull source next to the robot, read-only and hash-verified. Manual inbox drops still work.
+  - *Follow-up, change `acquire-volume-exclusions` (#150, 2026-12-11):* the drive that holds the lake or the configuration folder is never scanned, and neither are drives listed in `exclude_volumes` in `acquire.toml`. Skipped drives show in the dry run, the acquire status and `doctor`.
 - **Watcher:** `flashpoint acquire --watch` cycles robot, volumes, ingest, derive, the Replay build and backup.
 - **Packaging:** a systemd user unit with a correct `ExecStart` (#7) and a Windows scheduled task. Windows is supported. The container is deferred out of P3.
 - **Backup:** `rclone` copy of `lake/raw` (immutable) and a `lake/meta` snapshot [Background]. Replaces `drive-backup.py`.

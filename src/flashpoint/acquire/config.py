@@ -2,9 +2,9 @@
 
 import tomllib
 from pathlib import Path
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 CONFIG_FILE = "acquire.toml"
 # Robot pull and service mode are beta until the live-robot checks (P3 11.1, 11.3) pass
@@ -19,6 +19,7 @@ def robot_pull_label() -> str | None:
 
 
 USB_HOST = "172.22.11.2"
+NonEmptyStr = Annotated[str, StringConstraints(strict=True, min_length=1)]
 
 
 def team_hosts(team: int) -> list[str]:
@@ -52,6 +53,8 @@ class AcquireConfig(BaseModel):
     settle_s: int = 5
     low_space_mb: int = 100
     removable_media: bool = True
+    # Removable volumes never scanned, by label or volume ID (acquire-volume-exclusions).
+    exclude_volumes: list[NonEmptyStr] = []
     backup: BackupConfig = BackupConfig()
 
     def robot_hosts(self) -> list[str]:

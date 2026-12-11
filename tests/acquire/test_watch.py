@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
+from flashpoint.acquire import removable
 from flashpoint.acquire.config import AcquireConfig
 from flashpoint.acquire.cycle import (
     CycleResult,
@@ -26,19 +27,23 @@ from flashpoint.acquire.cycle import (
     run_cycle,
 )
 from flashpoint.acquire.pulls import PullLedger, PullStatus
+from flashpoint.acquire.removable import SkippedVolume, SkipReason
 from flashpoint.acquire.robot import LowSpaceWarning, RemoteFile, SpaceReading
 from flashpoint.acquire.transfer import PART_SUFFIX, TransferResult, TransferStatus, robot_key
+from flashpoint.acquire.volumes import Volume
 from flashpoint.acquire.watch import (
     EXIT_INTERRUPTED,
     EXIT_LOCKED,
     AcquireLock,
     LockHeldError,
     StatusTracker,
+    describe_status,
     run_acquire,
 )
 from flashpoint.cli import main
 from flashpoint.lake.paths import LakePaths
 from tests.acquire.fake_robot import FakeRobot
+from tests.acquire.helpers import fake_devices
 
 ROOT = "/home/lvuser/logs"
 S = 10**9
@@ -845,3 +850,85 @@ def test_second_signal_during_ingest_keeps_stopping_and_ends_the_ingest(
     assert not _alive(int(pid_file.read_text()))
     assert drop.exists()
     assert json.loads(lake.status.read_text())["last_cycle"]["stopped"] is True
+
+
+# --- skipped volumes -------------------------------------------------------------------------
+
+
+def _vault_and_port(tmp_path: Path) -> tuple[Volume, Volume]:
+    volumes = tmp_path / "Volumes"
+    vault = Volume("VAULT-ID", "DataVault", volumes / "DataVault")
+    port = Volume("PORT-ID", "DataPort", volumes / "DataPort")
+    _put(vault.mount, "frclogs/FRC_20260301_090000_GAALB_Q1.wpilog", b"vault log", 1000)
+    _put(port.mount, "logs/FRC_20260302_090000_GAALB_Q2.wpilog", b"port log", 1000)
+    return vault, port
+
+
+def test_dry_run_lists_skipped_volumes_and_counts_none_of_their_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    vault, port = _vault_and_port(tmp_path)
+    lake = LakePaths(vault.mount / "flashpoint-lake")  # not created yet
+    monkeypatch.setattr(removable, "_st_dev", fake_devices((vault.mount, 2), (port.mount, 3)))
+    config = AcquireConfig(hosts=[NO_ROBOT], exclude_volumes=["DataPort"])
+
+    code = run_acquire(
+        config,
+        lake,
+        dry_run=True,
+        stop=threading.Event(),
+        detect=lambda: [vault, port],
+        config_root=tmp_path / "config",
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "volume DataVault: not scanned (holds the lake)" in out
+    assert "volume DataPort: not scanned (in exclude_volumes)" in out
+    assert "dry run: 0 file(s), 0 bytes would be copied" in out
+    assert "GAALB" not in out
+    assert not lake.root.exists()
+
+
+def test_watch_cycle_writes_skipped_volumes_to_the_status(tmp_path: Path) -> None:
+    vault, _port = _vault_and_port(tmp_path)
+    lake = LakePaths(vault.mount / "flashpoint-lake")  # same filesystem as its "mount"
+    config = AcquireConfig(hosts=[NO_ROBOT], settle_s=0)
+
+    run_acquire(config, lake, stop=threading.Event(), detect=lambda: [vault])
+
+    status = json.loads(lake.status.read_text())
+    assert status["skipped_volumes"] == [{"id": "VAULT-ID", "label": "DataVault", "reason": "lake"}]
+    assert [s["kind"] for s in status["sources"]] == ["robot"]
+    assert not lake.inbox.exists() or not any(lake.inbox.rglob("*.wpilog"))
+
+
+def test_doctor_shows_skipped_volumes(
+    lake: LakePaths, config_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    vault, port = _vault_and_port(tmp_path)
+    tracker = StatusTracker(lake.status)
+    tracker.record(
+        CycleResult(
+            started="2026-12-09T10:00:00+00:00",
+            skipped_volumes=[
+                SkippedVolume(vault, SkipReason.LAKE),
+                SkippedVolume(port, SkipReason.EXCLUDED),
+            ],
+        )
+    )
+    tracker.write()
+
+    main(["doctor", "--lake", str(lake.root)])  # minimal config: checks may report problems
+    out = capsys.readouterr().out
+    assert "volume DataVault: not scanned (holds the lake)" in out
+    assert "volume DataPort: not scanned (in exclude_volumes)" in out
+
+
+def test_status_from_before_skipped_volumes_still_describes() -> None:
+    old = {"version": 1, "last_cycle": {"finished": "2026-12-01T10:00:00+00:00"},
+           "sources": [{"kind": "robot", "id": "10.68.29.2", "label": "10.68.29.2",
+                        "status": "ok", "transfers": {"verified": 2}}]}  # fmt: skip
+    lines = describe_status(old)
+    assert lines[:2] == ["last cycle 2026-12-01T10:00:00+00:00", "robot 10.68.29.2: ok; 2 verified"]
+    assert not any("not scanned" in line for line in lines)
