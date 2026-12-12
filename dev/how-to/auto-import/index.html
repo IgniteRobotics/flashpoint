@@ -3131,12 +3131,13 @@ dry run: 2 file(s), 41127424 bytes would be copied; nothing changed
 <p>Every cycle (default every 30 seconds) the watch does the following, in order:</p>
 <ol>
 <li><strong>Robot:</strong> it tries each configured robot address until one answers, then lists the <code>.wpilog</code> and <code>.hoot</code> files in the log folders on the roboRIO (internal storage and its USB stick). New files are copied over SFTP into the lake's <code>inbox/</code>. Each copy is checked against the size and SHA-256 hash of the file on the robot.</li>
-<li><strong>USB drives:</strong> it looks for removable drives plugged into this computer, finds <code>.wpilog</code> and <code>.hoot</code> files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says <code>volume &lt;name&gt; (&lt;path&gt;) is safe to remove</code>.</li>
+<li><strong>USB drives:</strong> it looks for removable drives plugged into this computer, finds <code>.wpilog</code> and <code>.hoot</code> files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says <code>volume &lt;name&gt; (&lt;path&gt;) is safe to remove</code>. The drive that holds the lake or your config folder is never scanned, and neither is any drive listed in <code>exclude_volumes</code>; the log says so once when the drive is plugged in.</li>
 <li><strong>Ingest:</strong> everything in <code>inbox/</code> is ingested, then derived, then run through detection. This includes files you drop in <code>inbox/</code> by hand.</li>
 <li><strong>Replay:</strong> after a successful derive, it builds the Replay data for the new or changed matches only (the same build as <code>flashpoint report</code>). A running <code>flashpoint serve</code> lists a new match in Replay after you reload the page; you don't need to restart it. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.</li>
 <li><strong>Backup:</strong> if a backup is configured and due, it runs.</li>
 </ol>
 <p><strong>It never changes anything on the robot or the stick.</strong> It doesn't delete, move, or rename anything there, and it has no option to.</p>
+<p>Pulling from the robot is slow while the robot code runs, because the copy shares the roboRIO's processor with it. On Ignite's roboRIO, copies ran at about 0.7 MB/s over both the radio and the USB tether, so a 60 MB match log takes about a minute and a half. Leave the robot on until the <code>cycle done</code> line lists the new files.</p>
 <p>A file is pulled once. The pull history lives in the lake, so restarting the watch, or plugging the same stick in again, copies only what's new.</p>
 <p>Files still being written are skipped. On the robot, the newest <code>.wpilog</code> in each folder and the newest hoot session are still open while the robot code runs. The watch leaves them and pulls them on a later cycle, after the robot code restarts or the robot is power-cycled. Files that change while being listed are also left for the next cycle. To take open files anyway, run <code>flashpoint acquire --include-active</code> once. Those copies are tagged as incomplete reads.</p>
 <p>WPILib and Phoenix start deleting old logs when the robot's disk gets close to full. When a log folder on the robot has less than <code>low_space_mb</code> free (default 100 MB), the watch logs a warning, and <code>doctor</code> shows it. Pull the logs and clear space on the robot by hand before it starts deleting them (<a href="../../robot-side/disk-space/">Disk space</a>).</p>
@@ -3198,6 +3199,7 @@ journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w
 <ul>
 <li>the last cycle;</li>
 <li>each source with its result (<code>ok</code>, <code>unreachable</code>, <code>error</code>) and what it copied;</li>
+<li>drives that were not scanned, and why (<code>volume DataVault: not scanned (holds the lake)</code>);</li>
 <li>low-space warnings;</li>
 <li>files that failed to copy, with the reason;</li>
 <li>whether derive is pending or failed;</li>
@@ -3230,6 +3232,16 @@ journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w
 <td>A USB stick is plugged in but nothing is copied</td>
 <td>The drive isn't seen as removable, isn't mounted, or has no logs within four folders of its top</td>
 <td>Make sure the drive shows up in Finder, File Explorer, or <code>lsblk</code>. On a Linux computer with no desktop, set up udiskie. Check that <code>removable_media</code> isn't <code>false</code></td>
+</tr>
+<tr>
+<td><code>volume &lt;name&gt; (&lt;path&gt;) holds the lake; not scanned</code></td>
+<td>The lake is on that drive. Flashpoint never scans the lake's own drive, or the drive with your config folder, so it doesn't copy its own files back into the inbox</td>
+<td>Nothing, this is expected. Logs you keep on the same drive as the lake aren't imported automatically: drop them in <code>inbox/</code> or run <code>flashpoint ingest &lt;folder&gt;</code> on them</td>
+</tr>
+<tr>
+<td>A drive you never want scanned, such as a backup drive, is copied every time it's plugged in</td>
+<td>Every removable drive is scanned by default</td>
+<td>Add its label or volume ID to <code>exclude_volumes</code> in <a href="../../reference/config/acquire/"><code>acquire.toml</code></a>, then restart the watch. The log then says <code>volume &lt;name&gt; (&lt;path&gt;) is in exclude_volumes; not scanned</code></td>
 </tr>
 <tr>
 <td><code>removable volume detection failed</code>, followed by the error</td>

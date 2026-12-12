@@ -2839,6 +2839,7 @@
 <span class="n">settle_s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span>
 <span class="n">low_space_mb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
 <span class="n">removable_media</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">exclude_volumes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
 
 <span class="k">[backup]</span>
 <span class="n">remote</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"gdrive:flashpoint"</span>
@@ -2903,6 +2904,11 @@
 <td><code>removable_media</code></td>
 <td><code>true</code></td>
 <td>Scan USB drives plugged into this computer. <code>--no-usb</code> turns it off for one run</td>
+</tr>
+<tr>
+<td><code>exclude_volumes</code></td>
+<td><code>[]</code></td>
+<td>Drives that are never scanned, such as a backup drive: <code>["DataPort"]</code>. Each entry is a volume label or a volume ID. Case doesn't matter, but the whole name must match: <code>Data</code> doesn't exclude <code>DataPort</code>. To find a volume's ID, look for "Volume UUID" in Disk Utility's info for the drive on macOS, run <code>lsblk -o NAME,LABEL,UUID</code> on Linux, or <code>Get-Volume</code> in PowerShell on Windows. The drive that holds the lake or the config folder is never scanned anyway, so it doesn't need to be listed</td>
 </tr>
 <tr>
 <td><code>backup</code></td>
