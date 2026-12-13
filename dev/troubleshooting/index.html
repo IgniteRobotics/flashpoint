@@ -2599,6 +2599,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#python-cant-verify-ctres-https-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Python can't verify CTRE's HTTPS certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#windows-paths-and-quoting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3126,6 +3137,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#python-cant-verify-ctres-https-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Python can't verify CTRE's HTTPS certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#windows-paths-and-quoting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3427,6 +3449,20 @@
 - ingest one hoot on another network (home, a phone hotspot) first: owlet stays cached in <code>~/.cache/flashpoint/</code> (or <code>FLASHPOINT_CACHE</code>), so it's needed only once per hoot version;
 - <a href="../how-to/install-offline/">install offline</a>, which brings owlet along.</p>
 <p>The failed files are retried on the next <code>ingest</code>, so run it again once owlet can download.</p>
+<h3 id="python-cant-verify-ctres-https-certificate">Python can't verify CTRE's HTTPS certificate<a class="headerlink" href="#python-cant-verify-ctres-https-certificate" title="Permanent link">&para;</a></h3>
+<p><strong>What you see:</strong> the first hoot fails to import. Ingest prints a <code>failed</code> line for it (<code>failed      &lt;file&gt;: owlet-download-failed: ... (attempt &lt;n&gt;, will retry)</code>) that says:</p>
+<p><strong>Message:</strong> <code>couldn't verify the HTTPS certificate for &lt;host&gt;, so owlet wasn't downloaded; see &lt;link&gt;</code></p>
+<p>The Setup view's "download owlet" fix fails with the same sentence.</p>
+<p><strong>Why:</strong> Flashpoint checks CTRE's certificate against the computer's trusted certificates (the Keychain on macOS, the certificate store on Windows). A network that inspects HTTPS traffic, which is common on school networks, puts its own certificate in the way, and the computer doesn't trust it.</p>
+<p><strong>Fix:</strong> any of these:
+- ingest one hoot on another network (home, a phone hotspot) first: owlet stays cached in <code>~/.cache/flashpoint/</code> (or <code>FLASHPOINT_CACHE</code>), so it's needed only once per hoot version;
+- <a href="../how-to/install-offline/">install offline</a>, which brings owlet along;
+- ask your IT department to add the network's certificate to the computer's trusted certificates.</p>
+<p>The failed files are retried on the next <code>ingest</code>, so run it again once owlet can download.</p>
+<div class="admonition note">
+<p class="admonition-title">Other Python tools on the same computer</p>
+<p>Flashpoint doesn't need this, but other tools that use the same Python may hit the same certificate error. On MacPorts Python, install the certificate bundle with <code>sudo port install curl-ca-bundle</code>. On Python from python.org on macOS, run <code>Install Certificates.command</code> in the Python folder under Applications.</p>
+</div>
 <h3 id="windows-paths-and-quoting">Windows paths and quoting<a class="headerlink" href="#windows-paths-and-quoting" title="Permanent link">&para;</a></h3>
 <p><strong>What you see:</strong> a command can't find a folder whose name has a space in it, a <code>FLASHPOINT_CONFIG</code> setting seems ignored, or a <code>report.toml</code> path turns into nonsense.</p>
 <p><strong>Why:</strong> PowerShell splits unquoted paths at spaces, sets environment variables differently from macOS and Linux, and TOML treats a backslash in double quotes as an escape.</p>
