@@ -66,6 +66,7 @@ flowchart LR
   - `(phoenix_api_version, os, arch) → binary`, with checksums and lazy download.
   - Pick the version by probing the hoot. Fail loudly on version mismatch (CTR Electronics, n.d.-c).
   - Build a multi-arch container (fixes the x86-only Linux binaries).
+  - The download trusts the OS certificate store, so Pythons with no CA bundle of their own (MacPorts, python.org on macOS) can fetch owlet (`owlet-system-trust-store`, #160).
 - **Ledger:** content hash with `received` → `bronze` → `silver` → `gold` → `success` states plus `pipeline_version`, and quarantine on error. This ports the idea from `legacy-2025:ingest_system_log.py`.
 - **Metadata extraction:** FMSInfo (WPILib Developers, 2026a), git metadata, and `systemTime` anchoring (WPILib, n.d.-a).
 - **CLI:** `flashpoint ingest PATH...` and `flashpoint doctor` (environment, owlet, and Pro checks).

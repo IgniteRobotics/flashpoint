@@ -1,10 +1,14 @@
 import hashlib
 import shutil
+import ssl
 import subprocess
 import tomllib
+import urllib.request
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 
 import pytest
 
@@ -107,6 +111,27 @@ def test_owlet_download_failure(ctx: CheckContext, tmp_path: Path) -> None:
     (tmp_path / "owlet-src").unlink()
     with pytest.raises(FixError, match="download"):
         FIXES["owlet"](ctx, {})
+
+
+def test_owlet_certificate_failure_is_explained(
+    ctx: CheckContext, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest = tmp_path / "https-manifest.toml"
+    manifest.write_text(
+        "[[owlet]]\ncompliancy = 19\nversion = '26.0.0-fake'\n"
+        f"[owlet.platforms.{hoot.platform_key()}]\n"
+        f"url = 'https://redist.example/owlet'\nsha256 = '{hashlib.sha256(OWLET).hexdigest()}'\n"
+    )
+
+    def fake_urlopen(url: str, *args: Any, **kwargs: Any) -> Any:
+        raise URLError(ssl.SSLCertVerificationError(1, "certificate verify failed"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    ctx = replace(ctx, registry=lambda root: hoot.OwletRegistry(manifest, root / "owlet"))
+    expected = r"couldn't verify the HTTPS certificate for redist\.example"
+    with pytest.raises(FixError, match=expected):
+        FIXES["owlet"](ctx, {})
+    assert _check(ctx, "owlet:C19").status == "warning"
 
 
 def test_advantagescope_path_twice(ctx: CheckContext, tmp_path: Path) -> None:

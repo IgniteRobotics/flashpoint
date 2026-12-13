@@ -12,6 +12,7 @@ import os
 import platform
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,11 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+
+import truststore
+
+from flashpoint.docs_links import docs_url
 
 LOG = logging.getLogger(__name__)
 
@@ -166,11 +172,26 @@ class OwletRegistry:
         target.parent.mkdir(parents=True, exist_ok=True)
         # Unique per process and thread, so concurrent downloaders never share a temp file.
         tmp = target.with_name(f"{target.name}.{os.getpid()}.{threading.get_ident()}.part")
+        # Trust the OS certificate store for this download only: some Pythons ship no CA bundle
+        # (#160), and a school network's inspection CA lives in the Keychain or Windows store.
+        context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         try:
-            with urllib.request.urlopen(url, timeout=60) as response, tmp.open("wb") as out:  # noqa: S310 - https URL from the pinned owlet manifest
+            with (
+                urllib.request.urlopen(url, timeout=60, context=context) as response,  # noqa: S310 - https URL from the pinned owlet manifest
+                tmp.open("wb") as out,
+            ):
                 shutil.copyfileobj(response, out, 1 << 20)
         except OSError as exc:
             tmp.unlink(missing_ok=True)
+            if isinstance(exc, ssl.SSLCertVerificationError) or isinstance(
+                getattr(exc, "reason", None), ssl.SSLCertVerificationError
+            ):
+                link = docs_url("troubleshooting", "python-cant-verify-ctres-https-certificate")
+                raise HootError(
+                    "owlet-download-failed",
+                    f"couldn't verify the HTTPS certificate for {urlsplit(url).hostname}, "
+                    f"so owlet wasn't downloaded; see {link}",
+                ) from exc
             raise HootError("owlet-download-failed", f"{url}: {exc}") from exc
         if _sha256(tmp) != sha256:
             tmp.unlink(missing_ok=True)

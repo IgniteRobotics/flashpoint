@@ -1,12 +1,18 @@
 import hashlib
+import io
+import ssl
 import stat
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 
 import pytest
+import truststore
 
+from flashpoint.docs_links import docs_url
 from flashpoint.readers import hoot
 from flashpoint.readers.hoot import HootError, OwletRegistry
 
@@ -105,6 +111,88 @@ def test_registry_unknown_compliancy(fake_registry: OwletRegistry) -> None:
     with pytest.raises(HootError) as exc:
         fake_registry.binary_for(42)
     assert exc.value.reason == "unsupported-compliancy:42"
+
+
+REDIST_URL = "https://redist.example/owlet"
+
+
+def _https_registry(tmp_path: Path) -> OwletRegistry:
+    """The fake owlet listed at an https URL, so downloads go through a faked `urlopen`."""
+    binary = tmp_path / "dist" / "owlet"
+    binary.parent.mkdir(exist_ok=True)
+    binary.write_text(FAKE_OWLET.format(python=sys.executable))
+    sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+    manifest = tmp_path / "manifest.toml"
+    manifest.write_text(
+        f"""[[owlet]]
+channel = "test"
+compliancy = 19
+version = "9.9.9"
+[owlet.platforms."{hoot.platform_key()}"]
+url = "{REDIST_URL}"
+sha256 = "{sha}"
+"""
+    )
+    return OwletRegistry(manifest, tmp_path / "cache")
+
+
+def test_download_trusts_the_os_certificate_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _https_registry(tmp_path)
+    payload = (tmp_path / "dist" / "owlet").read_bytes()
+    seen: dict[str, Any] = {}
+
+    def fake_urlopen(url: str, *args: Any, **kwargs: Any) -> io.BytesIO:
+        seen["url"] = url
+        seen["context"] = kwargs.get("context")
+        return io.BytesIO(payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    binary = registry.binary_for(19)
+
+    assert binary.read_bytes() == payload
+    assert seen["url"] == REDIST_URL
+    assert isinstance(seen["context"], truststore.SSLContext)
+
+
+def test_certificate_failure_is_explained_in_plain_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _https_registry(tmp_path)
+
+    def fake_urlopen(url: str, *args: Any, **kwargs: Any) -> io.BytesIO:
+        raise URLError(ssl.SSLCertVerificationError(1, "certificate verify failed"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(HootError) as exc:
+        registry.binary_for(19)
+
+    message = str(exc.value)
+    assert exc.value.reason == "owlet-download-failed"
+    assert "couldn't verify the HTTPS certificate for redist.example" in message
+    assert docs_url("troubleshooting", "python-cant-verify-ctres-https-certificate") in message
+    assert "CERTIFICATE_VERIFY_FAILED" not in message
+    assert "certificate verify failed" not in message
+    assert not list(registry.cache_dir.iterdir())
+
+
+def test_other_download_failures_keep_the_url_and_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _https_registry(tmp_path)
+    error = URLError("no route")
+
+    def fake_urlopen(url: str, *args: Any, **kwargs: Any) -> io.BytesIO:
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(HootError) as exc:
+        registry.binary_for(19)
+
+    assert exc.value.reason == "owlet-download-failed"
+    assert str(exc.value) == f"owlet-download-failed: {REDIST_URL}: {error}"
+    assert not list(registry.cache_dir.iterdir())
 
 
 def test_health_profile_selects_health_signals() -> None:

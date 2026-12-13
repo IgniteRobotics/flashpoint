@@ -41,6 +41,26 @@ and `flashpoint doctor` shows the owlet as not downloaded:
 
 The failed files are retried on the next `ingest`, so run it again once owlet can download.
 
+### Python can't verify CTRE's HTTPS certificate
+
+**What you see:** the first hoot fails to import. Ingest prints a `failed` line for it (`failed      <file>: owlet-download-failed: ... (attempt <n>, will retry)`) that says:
+
+**Message:** `couldn't verify the HTTPS certificate for <host>, so owlet wasn't downloaded; see <link>`
+
+The Setup view's "download owlet" fix fails with the same sentence.
+
+**Why:** Flashpoint checks CTRE's certificate against the computer's trusted certificates (the Keychain on macOS, the certificate store on Windows). A network that inspects HTTPS traffic, which is common on school networks, puts its own certificate in the way, and the computer doesn't trust it.
+
+**Fix:** any of these:
+- ingest one hoot on another network (home, a phone hotspot) first: owlet stays cached in `~/.cache/flashpoint/` (or `FLASHPOINT_CACHE`), so it's needed only once per hoot version;
+- [install offline](how-to/install-offline.md), which brings owlet along;
+- ask your IT department to add the network's certificate to the computer's trusted certificates.
+
+The failed files are retried on the next `ingest`, so run it again once owlet can download.
+
+!!! note "Other Python tools on the same computer"
+    Flashpoint doesn't need this, but other tools that use the same Python may hit the same certificate error. On MacPorts Python, install the certificate bundle with `sudo port install curl-ca-bundle`. On Python from python.org on macOS, run `Install Certificates.command` in the Python folder under Applications.
+
 ### Windows paths and quoting
 
 **What you see:** a command can't find a folder whose name has a space in it, a `FLASHPOINT_CONFIG` setting seems ignored, or a `report.toml` path turns into nonsense.
