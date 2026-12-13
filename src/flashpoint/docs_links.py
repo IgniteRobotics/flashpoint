@@ -33,6 +33,7 @@ PAGES: dict[str, Page] = {
     "robot-side": Page("robot-side", "Robot-side guide"),
     "anomalies": Page("reference/views/anomalies", "Anomalies view guide"),
     "pro-and-temperature": Page("robot-side/pro-and-temperature", "Phoenix Pro and temperature"),
+    "troubleshooting": Page("troubleshooting", "Troubleshooting"),
 }
 # Named links the app's views use, as (page id, section anchor). /api/docs serves them.
 APP_LINKS: dict[str, tuple[str, str | None]] = {
