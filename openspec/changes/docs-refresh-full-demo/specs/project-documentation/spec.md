@@ -2,11 +2,11 @@
 
 ### Requirement: Docs home tells Ignite's story
 The docs home page SHALL open with one or two sentences on what Flashpoint is. After them comes a section on where it came from, which SHALL cover, in this order:
-1. Ignite's push to make robot decisions from data instead of memory, with at least one concrete decision named (such as which motor to swap before eliminations);
+1. Ignite's push to make robot decisions from data instead of memory, told only as it concerns Flashpoint (robot and motor health), with at least one concrete decision named (such as which motor to swap before eliminations);
 2. the original Flashpoint (2024–2025): what it did, and why it didn't hold up, linking the branch survey in `docs/rewrite/`;
 3. the 2026 rewrite: what changed and why, linking the rewrite research in `docs/rewrite/`.
 
-The section SHALL be at most 300 words. It SHALL NOT name any student or student GitHub handle. It SHALL call the machine Flashpoint runs on a "device", not a "pit laptop" or "machine". The rest of the home page keeps its existing parts: the view screenshots (under "README and docs home screenshots, one per row"), the hosted demo link, and the "Start here" cards.
+The section SHALL be at most 300 words and SHALL stay about Flashpoint: no other team projects, scouting or strategy work. It SHALL NOT name any student or student GitHub handle. It SHALL call the machine Flashpoint runs on a "device", not a "pit laptop" or "machine". The rest of the home page keeps its existing parts: the view screenshots (under "README and docs home screenshots, one per row"), the hosted demo link, and the "Start here" cards.
 
 #### Scenario: Story in order
 - **WHEN** the docs home page is read
@@ -51,12 +51,7 @@ Every claim SHALL be followed by a screenshot or animation, or by a link to the 
 - **THEN** it doesn't present any device or log setup as working that the matrix marks unsupported or not tested
 
 ### Requirement: Hosted demo
-Each docs version SHALL publish a static export of the demo matches, without raw logs, at `demo/` under that version's path. The demo matches SHALL be:
-- Q7 (corpus `2026-gacmp-q7`), and Q73 and Q89 (the `samples-v1` release);
-- Q19 (corpus `2025-gacmp-q19`) and Q30 (corpus `2025-gadal-q30`);
-- the `samples-v2` release's matches: at least two full 2026 matches from an event later than the Georgia district championship.
-
-The demo SHALL NOT include P2 (`2026gacmp_pm2`) or E10 (`2026gacmp_e10`).
+Each docs version SHALL publish a static export of the demo matches, without raw logs, at `demo/` under that version's path. The demo matches SHALL be exactly the `samples-v2` release's matches: full matches from team 6829's 2026 off-season events (GRITS and STING), from at least two events. No corpus or `samples-v1` match SHALL be in the demo.
 
 The demo SHALL show Replay, History and Anomalies. Setup and Live CAN SHALL be absent. The README, the docs home and the Why page SHALL link the `latest` demo. The demo SHALL:
 - open with no server;
@@ -74,11 +69,11 @@ A deploy in which any demo match fails to build, or a `samples-v2` file fails it
 
 #### Scenario: Demo works with other hosts blocked
 - **WHEN** the deployed demo is opened in a browser with requests to every other host blocked
-- **THEN** Replay lists the demo matches and their tracks render; History lists units, with lines across at least two 2026 events and a competition boundary between them; Anomalies opens with its BETA note and no triage actions; the header names the demo as sample data; and the console shows no errors
+- **THEN** Replay lists the demo matches and their tracks render; History lists units, with lines across at least two off-season events and a competition boundary between them; Anomalies opens with its BETA note and no triage actions; the header names the demo as sample data; and the console shows no errors
 
-#### Scenario: Bad-data matches left out
+#### Scenario: Only off-season sample matches
 - **WHEN** the demo is exported
-- **THEN** its match index holds neither `2026gacmp_pm2` nor `2026gacmp_e10`, and the demo check passes
+- **THEN** its match index holds only `samples-v2` matches (no `2026gacmp_*` or `2025*` key), and the demo check passes
 
 #### Scenario: Broken sample match stops the deploy
 - **WHEN** a demo match fails to build during a docs deploy
@@ -121,7 +116,7 @@ An FAQ SHALL answer:
 - who writes Flashpoint's code: what mentors and students have each contributed, and how a student can contribute;
 - how AI was used to build Flashpoint.
 
-The two last answers SHALL state only facts a reader can check in the repository: commit history, the pull requests' AI disclosures, and the OpenSpec changes. They SHALL name no student. The AI answer SHALL link Ignite's AI use standard, and say that every change starts from a spec and ships with tests.
+The two last answers SHALL be about Flashpoint's own code only, and SHALL state only facts a reader can check in the repository: commit history, the pull requests' AI disclosures, and the OpenSpec changes. They SHALL name no student. The AI answer SHALL link Ignite's AI use standard, and say that every change starts from a spec and ships with tests.
 
 #### Scenario: Quoted message matches the code
 - **WHEN** the code changes a message that a troubleshooting entry quotes as exact output
@@ -141,7 +136,7 @@ The two last answers SHALL state only facts a reader can check in the repository
 
 ### Requirement: Generated screenshots and animations
 One command SHALL produce every docs image and animation:
-1. it builds a sample lake in a temporary folder from fetched corpus-v1 matches and the `samples-v1` and `samples-v2` releases;
+1. it builds a sample lake in a temporary folder from the `samples-v2` release, plus only the corpus-v1 matches a manifest entry names for a state the samples can't show (the incomplete E10 hoots, the quarantined empty hoot);
 2. it serves the lake on loopback;
 3. it captures every entry in the media manifest.
 
@@ -165,12 +160,12 @@ The command SHALL fail with a non-zero exit, naming the cause:
 - when a view logs a console error or shows an error state the entry doesn't expect.
 
 #### Scenario: Every view captured
-- **WHEN** the capture command runs against a fetched corpus-v1 and both sample releases
+- **WHEN** the capture command runs against a fetched corpus-v1 and the `samples-v2` release
 - **THEN** it writes one screenshot for each view in the app's navigation and one animation for each manifest flow, each within its size limit
 
 #### Scenario: History spans events
 - **WHEN** the capture command runs
-- **THEN** the History screenshot shows lines across at least two 2026 events, with a competition boundary between them
+- **THEN** the History, Replay and Anomalies screenshots show only `samples-v2` matches, and History shows lines across at least two off-season events with a competition boundary between them
 
 #### Scenario: Corpus not fetched
 - **WHEN** the capture command runs with no corpus present

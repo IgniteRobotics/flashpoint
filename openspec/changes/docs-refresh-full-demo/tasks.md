@@ -1,6 +1,6 @@
 ## 1. Sample data (blocks group 6)
 
-- [ ] 1.1 [HUMAN] Mount the lake and pick at least two full 2026 Championship (JOHNSON) matches (design D6). Each needs a wpilog with FMS info, Pro hoots with motor data, and no robot-code restart mid-match. Check each one in Replay first: tracks render, and it isn't marked "no aligned samples" or incomplete. Verify: the match keys are recorded here.
+- [ ] 1.1 Get the 2026 GRITS and STING logs into the lake ([HUMAN] if they're only on the robot or a stick). Then pick 4 to 6 full matches per event (design D6). Each needs a wpilog, Pro hoots with motor data, a stable match key, and no robot-code restart mid-match. Check each one in Replay first: tracks render, and it isn't marked "no aligned samples" or incomplete. Verify: the match keys are recorded here.
 - [ ] 1.2 [HUMAN] Zip each picked match in the `samples-v1` layout (`logs/` plus `SHA256SUMS`) and publish them as the `samples-v2` GitHub release. Check the zips hold only the match's own `.wpilog` and `.hoot` files. Verify: `gh release view samples-v2` lists the zips, and their sha256 values are recorded here.
 
 ## 2. Tests first
@@ -26,8 +26,8 @@
 
   Verify they fail on the current code with `-m browser`.
 - [ ] 2.4 In `tests/tools/test_docs_media.py` and `tests/tools/test_docs_media_samples.py`, add tests:
-  - `DEMO_MATCHES` has no `2026gacmp_pm2` or `2026gacmp_e10`, and has the `samples-v2` keys;
-  - the demo lake's groups exclude P2 and E10, while the media lake keeps them;
+  - `DEMO_MATCHES` is exactly the `samples-v2` keys;
+  - the demo lake holds no corpus or `samples-v1` match, and the media lake holds corpus groups only for the shots that name them;
   - a `samples-v2` zip with a wrong hash makes `fetch_extra_samples` fail, naming the file;
   - `check_demo_in_browser` reports a missing History or Anomalies view, a missing competition boundary, and a triage action shown.
 
@@ -68,15 +68,15 @@
 ## 6. Demo and media (after 1.2)
 
 - [ ] 6.1 In `tools/docs-media.py`:
-  - add `samples-v2` to `EXTRA_SAMPLES`, with the hashes from 1.2;
-  - build the media lake (all `SAMPLE_GROUPS`, `samples-v1` and `samples-v2`) and a separate demo lake (Q7, Q19, Q30, `samples-v1` and `samples-v2`);
+  - replace `samples-v1` with `samples-v2` in `EXTRA_SAMPLES`, with the hashes from 1.2;
+  - build the media lake (`samples-v2`, plus the corpus groups only the troubleshooting shots need) and a separate demo lake (`samples-v2` only);
   - update `DEMO_MATCHES`;
   - extend `check_demo_in_browser` to cover History and Anomalies (design D5).
 
   Verify 2.4 passes.
 - [ ] 6.2 Run `PYENV_VERSION=flashpoint poetry run python tools/docs-media.py demo build/demo` and `capture --out build/docs-media` locally. Verify:
-  - the demo check passes, at most 15 MB (if it's over, drop Q19 and Q30 per the design's risk note, and update the spec);
-  - the History screenshot shows two 2026 events with a boundary;
+  - the demo check passes, at most 15 MB (if it's over, trim the `samples-v2` pick, keeping two events);
+  - the History screenshot shows GRITS and STING with a boundary;
   - every manifest entry is within budget.
 
   Record the sizes here.
@@ -89,7 +89,7 @@
 - [ ] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
   - Replay, History and Anomalies work;
   - there is no P2 or E10;
-  - History shows the JOHNSON boundary;
+  - History shows the GRITS/STING boundary;
   - Anomalies shows the BETA note and no triage.
 
   Verify: the result is recorded on #164.

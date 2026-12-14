@@ -6,7 +6,7 @@ See proposal.md for the motivation. The current state that shapes the approach:
 - **History and Anomalies run on the server.** Both go through `FP.api(path, params)` to `web/api.py`, which runs parameterised DuckDB queries over gold and the meta snapshots (`views/queries.py`). The endpoints are `filters`, `summary`, `trend`, `devices`, `unit`, `match` and `anomalies`. Filtering happens in SQL. lifetime-trends "Filters run as queries" forbids loading the whole table into the browser.
 - **Decisions this touches.** D7 and ADR-0013 make History served-only ("the static export carries Replay only and hides History"). D6 and ADR-0006 (amended) define the static Replay export. This change departs from D7 and ADR-0013 for static exports, so it adds ADR-0020. D1 (Parquet + DuckDB), D10 (anomaly v1) and D11 (serial identity) are unchanged. The export reads what they produce.
 - **The hosted demo** is built nightly from `development` by `tools/docs-media.py demo`. It exports the whole docs sample lake, which is the corpus groups (`SAMPLE_GROUPS`) plus `samples-v1` Q73 and Q89. The media lake needs E10 for the "Incomplete log is captured as such" scenario, so E10 can't simply leave the sample lake.
-- **Sample data.** `samples-v1` is a GitHub release of zipped logs plus SHA256SUMS, with hashes pinned in `EXTRA_SAMPLES`. The newest 2026 competition logs (JOHNSON, the Championship division, and GASUW) are in Josh's lake on DataVault, which is not mounted on this machine.
+- **Sample data.** `samples-v1` is a GitHub release of zipped logs plus SHA256SUMS, with hashes pinned in `EXTRA_SAMPLES`. As of 2026-12-14, the DataVault lake holds GACMP, GADAL, GASUW and JOHNSON only. The GRITS and STING (2026 off-season) logs aren't in the lake, on DataVault or on Drive yet.
 - **Docs content.** `mvp-documentation` is still unarchived and owns the Why, FAQ, demo and media requirements this change modifies.
 
 ## Goals / Non-Goals
@@ -60,14 +60,14 @@ Triage buttons, "Open in AdvantageScope" and windowed detail already check `MODE
 ### D5. Separate demo lake
 
 `tools/docs-media.py` builds two lakes from the same fetched inputs:
-- **media lake:** every `SAMPLE_GROUPS` entry (E10 and P2 stay, for the troubleshooting and empty-state shots), plus `samples-v1` and `samples-v2`;
-- **demo lake:** Q7, Q19 and Q30 from the corpus, plus `samples-v1` and `samples-v2`.
+- **media lake:** the `samples-v2` matches, plus only the corpus groups a manifest entry needs for a state real samples can't be relied on to show: E10's incomplete hoots for the troubleshooting shot, and the separate quarantine lake. Every view shot and flow uses `samples-v2` matches;
+- **demo lake:** the `samples-v2` matches only.
 
-`DEMO_MATCHES` drops `2026gacmp_e10` and `2026gacmp_pm2` and gains the `samples-v2` keys. `check_demo_in_browser` gains History and Anomalies checks: units listed, a competition boundary present, the BETA note shown, no triage actions.
+`DEMO_MATCHES` becomes the `samples-v2` keys. Every corpus and `samples-v1` key leaves the demo. `samples-v1` is no longer fetched by the docs build. Its release stays published, because older docs versions' builds still fetch it. `check_demo_in_browser` gains History and Anomalies checks: units listed, a competition boundary present, the BETA note shown, no triage actions.
 
 ### D6. `samples-v2` release
 
-A mentor with the lake picks at least two full 2026 Championship (JOHNSON) matches. Each needs a wpilog with FMS info, Pro hoots with motor data, and no restart mid-match. The mentor zips them in the `samples-v1` layout (logs/ plus SHA256SUMS) with `tools/build-sample-bundle.py` or by hand, and publishes the `samples-v2` release. The hashes are pinned in `EXTRA_SAMPLES`, so a damaged download fails the build by name. JOHNSON is preferred because it is a later 2026 event than GACMP, so History shows a competition boundary inside 2026.
+The samples come from team 6829's 2026 off-season events, GRITS and STING (Josh's call, 2026-12-14). They need to give History enough to trend: about 4 to 6 matches per event, from at least two events. Each match needs a wpilog with Pro hoots with motor data and no restart mid-match. Off-season FMS may not write FMS info or a standard event code, so each match must get a stable key, either from FMS or from a seasons-file alias. The pick is checked in Replay before publishing. The mentor zips them in the `samples-v1` layout (logs/ plus SHA256SUMS) with `tools/build-sample-bundle.py` or by hand, and publishes the `samples-v2` release. The hashes are pinned in `EXTRA_SAMPLES`, so a damaged download fails the build by name. Two events give History a competition boundary to show.
 
 ### D7. Docs prose
 
@@ -77,7 +77,7 @@ A mentor with the lake picks at least two full 2026 Championship (JOHNSON) match
   - by October 2026, main no longer ran as written, and two competing architectures had grown up;
   - the rewrite: a Parquet + DuckDB lake, the official readers, units by serial, one offline app.
 
-  The data-driven framing names a concrete decision (which motor to swap, and when). Rewritten pages use "device" (#124).
+  The data-driven framing stays on Flashpoint: robot and motor health, with a concrete decision (which motor to swap, and when). It doesn't mention other team projects (Josh, 2026-12-14). Rewritten pages use "device" (#124).
 - **Why:** rewritten plainly, then audited with the `avoid-ai-writing` skill. The audit's findings are fixed, and the result is recorded in tasks.
 - **FAQ:** facts as of 2026-12-14, re-checked at the release that ships this change:
   - the original 2024–2025 code had student contributors (about 40 % of its commits);
@@ -91,7 +91,8 @@ A mentor with the lake picks at least two full 2026 Championship (JOHNSON) match
 ## Risks / Trade-offs
 
 - **JS and Python answers drift** → the D2 parity test runs in the browser test job on every PR, and its metric list comes from the server.
-- **The demo goes over 15 MB with more matches plus History and Anomalies data** → the existing budget check fails the deploy. If that happens, Q19 and Q30 leave the demo first, since both are "no aligned samples" matches.
+- **The demo goes over 15 MB with History and Anomalies data** → the existing budget check fails the deploy. If that happens, trim the `samples-v2` pick, keeping at least two events.
+- **Off-season logs may lack FMS info** → D6 requires a stable key per match before publishing, and Replay is checked first.
 - **The nightly docs deploy breaks if `DEMO_MATCHES` names `samples-v2` keys before the release exists** → publish `samples-v2` before the commit that switches the demo (Migration plan).
 - **A static USB export now carries triage notes and the anomaly list** → the same people already see them on a shared serve. The USB-stick how-to says so. The demo lake is fresh, so it has no triage notes.
 - **FAQ figures go stale** → the figures sit in a dated sentence, and a release-checklist task re-checks them.
@@ -106,5 +107,4 @@ A mentor with the lake picks at least two full 2026 Championship (JOHNSON) match
 
 ## Open Questions
 
-- Should the home story name any other part of Ignite's data push, such as scouting or match strategy? Josh decides when the page is reviewed. It doesn't change the spec.
-- Which JOHNSON matches go into `samples-v2`? Josh picks them when he has the lake (D6).
+- Which GRITS and STING matches go into `samples-v2` (D6)? They're picked once the logs are in the lake.
