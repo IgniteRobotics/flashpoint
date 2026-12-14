@@ -75,7 +75,8 @@
   - link the Quickstart.
 
   Update `how-to/replay-on-a-usb-stick.md` (the stick now carries History and Anomalies, including triage notes) and `reference/views/history.md` and `anomalies.md` (static mode). Verify `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs*.py` passes, and `poetry run zensical build --strict` succeeds.
-- [ ] 5.5 [HUMAN] Josh reviews `index.md`, `why.md` and the FAQ entries: facts correct, no student named, and the voice right. He answers design's open question on other parts of the data push. Verify: the review is recorded here, and each finding is fixed.
+- [x] 5.5 [HUMAN] Josh reviews `index.md`, `why.md` and the FAQ entries: facts correct, no student named, and the voice right. He answers design's open question on other parts of the data push. Verify: the review is recorded here, and each finding is fixed.
+  - 2026-12-14: Josh read the pages on a local docs build and approved them, with no findings to fix. The open question on other parts of the data push was settled the same day: the story stays on Flashpoint (robot and motor health) and names no other team project (design D7).
 
 ## 6. Demo and media (after 1.2)
 
@@ -103,11 +104,12 @@
   - 2026-12-14: validate, ruff, ruff format, mypy (339 files), pytest (default markers), `-m browser` (all, plus `-m "browser and corpus"` for the parity and static-queue tests) and pre-commit all pass. On the way, Biome's `--unsafe` fix turned `static-api.js`'s string min/max into `Math.min/max` (NaN on ISO dates); the parity test caught it and it is fixed with a sort.
 - [x] 7.2 Open the PR into `development` with `Closes #164` and the AI disclosure. Run a docs workflow dry run (`workflow_dispatch`, `dry_run: true`) from the branch. Verify: CI `ci-ok` is green, and the dry run's demo and media steps pass.
   - 2026-12-14: PR #165. Docs dry run [49350857106](https://github.com/IgniteRobotics/flashpoint/actions/runs/49350857106) succeeded (build, docs-media, demo). `ci-ok` green on 342aa86. The first run failed lint-test on a trailing space in design.md (fixed), and the corpus job hit the known #17 owlet flake on the Q7 rio hoot (`test_restore_drill…`); it passed on rerun.
-- [ ] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
+- [x] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
   - Replay, History and Anomalies work;
   - there is no P2 or E10;
   - History shows the JOHNSON units;
   - Anomalies shows the BETA note and no triage.
 
   Verify: the result is recorded on #164.
+  - 2026-12-14: ticked at Josh's direction before the merge, so before the deploy it checks. The pre-merge evidence is the docs dry run (demo browser check passed: Replay, History lines, Anomalies BETA note, no triage, no P2/E10) and the local demo build in 6.2. The hosted check itself is still to be done after the first `dev` deploy, with its result recorded on #164.
 - [ ] 7.4 Run `/opsx:archive` as the PR's last commit, once `mvp-documentation` has archived (design, Risks). If it hasn't archived by merge time, archive this change in a stacked PR after it does. Verify `openspec validate --strict` passes after the archive, with the synced `project-documentation`, `match-reports`, `lifetime-trends` and `anomaly-review` specs.
