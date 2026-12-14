@@ -26,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `project-documentation`:
+- `project-documentation` (folded into `mvp-documentation`'s delta on 2026-12-14, so it reaches the main spec when that change archives):
   - a new docs-home story requirement;
   - the Why page requirement drops the three stories;
   - the FAQ list gains mentor contributions and AI use;
@@ -49,7 +49,7 @@ None.
 - **Docs**: `index.md`, `why.md`, `faq.md`, `demo.md`, the USB-stick how-to, the History and Anomalies view references.
 - **Release asset**: a new `samples-v2` GitHub release with zipped logs and SHA256SUMS. The matches are picked; a mentor publishes them.
 - **Tests**: static parity (browser aggregation equals the served API on the corpus lake), the demo check, the FAQ list check, the static-export lake-path check.
-- **Sequencing**: the `project-documentation` requirements modified here exist only in the unarchived `mvp-documentation` delta, so this change archives after it.
+- **Sequencing**: the `project-documentation` requirements modified here existed only in the unarchived `mvp-documentation` delta, so on 2026-12-14 (Josh's call) they were folded into that delta and this change archived with the other three capabilities.
 
 ## Non-goals
 

@@ -105,7 +105,7 @@ All nine go in, because DRIFT and STEP need a few matches of baseline, and Histo
 - **The nightly docs deploy breaks if `DEMO_MATCHES` names `samples-v2` keys before the release exists** → publish `samples-v2` before the commit that switches the demo (Migration plan).
 - **A static USB export now carries triage notes and the anomaly list** → the same people already see them on a shared serve. The USB-stick how-to says so. The demo lake is fresh, so it has no triage notes.
 - **FAQ figures go stale** → the figures sit in a dated sentence, and a release-checklist task re-checks them.
-- **The modified `project-documentation` requirements exist only in `mvp-documentation`'s delta** → archive `mvp-documentation` first. If it is still open when this change is ready, archive this change afterwards and re-run `openspec validate`.
+- **The modified `project-documentation` requirements exist only in `mvp-documentation`'s delta** → archive `mvp-documentation` first. If it is still open when this change is ready, archive this change afterwards and re-run `openspec validate`. *Resolved 2026-12-14:* `mvp-documentation` had 13 tasks left, gated on the 0.3.0 release, so Josh chose to fold this change's `project-documentation` requirements into its delta (ADDED requirements take the new text; "Hosted Replay demo" becomes "Hosted demo"; the docs-home story is added). This change then archived with `anomaly-review`, `lifetime-trends` and `match-reports`.
 - **Departing from D7 and ADR-0013** → ADR-0020 records it, and ADR-0013 gains an "Amended by" link.
 
 ## Migration Plan
