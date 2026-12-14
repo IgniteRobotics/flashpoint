@@ -1,0 +1,96 @@
+## 1. Sample data (blocks group 6)
+
+- [ ] 1.1 [HUMAN] Mount the lake and pick at least two full 2026 Championship (JOHNSON) matches (design D6). Each needs a wpilog with FMS info, Pro hoots with motor data, and no robot-code restart mid-match. Check each one in Replay first: tracks render, and it isn't marked "no aligned samples" or incomplete. Verify: the match keys are recorded here.
+- [ ] 1.2 [HUMAN] Zip each picked match in the `samples-v1` layout (`logs/` plus `SHA256SUMS`) and publish them as the `samples-v2` GitHub release. Check the zips hold only the match's own `.wpilog` and `.hoot` files. Verify: `gh release view samples-v2` lists the zips, and their sha256 values are recorded here.
+
+## 2. Tests first
+
+- [ ] 2.1 In `tests/report/test_export.py`, add the tests for "Static History and Anomalies":
+  - the export writes `data/history.js` and `data/anomalies.js`;
+  - no file contains the lake path (extend "Export holds no lake path");
+  - detection never ran: the export succeeds, and the anomalies data says detection hasn't run;
+  - quarantined file left out;
+  - season under budget: the synthetic 60 × 3 × 23 season with 50 anomalies is at most 5 MB.
+
+  Verify they fail on the current code: `PYENV_VERSION=flashpoint poetry run pytest tests/report/test_export.py -k "static_history or static_anomalies"`.
+- [ ] 2.2 Add `tests/web/test_browser_static_parity.py` (design D2). Build a lake from `2026-gacmp-q7` and `2026-gacmp-e10`, serve it, and export it static. Over the matrix (every metric from the server's catalogue, by unit and by slot, each filter value alone, one season with one event, three sensitivities), call each endpoint through `FP.api` in Chromium from `file://` and over HTTP. Compare the JSON to 3 significant figures. Verify it fails on the current code: `PYENV_VERSION=flashpoint poetry run pytest -m browser tests/web/test_browser_static_parity.py`.
+- [ ] 2.3 In `tests/web/test_browser.py` and `tests/web/test_browser_anomalies.py`, add browser tests for the static views:
+  - "Opened as a file": History and Anomalies are in the navigation, and Setup and Live CAN are not;
+  - "Static History offline": pick a unit, filter to one event, and no request leaves the page;
+  - "Static Anomalies is read-only", with the snapshot date;
+  - "Static drill-through";
+  - "Queue in a static export";
+  - "Badge in a static export";
+  - "Beta tag in a static export";
+  - "Static season-scale refresh": under 2 s.
+
+  Verify they fail on the current code with `-m browser`.
+- [ ] 2.4 In `tests/tools/test_docs_media.py` and `tests/tools/test_docs_media_samples.py`, add tests:
+  - `DEMO_MATCHES` has no `2026gacmp_pm2` or `2026gacmp_e10`, and has the `samples-v2` keys;
+  - the demo lake's groups exclude P2 and E10, while the media lake keeps them;
+  - a `samples-v2` zip with a wrong hash makes `fetch_extra_samples` fail, naming the file;
+  - `check_demo_in_browser` reports a missing History or Anomalies view, a missing competition boundary, and a triage action shown.
+
+  Verify they fail on the current code.
+- [ ] 2.5 Add the docs tests:
+  - in `tests/test_docs.py` or a new `tests/test_docs_home.py`: the home story section comes after the opening sentences, covers the data-driven push, the original Flashpoint and the rewrite in that order, is at most 300 words, and its `docs/rewrite/` links resolve;
+  - Why: at most three sentences and no list before the first heading;
+  - FAQ: a heading on who writes the code, and one on AI use that links the AI use standard.
+
+  Verify they fail on the current pages: `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs*.py`.
+
+## 3. Static export data
+
+- [ ] 3.1 In `src/flashpoint/report/export.py`, write `data/history.js`: gold feature and usage rows for the exported matches, stored column-wise with dictionary-coded strings, plus the unit and slot tables, the temperature limits, the metric catalogue and the export date (design D3). Read gold and meta only. Verify the history parts of 2.1 pass.
+- [ ] 3.2 Write `data/anomalies.js`: the detection output at all three sensitivities, the triage records, each anomaly's evidence points, and the "detection hasn't run" state. Verify all of 2.1 passes. Then run the perf marker job on the synthetic season and verify the extra export work is under 5 s and 1 GB peak memory; record the figures here.
+
+## 4. Static API in the browser
+
+- [ ] 4.1 Add `src/flashpoint/web/static/static-api.js`, covering the `filters`, `summary`, `trend`, `devices` and `unit` endpoints over `data/history.js`, with the same filters, aggregation, health and competition boundaries as `web/api.py` and `views/queries.py`. Route `FP.api` to it in static mode in `shell.js` (design D1). Verify the History cases of 2.2 pass.
+- [ ] 4.2 Add the `anomalies` routes (queue, counts, sensitivity, grouping, detail with evidence, the navigation badge count) over `data/anomalies.js`. Verify all of 2.2 passes.
+- [ ] 4.3 In `shell.js` and the views, show History and Anomalies in static mode and keep Setup and Live CAN hidden. Show the "snapshot · <date>" header line. Make sure triage, "Open in AdvantageScope" and windowed detail are absent in static mode (design D4). Verify 2.3 passes, along with the existing browser suite: `PYENV_VERSION=flashpoint poetry run pytest -m browser tests/web`.
+- [ ] 4.4 Write `docs/adr/0020-static-history-and-anomalies.md`: static exports carry History and Anomalies, answered in the browser from exported rows, held to served answers by the parity test. Add "Amended by 0020" to ADR-0013 and the ADR index. In `docs/rewrite/05-target-architecture.md`, amend D7 to point at ADR-0020. Verify `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs_links.py` passes.
+
+## 5. Docs pages
+
+- [ ] 5.1 Rewrite the story section of `docs/guide/index.md` (design D7), keeping the screenshots, the demo link and the Start-here cards. Use "device", not "pit laptop", and name no student. Verify the home tests in 2.5 pass, and the "Docs home, one screenshot per row" test still passes.
+- [ ] 5.2 Rewrite `docs/guide/why.md` plainly: drop the three-stories opener; keep every claim with its evidence, the limits section and the links. Use "device" (#124). Run the `avoid-ai-writing` skill on the page, fix its findings, and record the audit result here. Verify the Why tests in 2.5 pass, and the existing evidence and matrix tests pass.
+- [ ] 5.3 Add the two FAQ entries to `docs/guide/faq.md` from the facts in design D7, re-counted on the day: `git shortlog -sn --no-merges`, and the Claude co-author trailers since 2026-10-04. Give rough shares, with the counts in a dated sentence. Link the AI use standard. Say how a student contributes. Verify the FAQ test in 2.5 passes.
+- [ ] 5.4 Update `docs/guide/demo.md`:
+  - Replay, History and Anomalies, read-only, no triage;
+  - the events the matches come from;
+  - drop the P2 and E10 bullets;
+  - link the Quickstart.
+
+  Update `how-to/replay-on-a-usb-stick.md` (the stick now carries History and Anomalies, including triage notes) and `reference/views/history.md` and `anomalies.md` (static mode). Verify `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs*.py` passes, and `poetry run zensical build --strict` succeeds.
+- [ ] 5.5 [HUMAN] Josh reviews `index.md`, `why.md` and the FAQ entries: facts correct, no student named, and the voice right. He answers design's open question on other parts of the data push. Verify: the review is recorded here, and each finding is fixed.
+
+## 6. Demo and media (after 1.2)
+
+- [ ] 6.1 In `tools/docs-media.py`:
+  - add `samples-v2` to `EXTRA_SAMPLES`, with the hashes from 1.2;
+  - build the media lake (all `SAMPLE_GROUPS`, `samples-v1` and `samples-v2`) and a separate demo lake (Q7, Q19, Q30, `samples-v1` and `samples-v2`);
+  - update `DEMO_MATCHES`;
+  - extend `check_demo_in_browser` to cover History and Anomalies (design D5).
+
+  Verify 2.4 passes.
+- [ ] 6.2 Run `PYENV_VERSION=flashpoint poetry run python tools/docs-media.py demo build/demo` and `capture --out build/docs-media` locally. Verify:
+  - the demo check passes, at most 15 MB (if it's over, drop Q19 and Q30 per the design's risk note, and update the spec);
+  - the History screenshot shows two 2026 events with a boundary;
+  - every manifest entry is within budget.
+
+  Record the sizes here.
+- [ ] 6.3 Audit the media manifest against the features shipped since 0.2.0 (`CHANGELOG.md`). Add a manifest entry for any view feature no screenshot shows. Verify `PYENV_VERSION=flashpoint poetry run pytest tests/tools/test_docs_media.py` passes, and the added shots capture in 6.2.
+
+## 7. Check and ship
+
+- [ ] 7.1 Run `env -u NODE_OPTIONS openspec validate docs-refresh-full-demo --strict`, `poetry run ruff check .`, `poetry run mypy`, `PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`. Run pre-commit before pushing. Verify all pass.
+- [ ] 7.2 Open the PR into `development` with `Closes #164` and the AI disclosure. Run a docs workflow dry run (`workflow_dispatch`, `dry_run: true`) from the branch. Verify: CI `ci-ok` is green, and the dry run's demo and media steps pass.
+- [ ] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
+  - Replay, History and Anomalies work;
+  - there is no P2 or E10;
+  - History shows the JOHNSON boundary;
+  - Anomalies shows the BETA note and no triage.
+
+  Verify: the result is recorded on #164.
+- [ ] 7.4 Run `/opsx:archive` as the PR's last commit, once `mvp-documentation` has archived (design, Risks). If it hasn't archived by merge time, archive this change in a stacked PR after it does. Verify `openspec validate --strict` passes after the archive, with the synced `project-documentation`, `match-reports`, `lifetime-trends` and `anomaly-review` specs.
