@@ -101,7 +101,8 @@
 
 - [x] 7.1 Run `env -u NODE_OPTIONS openspec validate docs-refresh-full-demo --strict`, `poetry run ruff check .`, `poetry run mypy`, `PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`. Run pre-commit before pushing. Verify all pass.
   - 2026-12-14: validate, ruff, ruff format, mypy (339 files), pytest (default markers), `-m browser` (all, plus `-m "browser and corpus"` for the parity and static-queue tests) and pre-commit all pass. On the way, Biome's `--unsafe` fix turned `static-api.js`'s string min/max into `Math.min/max` (NaN on ISO dates); the parity test caught it and it is fixed with a sort.
-- [ ] 7.2 Open the PR into `development` with `Closes #164` and the AI disclosure. Run a docs workflow dry run (`workflow_dispatch`, `dry_run: true`) from the branch. Verify: CI `ci-ok` is green, and the dry run's demo and media steps pass.
+- [x] 7.2 Open the PR into `development` with `Closes #164` and the AI disclosure. Run a docs workflow dry run (`workflow_dispatch`, `dry_run: true`) from the branch. Verify: CI `ci-ok` is green, and the dry run's demo and media steps pass.
+  - 2026-12-14: PR #165. Docs dry run [49350857106](https://github.com/IgniteRobotics/flashpoint/actions/runs/49350857106) succeeded (build, docs-media, demo). `ci-ok` green on 342aa86. The first run failed lint-test on a trailing space in design.md (fixed), and the corpus job hit the known #17 owlet flake on the Q7 rio hoot (`test_restore_drill…`); it passed on rerun.
 - [ ] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
   - Replay, History and Anomalies work;
   - there is no P2 or E10;
