@@ -1,7 +1,16 @@
 ## 1. Sample data (blocks group 6)
 
 - [x] 1.1 Pick the sample matches (design D6). Josh chose JOHNSON on 2026-12-14, because the GRITS and STING logs couldn't be found. Picked: `2026johnson_qm7`, `qm15`, `qm28`, `qm38`, `qm53`, `qm63`, `qm76`, `qm105` and `qm113`. Each has a wpilog, two high-confidence aligned Pro hoots, every slot covering the match window, and no brownout. Q96 is left out (no wpilog). Verified by lake queries on 2026-12-14; the Replay visual check is in 6.2.
-- [ ] 1.2 [HUMAN] Zip each picked match in the `samples-v1` layout (`logs/` plus `SHA256SUMS`) and publish them as the `samples-v2` GitHub release. Check the zips hold only the match's own `.wpilog` and `.hoot` files. Verify: `gh release view samples-v2` lists the zips, and their sha256 values are recorded here.
+- [x] 1.2 Zip each picked match in the `samples-v1` layout (`logs/` plus `SHA256SUMS`) and publish them as the `samples-v2` GitHub release. Done 2026-12-14 at Josh's request: built from the lake's raw store (each file checked against its content address, and each zip passes `unpack_sample`). Published https://github.com/IgniteRobotics/flashpoint/releases/tag/samples-v2 (target `main`, not marked Latest). GitHub's asset digests equal the local sha256 values:
+  - `flashpoint-sample-2026johnson_qm7.zip` `7d382d240d165059f8c96970ca0f016b8998b9e03f3af2c71b819a2fa6e970df`
+  - `flashpoint-sample-2026johnson_qm15.zip` `9b02542ec4935d4c18c75244faa729520ece36133231655a600a2207e275a845`
+  - `flashpoint-sample-2026johnson_qm28.zip` `7eca8bdf49245619ecc8307fa8fa55803cbf3d028cb32582f6fa31bd8d8b2183`
+  - `flashpoint-sample-2026johnson_qm38.zip` `2958d5a5b9016c5910bfdac1ad1202463fbdb5028f6e8e6e772f67acec651992`
+  - `flashpoint-sample-2026johnson_qm53.zip` `9ca28d6c3d48a67d0fa3894b1bd5855aed295837025e48cb00eda6d4fce76f3a`
+  - `flashpoint-sample-2026johnson_qm63.zip` `4f26a49c5fdeaa66e3e2a65eabdbf0573f732b91a6da818a261e941a8b6368e4`
+  - `flashpoint-sample-2026johnson_qm76.zip` `77418e10db4e6c2d40d60ada8f978109ae04f960c5ceb351f2dfbbc82070d7ce`
+  - `flashpoint-sample-2026johnson_qm105.zip` `a0d28fc342439c0c32b40cbfe1f207c13fc1e2927c84c32e9d3be80b2db836ba`
+  - `flashpoint-sample-2026johnson_qm113.zip` `4a036b16bdacb10279845133dd858f3d47ca13f5be74cadbdfdeaf58e8acb0af`
 
 ## 2. Tests first
 
