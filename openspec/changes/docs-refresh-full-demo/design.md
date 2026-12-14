@@ -6,7 +6,7 @@ See proposal.md for the motivation. The current state that shapes the approach:
 - **History and Anomalies run on the server.** Both go through `FP.api(path, params)` to `web/api.py`, which runs parameterised DuckDB queries over gold and the meta snapshots (`views/queries.py`). The endpoints are `filters`, `summary`, `trend`, `devices`, `unit`, `match` and `anomalies`. Filtering happens in SQL. lifetime-trends "Filters run as queries" forbids loading the whole table into the browser.
 - **Decisions this touches.** D7 and ADR-0013 make History served-only ("the static export carries Replay only and hides History"). D6 and ADR-0006 (amended) define the static Replay export. This change departs from D7 and ADR-0013 for static exports, so it adds ADR-0020. D1 (Parquet + DuckDB), D10 (anomaly v1) and D11 (serial identity) are unchanged. The export reads what they produce.
 - **The hosted demo** is built nightly from `development` by `tools/docs-media.py demo`. It exports the whole docs sample lake, which is the corpus groups (`SAMPLE_GROUPS`) plus `samples-v1` Q73 and Q89. The media lake needs E10 for the "Incomplete log is captured as such" scenario, so E10 can't simply leave the sample lake.
-- **Sample data.** `samples-v1` is a GitHub release of zipped logs plus SHA256SUMS, with hashes pinned in `EXTRA_SAMPLES`. As of 2026-12-14, the DataVault lake holds GACMP, GADAL, GASUW and JOHNSON only. The GRITS and STING (2026 off-season) logs aren't in the lake, on DataVault or on Drive yet.
+- **Sample data.** `samples-v1` is a GitHub release of zipped logs plus SHA256SUMS, with hashes pinned in `EXTRA_SAMPLES`. As of 2026-12-14, the DataVault lake holds GACMP, GADAL, GASUW and JOHNSON only. The GRITS and STING (2026 off-season) logs aren't in the lake, on DataVault or on Drive, so the samples come from JOHNSON (Josh, 2026-12-14).
 - **Docs content.** `mvp-documentation` is still unarchived and owns the Why, FAQ, demo and media requirements this change modifies.
 
 ## Goals / Non-Goals
@@ -63,11 +63,20 @@ Triage buttons, "Open in AdvantageScope" and windowed detail already check `MODE
 - **media lake:** the `samples-v2` matches, plus only the corpus groups a manifest entry needs for a state real samples can't be relied on to show: E10's incomplete hoots for the troubleshooting shot, and the separate quarantine lake. Every view shot and flow uses `samples-v2` matches;
 - **demo lake:** the `samples-v2` matches only.
 
-`DEMO_MATCHES` becomes the `samples-v2` keys. Every corpus and `samples-v1` key leaves the demo. `samples-v1` is no longer fetched by the docs build. Its release stays published, because older docs versions' builds still fetch it. `check_demo_in_browser` gains History and Anomalies checks: units listed, a competition boundary present, the BETA note shown, no triage actions.
+`DEMO_MATCHES` becomes the `samples-v2` keys. Every corpus and `samples-v1` key leaves the demo. `samples-v1` is no longer fetched by the docs build. Its release stays published, because older docs versions' builds still fetch it. `check_demo_in_browser` gains History and Anomalies checks: units listed with lines, the BETA note shown, no triage actions.
 
 ### D6. `samples-v2` release
 
-The samples come from team 6829's 2026 off-season events, GRITS and STING (Josh's call, 2026-12-14). They need to give History enough to trend: about 4 to 6 matches per event, from at least two events. Each match needs a wpilog with Pro hoots with motor data and no restart mid-match. Off-season FMS may not write FMS info or a standard event code, so each match must get a stable key, either from FMS or from a seasons-file alias. The pick is checked in Replay before publishing. The mentor zips them in the `samples-v1` layout (logs/ plus SHA256SUMS) with `tools/build-sample-bundle.py` or by hand, and publishes the `samples-v2` release. The hashes are pinned in `EXTRA_SAMPLES`, so a damaged download fails the build by name. Two events give History a competition boundary to show.
+The samples are team 6829's JOHNSON matches (the 2026 Championship, Johnson division), Josh's call on 2026-12-14. GRITS and STING logs couldn't be found. The lake holds 10 JOHNSON sessions. Q96 is out, because it has hoots but no wpilog, so Replay can't align it. That leaves nine: `2026johnson_qm7`, `qm15`, `qm28`, `qm38`, `qm53`, `qm63`, `qm76`, `qm105` and `qm113`. Lake checks run on 2026-12-14 found:
+
+- every one has an FMS-named wpilog with CAN inventory, two Pro hoots aligned by payload match at high confidence (spread under 0.4 ms), and all 18 mapped slots in gold with temperature;
+- in every one, all 23 slots' samples start before the match and run at least 70 s past its end;
+- Q15, Q38, Q53, Q76 and Q113 each carry one `incomplete-read` hoot, the power-off tail loss seen before (#17). The lost tail is after the match, but Replay shows these five with the incomplete marker;
+- none has a brownout. The lowest battery proxy is 7.73 V, in Q63.
+
+Anomalies in the JOHNSON window tell real stories. The intake roller rebooted in Q105 (SPEC HIGH) and then dropped CAN frames into Q113 (STEP and SIBLING). The intake extension stalled hot in Q76 against its sibling (SIBLING HIGH).
+
+All nine go in, because DRIFT and STEP need a few matches of baseline, and History needs points to trend. The four clean matches (Q7, Q28, Q63, Q105) are the fallback if the incomplete markers read as bad data. The demo lake holds JOHNSON alone, so its anomalies won't match the full lake's. The GACMP-onset DRIFTs drop out, and SPEC and SIBLING findings remain. Single-event History shows no competition boundary. The boundary feature keeps its own tests and is not a demo check. The mentor zips them in the `samples-v1` layout (logs/ plus SHA256SUMS) with `tools/build-sample-bundle.py` or by hand, and publishes the `samples-v2` release. The hashes are pinned in `EXTRA_SAMPLES`, so a damaged download fails the build by name. 
 
 ### D7. Docs prose
 
@@ -91,8 +100,8 @@ The samples come from team 6829's 2026 off-season events, GRITS and STING (Josh'
 ## Risks / Trade-offs
 
 - **JS and Python answers drift** → the D2 parity test runs in the browser test job on every PR, and its metric list comes from the server.
-- **The demo goes over 15 MB with History and Anomalies data** → the existing budget check fails the deploy. If that happens, trim the `samples-v2` pick, keeping at least two events.
-- **Off-season logs may lack FMS info** → D6 requires a stable key per match before publishing, and Replay is checked first.
+- **The demo goes over 15 MB with History and Anomalies data** → the existing budget check fails the deploy. Nine JOHNSON Replay payloads are about 1.1 MB each in the full lake (about 10 MB), so the demo should land near 12 MB. If it goes over, drop the incomplete-marker matches first (D6).
+- **The nine zips are about 1.6 GB** (wpilog 53–91 MB plus hoots 73–130 MB per match), and the nightly docs build would download them every run → cache the samples folder in `docs.yml`, keyed on the `EXTRA_SAMPLES` hashes. Ingesting nine matches adds minutes to the docs build; that is accepted.
 - **The nightly docs deploy breaks if `DEMO_MATCHES` names `samples-v2` keys before the release exists** → publish `samples-v2` before the commit that switches the demo (Migration plan).
 - **A static USB export now carries triage notes and the anomaly list** → the same people already see them on a shared serve. The USB-stick how-to says so. The demo lake is fresh, so it has no triage notes.
 - **FAQ figures go stale** → the figures sit in a dated sentence, and a release-checklist task re-checks them.
@@ -104,7 +113,3 @@ The samples come from team 6829's 2026 off-season events, GRITS and STING (Josh'
 1. Publish `samples-v2`, then land the code and docs. Nightly `dev` picks up the new demo.
 2. Rollback: revert the PR. `samples-v2` can stay published, since nothing reads it after a revert.
 3. Static exports made before this change keep working as Replay only. Re-exporting adds History and Anomalies. There is no lake migration.
-
-## Open Questions
-
-- Which GRITS and STING matches go into `samples-v2` (D6)? They're picked once the logs are in the lake.

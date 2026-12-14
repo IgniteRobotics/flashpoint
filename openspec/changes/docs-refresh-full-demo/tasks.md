@@ -1,6 +1,6 @@
 ## 1. Sample data (blocks group 6)
 
-- [ ] 1.1 Get the 2026 GRITS and STING logs into the lake ([HUMAN] if they're only on the robot or a stick). Then pick 4 to 6 full matches per event (design D6). Each needs a wpilog, Pro hoots with motor data, a stable match key, and no robot-code restart mid-match. Check each one in Replay first: tracks render, and it isn't marked "no aligned samples" or incomplete. Verify: the match keys are recorded here.
+- [x] 1.1 Pick the sample matches (design D6). Josh chose JOHNSON on 2026-12-14, because the GRITS and STING logs couldn't be found. Picked: `2026johnson_qm7`, `qm15`, `qm28`, `qm38`, `qm53`, `qm63`, `qm76`, `qm105` and `qm113`. Each has a wpilog, two high-confidence aligned Pro hoots, every slot covering the match window, and no brownout. Q96 is left out (no wpilog). Verified by lake queries on 2026-12-14; the Replay visual check is in 6.2.
 - [ ] 1.2 [HUMAN] Zip each picked match in the `samples-v1` layout (`logs/` plus `SHA256SUMS`) and publish them as the `samples-v2` GitHub release. Check the zips hold only the match's own `.wpilog` and `.hoot` files. Verify: `gh release view samples-v2` lists the zips, and their sha256 values are recorded here.
 
 ## 2. Tests first
@@ -29,7 +29,7 @@
   - `DEMO_MATCHES` is exactly the `samples-v2` keys;
   - the demo lake holds no corpus or `samples-v1` match, and the media lake holds corpus groups only for the shots that name them;
   - a `samples-v2` zip with a wrong hash makes `fetch_extra_samples` fail, naming the file;
-  - `check_demo_in_browser` reports a missing History or Anomalies view, a missing competition boundary, and a triage action shown.
+  - `check_demo_in_browser` reports a missing History or Anomalies view, History with no unit lines, and a triage action shown.
 
   Verify they fail on the current code.
 - [ ] 2.5 Add the docs tests:
@@ -71,12 +71,13 @@
   - replace `samples-v1` with `samples-v2` in `EXTRA_SAMPLES`, with the hashes from 1.2;
   - build the media lake (`samples-v2`, plus the corpus groups only the troubleshooting shots need) and a separate demo lake (`samples-v2` only);
   - update `DEMO_MATCHES`;
+  - cache the samples folder in `.github/workflows/docs.yml`, keyed on the `EXTRA_SAMPLES` hashes (design, Risks);
   - extend `check_demo_in_browser` to cover History and Anomalies (design D5).
 
   Verify 2.4 passes.
 - [ ] 6.2 Run `PYENV_VERSION=flashpoint poetry run python tools/docs-media.py demo build/demo` and `capture --out build/docs-media` locally. Verify:
-  - the demo check passes, at most 15 MB (if it's over, trim the `samples-v2` pick, keeping two events);
-  - the History screenshot shows GRITS and STING with a boundary;
+  - the demo check passes, at most 15 MB (if it's over, drop the incomplete-marker matches first, per design D6);
+  - the History screenshot shows the JOHNSON matches, and Replay renders all nine;
   - every manifest entry is within budget.
 
   Record the sizes here.
@@ -89,7 +90,7 @@
 - [ ] 7.3 [HUMAN] After the nightly `dev` deploy following the merge, open the hosted demo in a browser:
   - Replay, History and Anomalies work;
   - there is no P2 or E10;
-  - History shows the GRITS/STING boundary;
+  - History shows the JOHNSON units;
   - Anomalies shows the BETA note and no triage.
 
   Verify: the result is recorded on #164.

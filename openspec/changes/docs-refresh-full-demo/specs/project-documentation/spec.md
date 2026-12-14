@@ -51,7 +51,7 @@ Every claim SHALL be followed by a screenshot or animation, or by a link to the 
 - **THEN** it doesn't present any device or log setup as working that the matrix marks unsupported or not tested
 
 ### Requirement: Hosted demo
-Each docs version SHALL publish a static export of the demo matches, without raw logs, at `demo/` under that version's path. The demo matches SHALL be exactly the `samples-v2` release's matches: full matches from team 6829's 2026 off-season events (GRITS and STING), from at least two events. No corpus or `samples-v1` match SHALL be in the demo.
+Each docs version SHALL publish a static export of the demo matches, without raw logs, at `demo/` under that version's path. The demo matches SHALL be exactly the `samples-v2` release's matches: team 6829's full qualification matches from the 2026 Championship, Johnson division (JOHNSON), each with its wpilog and hoots. No corpus or `samples-v1` match SHALL be in the demo.
 
 The demo SHALL show Replay, History and Anomalies. Setup and Live CAN SHALL be absent. The README, the docs home and the Why page SHALL link the `latest` demo. The demo SHALL:
 - open with no server;
@@ -69,11 +69,11 @@ A deploy in which any demo match fails to build, or a `samples-v2` file fails it
 
 #### Scenario: Demo works with other hosts blocked
 - **WHEN** the deployed demo is opened in a browser with requests to every other host blocked
-- **THEN** Replay lists the demo matches and their tracks render; History lists units, with lines across at least two off-season events and a competition boundary between them; Anomalies opens with its BETA note and no triage actions; the header names the demo as sample data; and the console shows no errors
+- **THEN** Replay lists the demo matches and their tracks render; History lists units, with a line for each across the JOHNSON matches; Anomalies opens with its BETA note and no triage actions; the header names the demo as sample data; and the console shows no errors
 
-#### Scenario: Only off-season sample matches
+#### Scenario: Only JOHNSON sample matches
 - **WHEN** the demo is exported
-- **THEN** its match index holds only `samples-v2` matches (no `2026gacmp_*` or `2025*` key), and the demo check passes
+- **THEN** its match index holds only `2026johnson_*` keys from `samples-v2` (no `2026gacmp_*` or `2025*` key), and the demo check passes
 
 #### Scenario: Broken sample match stops the deploy
 - **WHEN** a demo match fails to build during a docs deploy
@@ -165,7 +165,7 @@ The command SHALL fail with a non-zero exit, naming the cause:
 
 #### Scenario: History spans events
 - **WHEN** the capture command runs
-- **THEN** the History, Replay and Anomalies screenshots show only `samples-v2` matches, and History shows lines across at least two off-season events with a competition boundary between them
+- **THEN** the History, Replay and Anomalies screenshots show only `samples-v2` matches, and History shows a line for each unit across the JOHNSON matches
 
 #### Scenario: Corpus not fetched
 - **WHEN** the capture command runs with no corpus present

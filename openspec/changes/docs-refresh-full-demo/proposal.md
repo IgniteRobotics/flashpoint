@@ -12,10 +12,10 @@ Roadmap: none. This follows up on `mvp-documentation` after the roadmap. It fixe
 - **Static export gains History and Anomalies, read-only.** `flashpoint report --static` writes the History and Anomalies data for the exported matches. Both views work from disk with no server, using the shared filters. Triage actions, the AdvantageScope launch and windowed detail stay served-only. A USB-stick export gets these views too.
 - **Hosted demo**:
   - drops P2 and E10;
-  - adds newer 2026 matches from a new `samples-v2` release;
+  - replaces every sample with nine 2026 Championship (JOHNSON) matches, from a new `samples-v2` release;
   - shows Replay, History and Anomalies.
 
-  The docs media lake also gains the `samples-v2` matches, so screenshots show the current features across more than one event.
+  The docs screenshots use the same JOHNSON matches.
 - Rewritten pages say "device", not "pit laptop" (#124's rule; the sweep stays there).
 
 ## Capabilities
@@ -45,9 +45,9 @@ None.
   - `src/flashpoint/web/static/shell.js` (static data source behind `FP.api`);
   - `views/history.js` and `views/anomalies.js` (static mode, no triage);
   - a shared filter-and-aggregate module, kept in parity with the served queries.
-- **Tools**: `tools/docs-media.py`: a separate demo lake without P2 and E10, the `samples-v2` fetch, browser checks for all three demo views.
+- **Tools**: `tools/docs-media.py`: a JOHNSON-only demo lake, the `samples-v2` fetch, browser checks for all three demo views.
 - **Docs**: `index.md`, `why.md`, `faq.md`, `demo.md`, the USB-stick how-to, the History and Anomalies view references.
-- **Release asset**: a new `samples-v2` GitHub release with zipped logs and SHA256SUMS. A mentor picks and publishes the matches.
+- **Release asset**: a new `samples-v2` GitHub release with zipped logs and SHA256SUMS. The matches are picked; a mentor publishes them.
 - **Tests**: static parity (browser aggregation equals the served API on the corpus lake), the demo check, the FAQ list check, the static-export lake-path check.
 - **Sequencing**: the `project-documentation` requirements modified here exist only in the unarchived `mvp-documentation` delta, so this change archives after it.
 
