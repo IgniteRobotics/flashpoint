@@ -43,10 +43,22 @@ No. There's no telemetry, no account and no server of ours. Flashpoint connects 
 
 Not at the same time. Keep one laptop as the one that imports (the pit laptop), and let others look at it:
 - over the pit network, with [`flashpoint serve --host 0.0.0.0`](how-to/share-on-the-pit-network.md) (read-only for them);
-- with a [Replay export on a USB stick](how-to/replay-on-a-usb-stick.md);
+- with a [static export on a USB stick](how-to/replay-on-a-usb-stick.md) (Replay, History and Anomalies, read-only);
 - or with a copy restored from the backup ([Move to another laptop](how-to/move-to-another-laptop.md)).
 
 Don't put the lake in a folder that a sync tool (Dropbox, OneDrive, Google Drive) shares between laptops that both write to it: the lake's ledger is a database file, and two writers can damage it.
+
+## Who writes Flashpoint's code?
+
+Mentors and students at FRC team 6829, Ignite Robotics. Students wrote a large share of the original Flashpoint (2024–2025). The 2026 rewrite was written almost entirely by one mentor, working with Claude Code. As of 2026-12-14, students made about 40 % of the original code's commits (72 of 188), and the mentor made 430 of the rewrite's 433 commits (Dependabot made the other three); the [branch survey](https://github.com/IgniteRobotics/flashpoint/blob/main/docs/rewrite/02-branch-survey.md) covers the original code.
+
+A student contributes the same way the rewrite was built: pick or open an issue, write the spec for the change (an [OpenSpec](https://github.com/IgniteRobotics/flashpoint/tree/main/openspec) change), have a mentor review it, then write the code and its tests. Ignite's [Issues and Projects](https://igniterobotics.github.io/ignition-labs/programming/issues-and-projects/) and [the loop](https://igniterobotics.github.io/ignition-labs/programming/ai/the-loop/) pages describe that flow, and [CONTRIBUTING](https://github.com/IgniteRobotics/flashpoint/blob/main/CONTRIBUTING.md) has the repository's rules.
+
+## How was AI used to build Flashpoint?
+
+The rewrite was built with Claude Code, under Ignite's [AI use standard](https://igniterobotics.github.io/ignition-labs/programming/ai-use-standard/). The standard applies to mentors as well as students. Every change starts from an issue and an OpenSpec spec that a person owns, ships with tests written before the code, and goes through a pull request whose AI disclosure says how AI was used. As of 2026-12-14, 427 of the rewrite's 433 commits carry a Claude co-author line. The specs, the tests and each pull request's disclosure are in the repository for anyone to check.
+
+Students use AI under the standard's tiers, which set what AI may do at each training level. Below the level where they may draft with AI, the student writes the spec and AI can only explain, review and answer questions.
 
 ## How do we get help?
 

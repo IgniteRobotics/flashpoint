@@ -215,8 +215,12 @@
     return matches[entry.key];
   };
 
-  /* ---------- History API (served mode only) ---------- */
+  /* ---------- The query API: the server, or in a static export static-api.js (ADR-0020) ---------- */
   FP.api = async (path, params) => {
+    if (MODE.static) {
+      if (!FP.staticApi) throw new Error('no query API in this export');
+      return FP.staticApi(path, params);
+    }
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries(params || {})) if (v != null && v !== '') query.set(k, v);
     const qs = query.toString();
@@ -226,6 +230,17 @@
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || response.statusText);
     return body;
+  };
+  /* "snapshot · <export date>" in History's and Anomalies' headers in a static export; null
+     when served (match-reports "Static History and Anomalies"). */
+  FP.snapshotNote = () => {
+    if (!MODE.static) return null;
+    const date = FP.indexData?.exported || 'unknown date';
+    return h(
+      'span',
+      { class: 'pill snapshot', id: 'snapshot', title: 'A read-only snapshot of the lake' },
+      'snapshot · ' + date,
+    );
   };
   /* ---------- Docs links: addresses come from the server (GET /api/docs), so no file here
      names a remote host. With no server (a static export) a link is the guide's title. ---------- */

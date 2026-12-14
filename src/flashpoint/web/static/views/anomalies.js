@@ -104,6 +104,7 @@
           FP.docLink('anomalies', 'Anomalies view guide', { id: 'beta-guide' }),
         ),
       ),
+      FP.snapshotNote(),
       h(
         'div',
         { class: 'clock' },
@@ -450,13 +451,19 @@
             : null,
           q.detected
             ? null
-            : h(
-                'p',
-                { class: 'mt-2' },
-                'Detection has not run on this lake yet: run ',
-                h('code', { class: 'code' }, 'flashpoint detect'),
-                '.',
-              ),
+            : FP.mode.static
+              ? h(
+                  'p',
+                  { class: 'mt-2', id: 'not-run' },
+                  'Detection had not run on this lake when it was exported.',
+                )
+              : h(
+                  'p',
+                  { class: 'mt-2', id: 'not-run' },
+                  'Detection has not run on this lake yet: run ',
+                  h('code', { class: 'code' }, 'flashpoint detect'),
+                  '.',
+                ),
         ),
       );
       return;
@@ -843,6 +850,12 @@
 
   /* ---------- triage ---------- */
   function actions(a) {
+    if (FP.mode.static)
+      return h(
+        'p',
+        { class: 'meta', id: 'read-only' },
+        'Read-only snapshot: triage needs the app served from the lake (flashpoint serve).',
+      );
     if (!a.writable)
       return h(
         'p',
@@ -1013,7 +1026,7 @@
   FP.view({
     id: 'anomalies',
     label: 'Anomalies',
-    needsApi: true,
+    needsApi: false, // static exports answer it from exported rows (ADR-0020)
     mount,
     unmount: () => {
       if (ui?.chart) ui.chart.destroy();

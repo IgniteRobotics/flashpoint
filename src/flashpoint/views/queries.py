@@ -126,6 +126,18 @@ class Filters:
         return {f.name for f in fields(cls)}
 
 
+# A unit's usage totals (the unit endpoint, and a static export's per-scope totals).
+_UNIT_TOTALS = """
+    count(*) AS usage_rows,
+    sum(u.powered_s) / 3600 AS powered_h, sum(u.enabled_s) / 3600 AS enabled_h,
+    sum(u.supply_energy_wh) AS supply_wh, sum(u.motor_energy_wh) AS motor_wh,
+    sum(u.thermal_cycles) AS thermal_cycles, sum(u.stall_s) AS stall_s,
+    max(u.temp_max_c) AS temp_max_c, count(DISTINCT u.session_id) AS sessions,
+    count(DISTINCT u.match_key) AS matches,
+    min(coalesce(u.t, u.session_start)) AS first_seen,
+    max(coalesce(u.t, u.session_start)) AS last_seen
+"""
+
 # Filters that pick matches (the x axis); the rest pick series within them.
 _MATCH_SCOPE = ("season", "robot", "event", "match_type")
 
@@ -246,6 +258,18 @@ class HistoryQueries:
             cursor = self._con.execute(sql, params)
             columns = [d[0] for d in cursor.description]
             return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+    def materialize(self) -> None:
+        """Read the lake's Parquet once into memory, for a caller about to run many queries (a
+        static export); the views over them then join in memory instead of re-scanning files."""
+        sources = ["features_raw", "usage_raw", "can_raw", *(f"meta_{n}" for n in _META_COLUMNS)]
+        with self._lock:
+            if self._con is None:
+                self._con = self._connect()
+            for name in sources:
+                self._con.execute(f"CREATE TABLE {name}_mem AS SELECT * FROM {name}")  # noqa: S608 - fixed view names
+                self._con.execute(f"DROP VIEW {name}")
+                self._con.execute(f"ALTER TABLE {name}_mem RENAME TO {name}")
 
     def close(self) -> None:
         with self._lock:
@@ -478,6 +502,18 @@ class HistoryQueries:
             "units_warn_hot": len(flagged),
         }
 
+    def table_rows(self, view: str, columns: Iterable[str]) -> list[dict[str, Any]]:
+        """Every row of one History view (features, can or usage), for a static export."""
+        known = {
+            "features": _FEATURE_COLUMNS, "can": _CAN_COLUMNS, "usage": _USAGE_COLUMNS,
+        }.get(view)  # fmt: skip
+        wanted = list(columns)
+        if known is None or set(wanted) - set(known) - {"season", "event", "match_type", "t"}:
+            raise QueryError(f"unknown view or column: {view} {wanted}")
+        order = ["t", "match_key", "slot_id", "unit_id"] + (["phase"] if "phase" in known else [])
+        select = ", ".join(f'"{c}"' for c in wanted)
+        return self._rows(f"SELECT {select} FROM {view} ORDER BY {', '.join(order)}", [])  # noqa: S608 - view and columns checked against fixed whitelists
+
     # --- raw logs ------------------------------------------------------------------------
 
     def sources(self, match_key: str) -> list[dict[str, Any]]:
@@ -561,17 +597,7 @@ class HistoryQueries:
             Filters(season=season, robot=robot, unit=unit_id), ("season", "robot", "unit"), "u"
         )
         totals = self._rows(
-            f"""
-            SELECT count(*) AS usage_rows,
-                sum(u.powered_s) / 3600 AS powered_h, sum(u.enabled_s) / 3600 AS enabled_h,
-                sum(u.supply_energy_wh) AS supply_wh, sum(u.motor_energy_wh) AS motor_wh,
-                sum(u.thermal_cycles) AS thermal_cycles, sum(u.stall_s) AS stall_s,
-                max(u.temp_max_c) AS temp_max_c, count(DISTINCT u.session_id) AS sessions,
-                count(DISTINCT u.match_key) AS matches,
-                min(coalesce(u.t, u.session_start)) AS first_seen,
-                max(coalesce(u.t, u.session_start)) AS last_seen
-            FROM usage u WHERE {usage_where}
-            """,  # noqa: S608 - where from fixed filter names; values bound
+            f"SELECT {_UNIT_TOTALS} FROM usage u WHERE {usage_where}",  # noqa: S608 - where from fixed filter names; values bound
             usage_params,
         )[0]
         if not mine and not totals["usage_rows"]:
@@ -597,6 +623,20 @@ class HistoryQueries:
             "sessions_without_aligned_samples": len({o["session_id"] for o in mine} - aligned),
             "lifeline": self._lifeline(unit_id, observed),
         }
+
+    def unit_totals(
+        self, season: str | None, robot: str | None
+    ) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+        """Every unit's `unit(...)["totals"]` in a season and robot, in one query, and the
+        totals of a unit with no usage there. Each keeps `usage_rows` (0: none in scope)."""
+        where, params = _where(Filters(season=season, robot=robot), ("season", "robot"), "u")
+        rows = self._rows(
+            f"SELECT u.unit_id AS unit_id, {_UNIT_TOTALS} FROM usage u WHERE {where}"  # noqa: S608 - where from fixed filter names; values bound
+            " GROUP BY u.unit_id",
+            params,
+        )
+        empty = self._rows(f"SELECT {_UNIT_TOTALS} FROM usage u WHERE false", [])[0]  # noqa: S608 - fixed text
+        return {r.pop("unit_id"): r for r in rows}, empty
 
     def _lifeline(self, unit_id: str, observed: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Events newest first: first seen, moved, replaced by, last seen."""

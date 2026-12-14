@@ -89,13 +89,15 @@
           'div',
           { class: 'notice' },
           h('h1', { class: 'notice__title' }, 'No matches ingested'),
-          h(
-            'p',
-            { class: 'prose' },
-            'The lake at ',
-            h('code', { class: 'code' }, filters.lake),
-            ' has no match features yet.',
-          ),
+          FP.mode.static
+            ? h('p', { class: 'prose' }, 'The lake had no match features when this was exported.')
+            : h(
+                'p',
+                { class: 'prose' },
+                'The lake at ',
+                h('code', { class: 'code' }, filters.lake),
+                ' has no match features yet.',
+              ),
           h(
             'p',
             { class: 'prose' },
@@ -113,6 +115,7 @@
     const band = h(
       'section',
       { class: 'band', 'aria-label': 'Summary' },
+      FP.snapshotNote(),
       h('div', { class: 'band__spacer' }),
       h('div', { class: 'tiles', id: 'tiles', 'aria-live': 'polite' }),
     );
@@ -781,10 +784,13 @@
             h('code', { class: 'code' }, info.build_command),
           ),
       info.sources.length ? FP.launchPanel(key) : null,
+      FP.mode.raw === false && info.sources.length
+        ? h('p', { class: 'callout callout--quiet' }, 'Raw logs not included in this export.')
+        : null,
       h(
         'div',
         { class: 'downloads' },
-        info.sources.map((s) =>
+        (FP.mode.raw === false ? [] : info.sources).map((s) =>
           h(
             'a',
             { class: 'download', href: FP.rawHref(s), download: s.download },
@@ -855,7 +861,7 @@
   FP.view({
     id: 'history',
     label: 'History',
-    needsApi: true,
+    needsApi: false, // static exports answer it from exported rows (ADR-0020)
     keep: EXTRA_KEYS, // History's own filters come back when it is opened from the navigation
     mount,
     unmount: () => {

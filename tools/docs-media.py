@@ -6,18 +6,24 @@
     python tools/docs-media.py check-site SITE_DIR
     python tools/docs-media.py capture [--out DIR] [--corpus-dir DIR] [--work DIR]
 
+    python tools/docs-media.py demo SITE [--work DIR]
+    python tools/docs-media.py samples-key
+
 `placeholders` writes a tiny valid file for every manifest entry (a PNG per screenshot, a WebM
 and a GIF per animation) so the docs site builds without the corpus. `vendor` fetches the pinned
 Mermaid build (checked against its SHA-256) that the site serves itself, so diagrams render
 offline. `check-site` fails when a built page shows an image or video whose file isn't in the
 built site, or a diagram when the site has no renderer: Zensical's strict build checks neither
-(ADR-0019). `capture` makes the real images: it checks corpus-v1 (exit 2
-naming the first missing file), fetches GACMP Q73 and Q89 from the samples-v1 release (checked
-against their SHA-256), builds a sample lake from five corpus groups and those two matches with
-the real CLI, and shoots each entry. Only `capture` needs Flashpoint and the docs group installed.
+(ADR-0019). `capture` makes the real images: it checks the corpus-v1 files the manifest's lakes
+need (exit 2 naming the first missing file), fetches the nine JOHNSON matches from the samples-v2
+release (checked against their SHA-256), builds each lake the manifest names with the real CLI,
+and shoots each entry. `demo` exports the samples-v2 lake as the hosted demo and checks it.
+`samples-key` prints the cache key of the pinned sample zips. Only `capture` and `demo` need
+Flashpoint and the docs group installed.
 """
 
 import argparse
+import hashlib
 import importlib.util
 import os
 import re
@@ -48,45 +54,81 @@ SUFFIXES = {"screenshot": (".png",), "animation": (".webm", ".gif")}
 OUT = REPO / "build" / "docs-media"
 CORPUS_MANIFEST = REPO / "tests" / "corpus" / "manifest.toml"
 FETCH_CORPUS = REPO / "tools" / "fetch-corpus.py"
-# The corpus groups the sample lake is built from (design D-f). The empty hoot
-# (2026-gadal-q11-empty) and the 60 % copy of E10's rio hoot (2026-gacmp-e10-truncated) stay
-# out: the copy would add a second, partial rio hoot to E10. E10's own power-off hoots give the
-# real INCOMPLETE badge.
-SAMPLE_GROUPS = (
-    "2026-gacmp-q7",
-    "2026-gacmp-e10",
-    "2026-gacmp-p2",
-    "2025-gacmp-q19",
-    "2025-gadal-q30",
-)
 DOCS_THEME = 'team_name = "Ignite Robotics"\nteam_number = 6829\n'
 # The hosted demo's header reads "Sample data · 6829" (design D-h).
 DEMO_THEME = 'team_name = "Sample data"\nteam_number = 6829\n'
 DEMO_NAME = "Sample data · 6829"
-# Every sample group's match; a demo missing one isn't published (spec "Hosted Replay demo").
-DEMO_MATCHES = (
-    "2025gacmp_qm19",
-    "2025gadal_qm30",
-    "2026gacmp_e10",
-    "2026gacmp_pm2",
-    "2026gacmp_qm7",
-    "2026gacmp_qm73",
-    "2026gacmp_qm89",
-)
-# Two more full matches for the sample lake (so History and the demo have more than Q7). They
-# aren't corpus files: they're on the samples-v1 release, each a zip of logs/ and SHA256SUMS.
-SAMPLES_RELEASE = "https://github.com/IgniteRobotics/flashpoint/releases/download/samples-v1"
+# The sample matches (docs-refresh-full-demo D6): team 6829's nine JOHNSON qualification matches
+# with a wpilog, on the samples-v2 release, each a zip of logs/ and SHA256SUMS. The hashes are the
+# release's published ones; a zip that doesn't match stops the build by name. samples-v1 stays
+# published for older docs versions' builds, but nothing here fetches it.
+SAMPLES_RELEASE = "https://github.com/IgniteRobotics/flashpoint/releases/download/samples-v2"
+SAMPLE_PREFIX = "flashpoint-sample-"
 EXTRA_SAMPLES = {
-    "flashpoint-sample-2026gacmp_qm73.zip": (
-        "f8c8e6989620a5f11000a6c8db646edd18caf195cfa1ccbad043af425c4c33a1"
+    "flashpoint-sample-2026johnson_qm7.zip": (
+        "7d382d240d165059f8c96970ca0f016b8998b9e03f3af2c71b819a2fa6e970df"
     ),
-    "flashpoint-sample-2026gacmp_qm89.zip": (
-        "ff0502ca470a3012193b9fc150a54eb3fe48e3a0bc9f440489f6a2918e547e3d"
+    "flashpoint-sample-2026johnson_qm15.zip": (
+        "9b02542ec4935d4c18c75244faa729520ece36133231655a600a2207e275a845"
+    ),
+    "flashpoint-sample-2026johnson_qm28.zip": (
+        "7eca8bdf49245619ecc8307fa8fa55803cbf3d028cb32582f6fa31bd8d8b2183"
+    ),
+    "flashpoint-sample-2026johnson_qm38.zip": (
+        "2958d5a5b9016c5910bfdac1ad1202463fbdb5028f6e8e6e772f67acec651992"
+    ),
+    "flashpoint-sample-2026johnson_qm53.zip": (
+        "9ca28d6c3d48a67d0fa3894b1bd5855aed295837025e48cb00eda6d4fce76f3a"
+    ),
+    "flashpoint-sample-2026johnson_qm63.zip": (
+        "4f26a49c5fdeaa66e3e2a65eabdbf0573f732b91a6da818a261e941a8b6368e4"
+    ),
+    "flashpoint-sample-2026johnson_qm76.zip": (
+        "77418e10db4e6c2d40d60ada8f978109ae04f960c5ceb351f2dfbbc82070d7ce"
+    ),
+    "flashpoint-sample-2026johnson_qm105.zip": (
+        "a0d28fc342439c0c32b40cbfe1f207c13fc1e2927c84c32e9d3be80b2db836ba"
+    ),
+    "flashpoint-sample-2026johnson_qm113.zip": (
+        "4a036b16bdacb10279845133dd858f3d47ca13f5be74cadbdfdeaf58e8acb0af"
     ),
 }
+# Exactly the samples-v2 matches; a demo missing one isn't published (spec "Hosted demo").
+DEMO_MATCHES = tuple(
+    name.removeprefix(SAMPLE_PREFIX).removesuffix(".zip") for name in EXTRA_SAMPLES
+)
+
+
+class Lake(NamedTuple):
+    """A lake capture can build: the corpus groups it holds, whether it holds the samples-v2
+    matches, or the lake it is a fresh copy of."""
+
+    groups: tuple[str, ...] = ()
+    samples: bool = False
+    copy_of: str | None = None
+    quarantines: bool = False  # its ingest is expected to quarantine a file (exit 1)
+
+
+# The lakes a manifest entry can name with `lake` (default "sample"). Corpus matches go only in a
+# lake whose entries show a state the samples can't be relied on to show (spec "Generated
+# screenshots and animations"), and only the lakes the manifest names are built. The corpus's
+# empty hoot and its 60 % copy of E10's rio hoot never join a samples lake: the copy would add a
+# second, partial rio hoot to E10.
+LAKES = {
+    # Every view shot and flow: the samples-v2 matches alone, the same matches as the demo.
+    "sample": Lake(samples=True),
+    # Triage is permanent (the ledger only appends), so a second triage entry gets its own copy.
+    "triage": Lake(samples=True, copy_of="sample"),
+    # E10's own power-off hoots, for the troubleshooting shot of the INCOMPLETE marker.
+    "incomplete": Lake(groups=("2026-gacmp-e10",)),
+    # The corpus's empty hoot alone: Replay's empty state on a lake whose only file was quarantined.
+    "quarantine": Lake(groups=("2026-gadal-q11-empty",), quarantines=True),
+    # The first-event tutorial's shots show what its reader sees: the quickstart bundle's match.
+    "tutorial": Lake(groups=("2026-gacmp-q7",)),
+}
+DEMO_LAKE = "demo"  # under --work: the samples-v2 lake the hosted demo is exported from
 DEMO_BUDGET_MB = 15
 EXIT_NO_CORPUS = 2
-TUTORIAL_GROUP = "2026-gacmp-q7"  # the sample bundle's match (tools/build-sample-bundle.py)
 
 # A 1x1 transparent GIF89a.
 GIF = bytes.fromhex(
@@ -123,6 +165,8 @@ def manifest_problems(shots: list[dict[str, str]], views: Path = VIEWS) -> list[
             problems.append(f"{name}: steps {shot.get('steps')!r} isn't a step the script defines")
         if not str(shot.get("route", "")).startswith("#") or not shot.get("expect"):
             problems.append(f"{name}: needs a route (#view=...) and an expect selector")
+        if shot.get("lake", "sample") not in LAKES:
+            problems.append(f"{name}: lake {shot.get('lake')!r} isn't a lake the script builds")
     screenshots = {s.get("id") for s in shots if s.get("kind") == "screenshot"}
     problems += [
         f"view {view.stem}: no screenshot entry with id {view.stem!r}"
@@ -259,9 +303,24 @@ def default_corpus_dir(manifest: dict[str, Any]) -> Path:
     return base / str(manifest["version"])
 
 
-def sample_entries(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    """The corpus files the sample lake is built from, in manifest order."""
-    return [e for e in manifest["file"] if e["group"] in SAMPLE_GROUPS]
+def media_lakes(shots: list[dict[str, Any]]) -> dict[str, Lake]:
+    """The lakes capture builds, in order: "sample" first (the demo lake and every copy start
+    from it), then each lake a manifest entry names."""
+    names = ["sample"]
+    for shot in shots:
+        name = shot.get("lake", "sample")
+        if name in LAKES and name not in names:
+            names.append(name)
+    return {name: LAKES[name] for name in names}
+
+
+def sample_entries(
+    manifest: dict[str, Any], shots: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """The corpus files the manifest's lakes are built from, in corpus manifest order."""
+    lakes = media_lakes(load_manifest() if shots is None else shots)
+    groups = {group for lake in lakes.values() for group in lake.groups}
+    return [e for e in manifest["file"] if e["group"] in groups]
 
 
 def first_missing(corpus: Path, entries: list[dict[str, Any]]) -> str | None:
@@ -272,7 +331,13 @@ def first_missing(corpus: Path, entries: list[dict[str, Any]]) -> str | None:
 
 def default_samples_dir() -> Path:
     root = os.environ.get("FLASHPOINT_SAMPLES_DIR")
-    return Path(root) if root else Path.home() / ".cache" / "flashpoint" / "samples-v1"
+    return Path(root) if root else Path.home() / ".cache" / "flashpoint" / "samples-v2"
+
+
+def samples_key() -> str:
+    """A cache key for the downloaded sample zips: it changes when a pinned zip does."""
+    pins = "".join(f"{name} {digest}\n" for name, digest in sorted(EXTRA_SAMPLES.items()))
+    return f"{SAMPLES_RELEASE.rsplit('/', 1)[-1]}-{hashlib.sha256(pins.encode()).hexdigest()}"
 
 
 def unpack_sample(archive: Path, folder: Path) -> list[Path]:
@@ -310,9 +375,10 @@ def fetch_extra_samples(cache: Path) -> list[Path]:
             cache.mkdir(parents=True, exist_ok=True)
             part = archive.with_suffix(".zip.part")
             fetch.download(name, SAMPLES_RELEASE, part)
-            if fetch.sha256_of(part) != digest:
+            got = fetch.sha256_of(part)
+            if got != digest:
                 part.unlink()
-                raise SystemExit(f"sample {name}: SHA-256 doesn't match the release's")
+                raise SystemExit(f"sample {name}: SHA-256 {got} doesn't match the pinned {digest}")
             part.replace(archive)
             shutil.rmtree(cache / name.removesuffix(".zip"), ignore_errors=True)
         logs += unpack_sample(archive, cache / name.removesuffix(".zip"))
@@ -366,6 +432,26 @@ def build_sample_lake(
     if done.returncode not in ok:
         _fail(done, "`flashpoint report` failed")
     return lake
+
+
+def copy_lake(source: Path, target: Path) -> Path:
+    """A fresh copy of a built lake folder (its config beside it too). Raw logs are content
+    addressed and never rewritten, so they're hard-linked where the filesystem allows: the
+    samples-v2 raw store is about 1.6 GB."""
+    raw = source / "lake" / "raw"
+
+    def link_raw(src: str, dst: str) -> object:
+        if Path(src).is_relative_to(raw):
+            try:
+                os.link(src, dst)
+                return dst
+            except OSError:
+                pass
+        return shutil.copy2(src, dst)
+
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(source, target, copy_function=link_raw)
+    return target / "lake"
 
 
 INGEST_RUNS = 3  # an owlet crash (#17) leaves a file failed, and the next run reads it again
@@ -891,7 +977,7 @@ def _take(browser: Any, base: str, shot: dict[str, Any], out: Path, scratch: Pat
         page.context.close()
 
 
-# --- the hosted Replay demo (group 9) -------------------------------------------------------
+# --- the hosted demo: Replay, History and Anomalies from samples-v2 (D5) -------------------
 
 
 def demo_problems(site: Path, expected: tuple[str, ...] = DEMO_MATCHES) -> list[str]:
@@ -923,11 +1009,113 @@ def export_demo(lake: Path, config: Path, site: Path) -> None:
         raise SystemExit(f"demo: `flashpoint report --static` exited {done.returncode}")
 
 
+class DemoSeen(NamedTuple):
+    """What the demo showed when opened from disk."""
+
+    views: tuple[str, ...]  # the navigation's views
+    matches: int  # Replay's match list
+    team: str | None  # the header's team name
+    units: tuple[str, ...] = ()  # History's units, less those the app says have no data
+    lines: tuple[str, ...] = ()  # the units History drew a line for
+    beta: bool = False  # Anomalies shows its BETA note
+    triage: int = 0  # triage buttons on the opened anomaly
+
+
+VIEW_NAMES = {"history": "History", "anomalies": "Anomalies", "setup": "Setup", "live": "Live CAN"}
+# History's rows that have a value to plot: a row the app explains (no temperature reported) has
+# its reason in the Latest cell instead of a number.
+HISTORY_UNITS = """() => [...document.querySelectorAll('#rows tr')]
+  .filter(tr => !tr.querySelector('td[data-latest]')?.classList.contains('meta'))
+  .map(tr => tr.querySelector('button.dev-btn')?.dataset.unit).filter(Boolean)"""
+HISTORY_LINES = """() => {
+  const chart = FP.historyChart && FP.historyChart();
+  if (!chart) return [];
+  return Object.entries(chart.series).filter(([, v]) => v.some(x => x != null)).map(([k]) => k);
+}"""
+
+
+def _shows(page: Any, selector: str) -> bool:
+    """Whether `selector` shows before the wait runs out."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    try:
+        page.wait_for_selector(selector, state="visible", timeout=WAIT_MS)
+    except PlaywrightTimeout:
+        return False
+    return True
+
+
+def see_demo(page: Any, site: Path) -> DemoSeen:
+    """Open the demo from disk and read Replay, then History and Anomalies when the navigation
+    has them: History all seasons, Anomalies with its first anomaly open."""
+    app = (site / "index.html").resolve().as_uri()
+    page.goto(app + "#view=replay&season=all")
+    page.wait_for_selector(".match-btn", timeout=WAIT_MS)
+    matches = page.locator(".match-btn").count()
+    team = page.locator(".brand__team").text_content(timeout=WAIT_MS)
+    views = tuple(
+        page.eval_on_selector_all("nav.tabs a[data-view]", "els => els.map(e => e.dataset.view)")
+    )
+    units: tuple[str, ...] = ()
+    lines: tuple[str, ...] = ()
+    if "history" in views:
+        page.goto(app + "#view=history&season=all")
+        if _shows(page, "#rows tr"):
+            page.wait_for_function("() => FP.historyChart && FP.historyChart() !== null")
+            units = tuple(page.evaluate(HISTORY_UNITS))
+            lines = tuple(page.evaluate(HISTORY_LINES))
+    beta, triage = False, 0
+    if "anomalies" in views:
+        page.goto(app + "#view=anomalies")
+        beta = _shows(page, "#beta-note")
+        if _shows(page, "#queue button.anom"):
+            page.locator("#queue button.anom").first.click()
+            _shows(page, "#causes")
+            triage = page.locator("#actions button").count()
+    page.wait_for_load_state("networkidle")
+    return DemoSeen(views, matches, team, units, lines, beta, triage)
+
+
+def demo_view_problems(seen: DemoSeen, expected: tuple[str, ...]) -> list[str]:
+    """What the opened demo got wrong (spec "Hosted demo", "Demo works with other hosts
+    blocked")."""
+    problems = []
+    if seen.matches < len(expected):
+        problems.append(f"demo: Replay lists {seen.matches} matches, not {len(expected)}")
+    if seen.team != DEMO_NAME:
+        problems.append(f"demo: the header reads {seen.team!r}, not {DEMO_NAME!r}")
+    problems += [
+        f"demo: no {VIEW_NAMES[view]} view in the navigation"
+        for view in ("history", "anomalies")
+        if view not in seen.views
+    ]
+    problems += [
+        f"demo: {VIEW_NAMES[view]} is in the navigation; the static demo has no server for it"
+        for view in ("setup", "live")
+        if view in seen.views
+    ]
+    if "history" in seen.views:
+        lineless = [unit for unit in seen.units if unit not in seen.lines]
+        if not seen.units:
+            problems.append("demo: History lists no units")
+        elif lineless:
+            problems.append(f"demo: History has no line for {', '.join(lineless)}")
+    if "anomalies" in seen.views:
+        if not seen.beta:
+            problems.append("demo: Anomalies doesn't show its BETA note")
+        if seen.triage:
+            problems.append(
+                f"demo: Anomalies shows {seen.triage} triage actions; the demo is read-only"
+            )
+    return problems
+
+
 def check_demo_in_browser(
     site: Path, expected: tuple[str, ...] = DEMO_MATCHES, browser: Any = None
 ) -> list[str]:
-    """Open the demo from disk with every other host blocked: the matches are listed, the
-    header names it as sample data, and the console stays clean."""
+    """Open the demo from disk with every other host blocked: Replay lists the matches, History
+    draws a line for each unit, Anomalies shows its BETA note and no triage, the header names it
+    as sample data, and the console stays clean."""
     if browser is None:
         from playwright.sync_api import sync_playwright
 
@@ -939,36 +1127,21 @@ def check_demo_in_browser(
                 launched.close()
     page, watch = open_page(browser)
     try:
-        page.goto((site / "index.html").resolve().as_uri() + "#view=replay&season=all")
-        page.wait_for_selector(".match-btn", timeout=WAIT_MS)
-        listed = page.eval_on_selector_all(".match-btn", "els => els.length")
-        team = page.locator(".brand__team").text_content(timeout=WAIT_MS)
-        page.wait_for_load_state("networkidle")
+        seen = see_demo(page, site)
     finally:
         page.context.close()
-    problems = watch.problems("demo")
-    if listed < len(expected):
-        problems.append(f"demo: Replay lists {listed} matches, not {len(expected)}")
-    if team != DEMO_NAME:
-        problems.append(f"demo: the header reads {team!r}, not {DEMO_NAME!r}")
-    return problems
+    return watch.problems("demo") + demo_view_problems(seen, expected)
 
 
-def demo(site: Path, corpus: Path | None, work: Path) -> int:
-    """Build (or reuse) the sample lake, export the demo, and check it; nonzero on any problem."""
-    lake = work / "sample" / "lake"
+def demo(site: Path, work: Path) -> int:
+    """Build (or reuse) the demo lake, samples-v2 alone, export the demo, and check it; nonzero
+    on any problem. `capture` leaves a fresh copy of its samples-v2 lake to reuse."""
+    folder = work / DEMO_LAKE
+    lake = folder / "lake"
     if not (lake / "report" / "data").is_dir():
-        manifest = corpus_manifest()
-        corpus = corpus or default_corpus_dir(manifest)
-        entries = sample_entries(manifest)
-        missing = first_missing(corpus, entries)
-        if missing is not None:
-            print(f"corpus file missing or damaged: {corpus / missing}", file=sys.stderr)
-            print("fetch the corpus first: python tools/fetch-corpus.py", file=sys.stderr)
-            return EXIT_NO_CORPUS
         extra = fetch_extra_samples(default_samples_dir())
-        build_sample_lake(work / "sample", corpus, entries, DOCS_THEME, extra=extra)
-    export_demo(lake, work / "sample" / "config", site)
+        build_sample_lake(folder, Path(), [], DOCS_THEME, extra=extra)
+    export_demo(lake, folder / "config", site)
     problems = demo_problems(site) or check_demo_in_browser(site)
     for problem in problems:
         print(problem, file=sys.stderr)
@@ -979,7 +1152,8 @@ def demo(site: Path, corpus: Path | None, work: Path) -> int:
 def capture(out: Path, corpus: Path | None, work: Path) -> int:
     manifest = corpus_manifest()
     corpus = corpus or default_corpus_dir(manifest)
-    entries = sample_entries(manifest)
+    shots = load_manifest()
+    entries = sample_entries(manifest, shots)
     missing = first_missing(corpus, entries)
     if missing is not None:
         print(
@@ -989,23 +1163,23 @@ def capture(out: Path, corpus: Path | None, work: Path) -> int:
         )
         return EXIT_NO_CORPUS
     extra = fetch_extra_samples(default_samples_dir())
-    lake = build_sample_lake(work / "sample", corpus, entries, DOCS_THEME, extra=extra)
-    os.environ["FLASHPOINT_CONFIG"] = str(
-        work / "sample" / "config"
-    )  # the in-process servers' theme
-    empty = [e for e in manifest["file"] if e["group"] == "2026-gadal-q11-empty"]
-    quarantine = build_sample_lake(
-        work / "quarantine", corpus, empty, DOCS_THEME, ok=(0, 1)
-    )  # 1: quarantined
-    # Triage is permanent (the ledger only appends), so a second triage entry gets its own copy.
-    triage = work / "triage" / "lake"
-    shutil.rmtree(triage.parent, ignore_errors=True)
-    shutil.copytree(lake, triage)
-    # The first-event tutorial's shots show what a reader of it sees: the bundle's match alone.
-    bundle = [e for e in manifest["file"] if e["group"] == TUTORIAL_GROUP]
-    tutorial = build_sample_lake(work / "tutorial", corpus, bundle, DOCS_THEME)
-    lakes = {"sample": lake, "quarantine": quarantine, "triage": triage, "tutorial": tutorial}
-    shots = load_manifest()
+    lakes: dict[str, Path] = {}
+    for name, spec in media_lakes(shots).items():
+        if spec.copy_of is not None:
+            lakes[name] = copy_lake(work / spec.copy_of, work / name)
+            continue
+        groups = [e for e in entries if e["group"] in spec.groups]
+        lakes[name] = build_sample_lake(
+            work / name,
+            corpus,
+            groups,
+            DOCS_THEME,
+            ok=(0, 1) if spec.quarantines else (0,),
+            extra=extra if spec.samples else None,
+        )
+        if name == "sample":  # the demo lake: samples-v2 alone, copied before any shot runs
+            copy_lake(work / name, work / DEMO_LAKE)
+    os.environ["FLASHPOINT_CONFIG"] = str(work / "sample" / "config")  # the servers' theme
     failed = take_media(lakes, [s for s in shots if s["view"] != "live"], out, work / "video")
     failed += take_live(
         [s for s in shots if s["view"] == "live"], work / "sample" / "config", out, work / "video"
@@ -1080,16 +1254,19 @@ def main(argv: list[str] | None = None) -> int:
     shoot.add_argument("--corpus-dir", type=Path, help="default: the fetch script's corpus folder")
     shoot.add_argument("--work", type=Path, default=REPO / "build" / "docs-media-lake",
                        help="where the sample lake is built")  # fmt: skip
-    hosted = commands.add_parser("demo", help="export and check the hosted Replay demo (D-h)")
+    hosted = commands.add_parser("demo", help="export and check the hosted demo (samples-v2)")
     hosted.add_argument("site", type=Path, help="where the demo goes, e.g. site/demo")
-    hosted.add_argument("--corpus-dir", type=Path, help="default: the fetch script's corpus folder")
     hosted.add_argument("--work", type=Path, default=REPO / "build" / "docs-media-lake",
-                        help="the sample lake (reused when capture built it)")  # fmt: skip
+                        help="where the demo lake is (reused when capture built it)")  # fmt: skip
+    commands.add_parser("samples-key", help="print the cache key of the pinned sample zips")
     joined = commands.add_parser("reel", help="join the captured flows into one video (#81)")
     joined.add_argument("--out", type=Path, default=OUT, help=f"the capture folder; default: {OUT}")
     args = parser.parse_args(argv)
     if args.command == "demo":
-        return demo(args.site, args.corpus_dir, args.work)
+        return demo(args.site, args.work.resolve())
+    if args.command == "samples-key":
+        print(samples_key())
+        return 0
     if args.command == "reel":
         flows = [args.out / f"{s['id']}.webm" for s in load_manifest() if s["kind"] == "animation"]
         missing = [f.name for f in flows if not f.is_file()]
@@ -1099,7 +1276,7 @@ def main(argv: list[str] | None = None) -> int:
         print(reel(flows, args.out / "reel.mp4"))
         return 0
     if args.command == "capture":
-        return capture(args.out, args.corpus_dir, args.work)
+        return capture(args.out, args.corpus_dir, args.work.resolve())
     if args.command == "vendor":
         for path in vendor(args.out):
             print(f"vendored {path}")

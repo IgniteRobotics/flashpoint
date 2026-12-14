@@ -1,6 +1,6 @@
 # View: History
 
-History shows how each motor trends across every match in the lake: one point per match for a metric such as peak temperature, supply current or CAN gaps, with a line per physical motor (a **unit**, followed by serial number) or per position on the robot (a **slot**). Use it to spot a motor that runs hotter or draws more than it used to, to see where a unit has been, and to jump to the matches that stand out. It needs `flashpoint serve`; a static export doesn't have it.
+History shows how each motor trends across every match in the lake: one point per match for a metric such as peak temperature, supply current or CAN gaps, with a line per physical motor (a **unit**, followed by serial number) or per position on the robot (a **slot**). Use it to spot a motor that runs hotter or draws more than it used to, to see where a unit has been, and to jump to the matches that stand out. It works in `flashpoint serve` and in a static export ([Take Replay on a USB stick](../../how-to/replay-on-a-usb-stick.md)), where it is a read-only snapshot of the lake on the day of the export and says "snapshot · <date>" above the tiles.
 
 ![History view: one motor's temperature and current across every match of the season](../../assets/media/history.png)
 
@@ -30,7 +30,7 @@ After **HISTORY ONLY** come four filters that affect History only. History keeps
 | **SUBSYSTEM** | All subsystems, or one from the robot files |
 | **SLOT** | All slots, or one slot id |
 
-**CLEAR FILTERS** clears History's own filters too. Every filter runs as a query on the laptop running `serve`; nothing is filtered in the browser.
+**CLEAR FILTERS** clears History's own filters too. With `serve`, every filter runs as a query on the device running it. In a static export the same filters run in the browser, over the rows the export wrote, and give the same answers.
 
 ## Summary tiles
 

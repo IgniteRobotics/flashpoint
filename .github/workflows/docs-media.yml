@@ -16,9 +16,10 @@ permissions:
 jobs:
   docs-media:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60  # ingesting the nine samples-v2 matches (about 1.6 GB) takes minutes
     env:
       FLASHPOINT_CORPUS_DIR: ${{ github.workspace }}/.corpus
+      FLASHPOINT_SAMPLES_DIR: ${{ github.workspace }}/.samples
       GH_TOKEN: ${{ github.token }}  # fetch-corpus.py downloads through gh, which needs a token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +39,14 @@ jobs:
           path: ~/.cache/flashpoint/owlet
           key: owlet-${{ runner.os }}-${{ hashFiles('src/flashpoint/readers/owlet-manifest.toml') }}
       - run: poetry run python tools/fetch-corpus.py
+      # The samples-v2 zips, keyed on their pinned SHA-256s (as in docs.yml).
+      - name: Sample zips cache key
+        id: samples
+        run: echo "key=$(python3 tools/docs-media.py samples-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .samples/*.zip
+          key: ${{ steps.samples.outputs.key }}
       - name: Capture every manifest entry
         run: poetry run python tools/docs-media.py capture --out build/docs-media
       - name: Join the flows (the announcement reel)

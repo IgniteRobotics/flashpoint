@@ -6,9 +6,9 @@ import struct
 import threading
 import time
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -124,23 +124,149 @@ def test_capture_without_the_corpus_exits_2_and_writes_nothing(
 
 
 def test_sample_lake_files_leave_out_the_damaged_copies() -> None:
+    """The corpus files capture needs: the tutorial bundle's match and the empty hoot (each in
+    its own lake), never the truncated copy of E10's rio hoot."""
     tool = _tool()
     names = [e["name"] for e in tool.sample_entries(tool.corpus_manifest())]
-    assert names == [
-        "FRC_20260409_215113_GACMP_Q7.wpilog",
-        "GACMP_Q7_6E9415C3394C485320202050101C18FF_2026-04-09_21-51-06.hoot",
-        "GACMP_Q7_rio_2026-04-09_21-51-06.hoot",
-        "FRC_20260411_192626_GACMP_E10.wpilog",
-        "GACMP_E10_6E9415C3394C485320202050101C18FF_2026-04-11_19-26-19.hoot",
-        "GACMP_E10_6E9415C3394C485320202050101C18FF_2026-04-11_19-29-15.hoot",
-        "GACMP_E10_rio_2026-04-11_19-26-19.hoot",
-        "GACMP_E10_rio_2026-04-11_19-29-15.hoot",
-        "FRC_20260409_171208_GACMP_P2.wpilog",
-        "FRC_20250307_213719_GADAL_Q30.wpilog",
-        "GACMP_Q19_D4F5AE23394C4853202020500E3418FF_2025-04-04_09-53-33.hoot",
-        "GACMP_Q19_rio_2025-04-04_09-53-33.hoot",
-    ]
-    assert not [n for n in names if "truncated" in n or n.startswith("GADAL_Q11")]
+    assert names
+    assert not [n for n in names if "truncated" in n]
+    assert {e["group"] for e in tool.sample_entries(tool.corpus_manifest())} == {
+        "2026-gacmp-q7",
+        "2026-gadal-q11-empty",
+    }
+
+
+# --- the media lakes and the demo lake (docs-refresh-full-demo task 2.4, design D5) ---------
+
+VIEW_SHOTS = ("replay", "history", "anomalies")
+
+
+def test_media_lakes_hold_corpus_groups_only_for_the_shots_that_name_them() -> None:
+    """Spec "Generated screenshots and animations": samples-v2, plus only the corpus matches a
+    manifest entry names for a state the samples can't show."""
+    tool = _tool()
+    shots = tool.load_manifest()
+    lakes = tool.media_lakes(shots)
+    assert set(lakes) == {"sample", "quarantine", "triage", "tutorial"}
+    assert lakes["sample"] == tool.Lake(groups=(), samples=True)
+    assert lakes["triage"].copy_of == "sample"  # triage is permanent: its entries get a copy
+    assert lakes["quarantine"].groups == ("2026-gadal-q11-empty",)
+    assert not lakes["quarantine"].samples
+    assert lakes["tutorial"].groups == ("2026-gacmp-q7",)  # the quickstart bundle's match alone
+    assert not lakes["tutorial"].samples
+    corpus = {group for lake in lakes.values() for group in lake.groups}
+    assert {e["group"] for e in tool.sample_entries(tool.corpus_manifest(), shots)} == corpus
+    for gone in ("2026-gacmp-p2", "2025-gacmp-q19", "2025-gadal-q30", "2026-gacmp-e10"):
+        assert gone not in corpus
+
+
+def test_every_view_shot_and_flow_is_on_samples_v2_alone() -> None:
+    tool = _tool()
+    shots = tool.load_manifest()
+    lakes = tool.media_lakes(shots)
+    named = [s for s in shots if s["id"] in VIEW_SHOTS or s["kind"] == "animation"]
+    assert {s["id"] for s in named} >= set(VIEW_SHOTS)
+    for shot in (s for s in named if s["view"] != "live"):
+        lake = lakes[shot.get("lake", "sample")]
+        source = lakes[lake.copy_of] if lake.copy_of else lake
+        assert (source.groups, source.samples) == ((), True), shot["id"]
+
+
+def test_the_incomplete_lake_adds_e10_only_when_a_shot_names_it() -> None:
+    """E10's power-off hoots are the corpus state the troubleshooting shot shows; nothing else
+    brings E10 into a lake."""
+    tool = _tool()
+    shots = tool.load_manifest()
+    assert "incomplete" not in tool.media_lakes(shots)
+    named = [*shots, {**shots[0], "id": "replay-incomplete", "lake": "incomplete"}]
+    lakes = tool.media_lakes(named)
+    assert lakes["incomplete"] == tool.Lake(groups=("2026-gacmp-e10",), samples=False)
+    groups = {e["group"] for e in tool.sample_entries(tool.corpus_manifest(), named)}
+    assert "2026-gacmp-e10" in groups and "2026-gacmp-e10-truncated" not in groups
+
+
+def test_a_shot_naming_an_unknown_lake_is_refused() -> None:
+    tool = _tool()
+    shot = {**tool.load_manifest()[0], "lake": "everything"}
+    assert tool.manifest_problems([shot], FIXTURE.parent / "views")[0] == (
+        "replay: lake 'everything' isn't a lake the script builds"
+    )
+
+
+SAMPLE_LOGS = [Path("samples") / "logs" / "a.wpilog"]
+
+
+def _fake_lakes(tool: ModuleType, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Stub the corpus check, the samples fetch and the CLI builds; record what each lake got."""
+    built: dict[str, Any] = {}
+
+    def build(
+        work: Path,
+        corpus: Path,
+        entries: list[dict[str, Any]],
+        theme: str,
+        ok: tuple[int, ...] = (0,),
+        extra: list[Path] | None = None,
+    ) -> Path:
+        built[work.name] = (sorted({e["group"] for e in entries}), list(extra or []))
+        (work / "config").mkdir(parents=True)
+        (work / "lake" / "report" / "data").mkdir(parents=True)
+        (work / "lake" / "raw").mkdir()
+        (work / "lake" / "raw" / "a.wpilog").write_bytes(b"raw")
+        return work / "lake"
+
+    monkeypatch.setattr(tool, "first_missing", lambda corpus, entries: None)
+    monkeypatch.setattr(tool, "fetch_extra_samples", lambda cache: SAMPLE_LOGS)
+    monkeypatch.setattr(tool, "build_sample_lake", build)
+    return built
+
+
+def test_capture_builds_the_media_lakes_and_a_fresh_demo_lake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = _tool()
+    built = _fake_lakes(tool, monkeypatch)
+    served: dict[str, Path] = {}
+    monkeypatch.setenv("FLASHPOINT_CONFIG", str(tmp_path / "unused"))  # capture sets it
+    monkeypatch.setattr(
+        tool, "take_media", lambda lakes, shots, out, scratch: served.update(lakes) or []
+    )
+    monkeypatch.setattr(tool, "take_live", lambda shots, config, out, scratch: [])
+    work = tmp_path / "work"
+    assert tool.capture(tmp_path / "media", tmp_path / "corpus", work) == 0
+    assert built == {
+        "sample": ([], SAMPLE_LOGS),
+        "quarantine": (["2026-gadal-q11-empty"], []),
+        "tutorial": (["2026-gacmp-q7"], []),
+    }
+    assert set(served) == {"sample", "quarantine", "triage", "tutorial"}
+    assert served["triage"] != served["sample"]
+    assert (served["triage"] / "raw" / "a.wpilog").is_file()
+    # The demo lake: a copy of the samples-v2 lake taken before any shot ran.
+    assert (work / "demo" / "lake" / "report" / "data").is_dir()
+    assert (work / "demo" / "config").is_dir()
+
+
+def test_demo_lake_is_samples_v2_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec "Only JOHNSON sample matches": no corpus or samples-v1 match in the demo lake, and
+    the demo needs no corpus."""
+    tool = _tool()
+    built = _fake_lakes(tool, monkeypatch)
+    monkeypatch.setattr(
+        tool, "first_missing", lambda *_: pytest.fail("the demo lake reads no corpus file")
+    )
+    exported: list[Path] = []
+    monkeypatch.setattr(tool, "export_demo", lambda lake, config, site: exported.append(lake))
+    monkeypatch.setattr(tool, "demo_problems", lambda site: [])
+    monkeypatch.setattr(tool, "check_demo_in_browser", lambda site: [])
+    work = tmp_path / "work"
+    assert tool.main(["demo", str(tmp_path / "site"), "--work", str(work)]) == 0
+    assert built == {"demo": ([], SAMPLE_LOGS)}
+    assert exported == [work / "demo" / "lake"]
+    assert all(key.startswith("2026johnson_qm") for key in tool.DEMO_MATCHES)
+    # A demo lake capture already made is reused, not rebuilt.
+    assert tool.main(["demo", str(tmp_path / "site"), "--work", str(work)]) == 0
+    assert len(built) == 1 and exported == [work / "demo" / "lake"] * 2
 
 
 # --- capture: one screenshot against a synthetic lake (task 8.4, browser marker) ------------
@@ -257,9 +383,88 @@ def test_demo_with_a_match_missing_fails_by_name(tmp_path: Path) -> None:
     site = tmp_path / "demo"
     (site / "data").mkdir(parents=True)
     (site / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    (site / "data" / "2026gacmp_qm7.js").write_text("FP.register({});", encoding="utf-8")
-    assert tool.demo_problems(site, ("2026gacmp_qm7", "2026gacmp_e10")) == [
-        "demo: match 2026gacmp_e10 wasn't exported"
+    (site / "data" / "2026johnson_qm7.js").write_text("FP.register({});", encoding="utf-8")
+    assert tool.demo_problems(site, ("2026johnson_qm7", "2026johnson_qm15")) == [
+        "demo: match 2026johnson_qm15 wasn't exported"
+    ]
+
+
+# check_demo_in_browser reads the opened demo into a DemoSeen and judges that; these stub the
+# reading, so the judging runs without a browser (task 2.4).
+SEEN_OK: dict[str, Any] = {
+    "views": ("replay", "history", "anomalies"),
+    "matches": 9,
+    "team": "Sample data · 6829",
+    "units": ("ctre:A", "ctre:B"),
+    "lines": ("ctre:A", "ctre:B"),
+    "beta": True,
+    "triage": 0,
+}
+
+
+@pytest.fixture
+def demo_seeing(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
+    tool = _tool()
+
+    def check(**changes: Any) -> list[str]:
+        seen = tool.DemoSeen(**{**SEEN_OK, **changes})
+        page = SimpleNamespace(context=SimpleNamespace(close=lambda: None))
+        monkeypatch.setattr(tool, "open_page", lambda browser: (page, tool.Watch()))
+        monkeypatch.setattr(tool, "see_demo", lambda page, site: seen)
+        problems: list[str] = tool.check_demo_in_browser(
+            Path("demo"), tool.DEMO_MATCHES, browser=object()
+        )
+        return problems
+
+    return check
+
+
+def test_demo_check_passes_all_three_views(demo_seeing: Callable[..., list[str]]) -> None:
+    assert demo_seeing() == []
+
+
+def test_demo_check_reports_a_missing_history_or_anomalies_view(
+    demo_seeing: Callable[..., list[str]],
+) -> None:
+    assert demo_seeing(views=("replay", "anomalies"), units=(), lines=()) == [
+        "demo: no History view in the navigation"
+    ]
+    assert demo_seeing(views=("replay", "history"), beta=False) == [
+        "demo: no Anomalies view in the navigation"
+    ]
+
+
+def test_demo_check_reports_history_with_no_unit_lines(
+    demo_seeing: Callable[..., list[str]],
+) -> None:
+    assert demo_seeing(lines=()) == ["demo: History has no line for ctre:A, ctre:B"]
+    assert demo_seeing(lines=("ctre:A",)) == ["demo: History has no line for ctre:B"]
+    assert demo_seeing(units=(), lines=()) == ["demo: History lists no units"]
+
+
+def test_demo_check_reports_a_triage_action_shown(demo_seeing: Callable[..., list[str]]) -> None:
+    assert demo_seeing(triage=3) == [
+        "demo: Anomalies shows 3 triage actions; the demo is read-only"
+    ]
+
+
+def test_demo_check_reports_a_missing_beta_note(demo_seeing: Callable[..., list[str]]) -> None:
+    assert demo_seeing(beta=False) == ["demo: Anomalies doesn't show its BETA note"]
+
+
+def test_demo_check_reports_served_only_views(demo_seeing: Callable[..., list[str]]) -> None:
+    assert demo_seeing(views=("replay", "history", "anomalies", "setup", "live")) == [
+        "demo: Setup is in the navigation; the static demo has no server for it",
+        "demo: Live CAN is in the navigation; the static demo has no server for it",
+    ]
+
+
+def test_demo_check_still_reports_replay_and_the_header(
+    demo_seeing: Callable[..., list[str]],
+) -> None:
+    assert demo_seeing(matches=7, team="Ignite Robotics") == [
+        "demo: Replay lists 7 matches, not 9",
+        "demo: the header reads 'Ignite Robotics', not 'Sample data · 6829'",
     ]
 
 
