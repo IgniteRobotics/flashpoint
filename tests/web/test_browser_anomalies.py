@@ -462,8 +462,19 @@ def test_static_snapshot_badge(page: Any, q7_site: dict[str, Any]) -> None:
     assert badge.evaluate("e => e.tagName") == "SPAN"  # read-only: no link anywhere
     assert "snapshot" in badge.inner_text()
     assert page.inner_text(f"a.match-btn[data-match='{Q7}'] .anom-glyph") == "HIGH"
-    assert "ANOMALIES" not in page.inner_text("nav.tabs")
     assert watch.clean(), watch  # nothing but file:// was requested
+
+
+@pytest.mark.corpus
+def test_queue_in_a_static_export(page: Any, q7_site: dict[str, Any]) -> None:
+    """Spec "Queue in a static export": the same HIGH brownout first, its evidence, no triage."""
+    page.context.set_offline(True)
+    watch = _anomalies(page, q7_site["static"])
+    assert _queue(page)[0] == q7_site["brownout"]
+    page.wait_for_selector("#detail #why")
+    page.wait_for_function("() => FP.anomalyChart() != null")
+    assert page.locator("#actions").count() == 0 and page.locator("#read-only").count() == 1
+    assert watch.clean(), watch
 
 
 @pytest.mark.corpus
@@ -630,4 +641,101 @@ def test_evidence_spans_competitions(page: Any, cross_site: dict[str, Any]) -> N
         {"x": -0.5, "label": "GADAL", "line": False},
         {"x": 2.5, "label": "GACMP", "line": True},
     ]
+    assert watch.clean(), watch
+
+
+# --- a static export (spec: match-reports "Static History and Anomalies") ------------------
+
+
+@pytest.fixture(scope="module")
+def static_site(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """build_anomaly_lake exported static (2 open at normal, one HIGH)."""
+    from flashpoint.report.export import export_static
+    from tests.report.test_export import _index_season
+
+    root = tmp_path_factory.mktemp("static-anomalies")
+    lake, config_dir = build_anomaly_lake(root)
+    queries = HistoryQueries(lake)
+    try:
+        keys = sorted(queries.match_keys(None, None, None), key=lambda k: int(k.split("qm")[1]))
+    finally:
+        queries.close()
+    _index_season(lake, keys)
+    export_static(lake, root / "export", include_raw=False, config_dir=config_dir)
+    return {"url": (root / "export" / "index.html").as_uri(), "ids": ids(lake)}
+
+
+def test_static_anomalies_read_only(page: Any, static_site: dict[str, Any]) -> None:
+    page.context.set_offline(True)
+    watch = _anomalies(page, static_site["url"])
+    found = static_site["ids"]
+    assert _queue(page) == [found["step"], found["spec"]]
+    page.wait_for_selector("#detail #why")
+    page.wait_for_function("() => FP.anomalyChart() != null")
+    assert (
+        page.locator("#actions").count() == 0 and page.locator("#triage-form button").count() == 0
+    )
+    assert "Read-only snapshot" in page.inner_text("#read-only")
+    snapshot = page.inner_text("#snapshot")
+    assert snapshot.startswith("snapshot · 20") and len(snapshot.split(" · ")[1]) == 10
+    assert watch.clean(), watch
+
+
+def test_static_badge(page: Any, static_site: dict[str, Any]) -> None:
+    watch = _open(page, static_site["url"], "#view=history")
+    page.wait_for_selector("[data-badge='anomalies']:not([hidden])")
+    badge = page.locator("[data-badge='anomalies']")
+    assert badge.inner_text() == "2"
+    assert "tab__badge--hot" in str(badge.get_attribute("class"))
+    assert watch.clean(), watch
+
+
+def test_static_beta_tag(page: Any, static_site: dict[str, Any]) -> None:
+    watch = _anomalies(page, static_site["url"])
+    assert page.is_visible("#beta-tag") and page.inner_text("#beta-tag") == "BETA"
+    assert "suggestion" in page.inner_text("#beta-note")
+    assert watch.clean(), watch
+
+
+def test_static_drill_through(page: Any, tmp_path: Path) -> None:
+    """Spec "Static drill-through": an anomaly to History at its unit, then a History point to
+    Replay at that match, all from disk (build_filter_lake: Replay built, step on ctre:12345)."""
+    from flashpoint.report.export import export_static
+    from tests.web.anomaly_lake import build_filter_lake
+
+    lake, found = build_filter_lake(tmp_path / "lake", replay=True)
+    export_static(lake, tmp_path / "export")
+    url = (tmp_path / "export" / "index.html").as_uri()
+    page.context.set_offline(True)
+    watch = _anomalies(page, url, "&season=all&robot=all&event=all&id=" + found["step"])
+    page.wait_for_selector("#subject-link")
+    page.click("#subject-link")
+    page.wait_for_function("() => location.hash.includes('view=history')")
+    assert "unit=ctre%3A12345" in page.url
+    page.wait_for_function(
+        "() => FP.historyChart() !== null && 'ctre:12345' in FP.historyChart().series"
+    )
+    key = "2026gacmp_qm7"
+    page.evaluate("() => document.getElementById('chart').scrollIntoView({ block: 'center' })")
+    at = page.evaluate(
+        "([s, k]) => FP.historyChart().at(s, FP.historyChart().matches.indexOf(k))",
+        ["ctre:12345", key],
+    )
+    page.mouse.click(at["x"], at["y"])
+    page.wait_for_function(f"() => location.hash.includes('m={key}')")
+    assert "view=replay" in page.url
+    page.wait_for_selector("#readout tr")
+    assert watch.clean(), watch
+
+
+def test_static_detection_never_ran(page: Any, tmp_path: Path) -> None:
+    from flashpoint.report.export import export_static
+    from tests.report.test_export import _index_season
+    from tests.views.season import build_season
+
+    season = build_season(tmp_path / "lake")
+    _index_season(season.lake, season.match_keys)
+    export_static(season.lake, tmp_path / "export", include_raw=False)
+    watch = _anomalies(page, (tmp_path / "export" / "index.html").as_uri())
+    assert "had not run" in page.inner_text("#not-run")
     assert watch.clean(), watch

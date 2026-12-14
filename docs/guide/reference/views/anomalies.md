@@ -1,6 +1,6 @@
 # View: Anomalies
 
-**Status: beta** ([#77](https://github.com/IgniteRobotics/flashpoint/issues/77)). Detection is tuned on one team's robots (ours), so a finding is a suggestion to check against its evidence, not a verdict. The Anomalies view is the queue of everything detection flagged: each anomaly with its evidence, a severity, likely causes to check, and what the team did about it (**triage**). It needs `flashpoint serve`; a static export doesn't have it. [Make findings trustworthy](#make-findings-trustworthy) says how to get better findings on your robot.
+**Status: beta** ([#77](https://github.com/IgniteRobotics/flashpoint/issues/77)). Detection is tuned on one team's robots (ours), so a finding is a suggestion to check against its evidence, not a verdict. The Anomalies view is the queue of everything detection flagged: each anomaly with its evidence, a severity, likely causes to check, and what the team did about it (**triage**). It works in `flashpoint serve` and, read-only, in a static export ([Take Replay on a USB stick](../../how-to/replay-on-a-usb-stick.md)). [Make findings trustworthy](#make-findings-trustworthy) says how to get better findings on your robot.
 
 ![Anomalies view: flagged motors with their evidence and triage state](../../assets/media/anomalies.png)
 
@@ -161,7 +161,7 @@ Triage is saved in the lake, never in the logs. When a later detection run no lo
 
 ## Filters
 
-The shared filters apply here on the server. An anomaly passes the season, robot and event filters when at least one of its flagged matches is in them. The unit filter keeps that unit's anomalies, which is how History's anomaly badges open this view.
+The shared filters apply here on the server (in a static export, in the browser). An anomaly passes the season, robot and event filters when at least one of its flagged matches is in them. The unit filter keeps that unit's anomalies, which is how History's anomaly badges open this view.
 
 - When the selected anomaly doesn't pass the filters, it stays open and the queue says "The selected anomaly is hidden by the filters."
 - When nothing passes: "Nothing passes these filters.", which value no match in the lake has, and **CLEAR FILTERS**.
@@ -181,3 +181,5 @@ The baseline note always says 5 matches, even when `min_baseline` is set to some
 ## Shared on the network
 
 Triage is the app's one write to the lake, so it only works when `serve` is bound to this machine (the default). Started with `flashpoint serve --host 0.0.0.0`, the triage buttons are replaced by "Read-only: triage is only available on the machine running Flashpoint.", for everyone, the laptop included. Everything else works. Sensitivity and grouping are each viewer's own. See [`flashpoint serve`](../cli.md#flashpoint-serve).
+
+A static export is a snapshot: the header says "snapshot · <date>", the queue and triage states are as they were on that day, and the triage buttons are replaced by "Read-only snapshot: triage needs the app served from the lake (flashpoint serve)." If detection had not run when the export was made, the queue says "Detection had not run on this lake when it was exported."

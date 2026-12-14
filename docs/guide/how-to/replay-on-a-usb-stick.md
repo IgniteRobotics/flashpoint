@@ -1,13 +1,15 @@
 # Take Replay on a USB stick
 
-`flashpoint report --static` writes Replay into a folder that opens from `index.html`, on any computer, with no install and no network. Use it to hand matches to a drive coach, a mentor at home, or a team without Flashpoint.
+`flashpoint report --static` writes Replay, History and Anomalies (beta) into a folder that opens from `index.html`, on any computer, with no install and no network. Use it to hand matches to a drive coach, a mentor at home, or a team without Flashpoint.
 
-Only Replay is in the export. History, Anomalies, Setup and Live CAN need `flashpoint serve`.
+History and Anomalies on the stick are a read-only snapshot of the lake when you wrote the export. Setup and Live CAN need `flashpoint serve`, so they aren't in it.
+
+The stick carries the anomaly list and the triage notes the team wrote, the same things anyone on a shared `serve` already sees. Think about who you hand it to.
 
 ## Before you start
 
 - The lake has at least one imported match. With no logs imported, `report` stops with ``no derived sessions in <lake>; run `flashpoint ingest` first``.
-- A USB stick with room for it. Replay data is about 1 MB per match, and the raw logs are added on top: the wpilog and every hoot of each match. For a small stick, leave the raw logs out with `--no-raw`.
+- A USB stick with room for it. Replay data is about 1 MB per match, History and Anomalies add about 1 MB for a season, and the raw logs are added on top: the wpilog and every hoot of each match. For a small stick, leave the raw logs out with `--no-raw`.
 - Set the team name and colours first if you want them on the stick ([Set the team name and colours](team-name-and-colours.md)). The export uses them as they are when you write it.
 
 ## Write the export
@@ -50,8 +52,10 @@ Only Replay is in the export. History, Anomalies, Setup and Live CAN need `flash
 |---|---|
 | The match list, filters, tracks, markers, zoom, the readout and **COMPARE** | Zooming past the stored resolution: the window line reads "bucket resolution (_n_ ms)" |
 | Downloading each match's wpilog and hoots, unless you used `--no-raw` | **OPEN IN ADVANTAGESCOPE**: there's no button, only the downloads |
-| Anomaly badges on the tracks, as they were when you exported. Each says when its snapshot was taken | Opening an anomaly: the Anomalies view isn't in the export |
-| Your team name and colours, as they were when you exported | History, Anomalies, Setup and Live CAN |
+| Anomaly badges on the tracks, as they were when you exported. Each says when its snapshot was taken | Triage: the Anomalies view says "Read-only snapshot: triage needs the app served from the lake (flashpoint serve)." |
+| History: every filter, metric, unit line and the device panel, as the lake was when you exported | New matches: run the export again to add them |
+| Anomalies (beta): the queue, sensitivity, grouping, detail and evidence, with the triage state and notes as they were | Setup and Live CAN |
+| Your team name and colours, as they were when you exported | |
 
 With `--no-raw`, the downloads are replaced by "Raw logs not included in this export. Their lake hashes:" and a hash per log.
 
@@ -68,6 +72,6 @@ exported 12 match(es) to /Volumes/<stick>/flashpoint (36 raw file(s)); open /Vol
 
 With `--no-raw` the second line says `(0 raw file(s), not included)`. If it says `export failed: <folder> is not empty and is not a previous Flashpoint export`, pick a new folder on the stick.
 
-Open `index.html`. The header shows a **STATIC EXPORT** pill on the right, and **REPLAY** is the only tab. Pick a match: its tracks and markers show, as they do in `serve`.
+Open `index.html`. The header shows a **STATIC EXPORT** pill on the right, and the tabs are **REPLAY**, **HISTORY** and **ANOMALIES**. History and Anomalies say "snapshot · <date>", the day you wrote the export. Pick a match: its tracks and markers show, as they do in `serve`.
 
 If Replay says **No Replay data**, or a match says "This export does not include it.", see [Replay says "No Replay data"](../troubleshooting.md#replay-says-no-replay-data). The [Replay view reference](../reference/views/replay.md) describes every part of the screen.

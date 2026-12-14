@@ -10,7 +10,8 @@ name: docs
 #   (for dev) or from `main` or the tag itself (for a tag) is always a dry run;
 # - a pull request that changes the deploy machinery gets a dry run of `dev`.
 # The build job runs strict build, media, demo and offline archive; any failure stops the run
-# before the deploy job, so published versions stay as they were.
+# before the deploy job, so published versions stay as they were. The media and the demo are built
+# from the nine JOHNSON matches of the samples-v2 release (docs-refresh-full-demo D5, D6).
 on:
   push:
     tags: ["v*"]
@@ -107,11 +108,13 @@ jobs:
     needs: plan
     if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Ingesting the nine samples-v2 matches (about 1.6 GB of logs) takes minutes (design, Risks).
+    timeout-minutes: 60
     env:
       CONFIG: ${{ needs.plan.outputs.config }}
       VERSION: ${{ needs.plan.outputs.version }}
       FLASHPOINT_CORPUS_DIR: ${{ github.workspace }}/.corpus
+      FLASHPOINT_SAMPLES_DIR: ${{ github.workspace }}/.samples
       GH_TOKEN: ${{ github.token }}  # fetch-corpus.py downloads through gh, which needs a token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,14 +147,25 @@ jobs:
           path: ~/.cache/flashpoint/owlet
           key: owlet-${{ runner.os }}-${{ hashFiles('src/flashpoint/readers/owlet-manifest.toml') }}
       - run: poetry run python tools/fetch-corpus.py
+      # The samples-v2 zips (about 1.6 GB), keyed on their pinned SHA-256s in tools/docs-media.py:
+      # a new pin downloads afresh, any other edit to the tool keeps the cache. Only the zips are
+      # cached; each run unpacks them and checks every log against the zip's SHA256SUMS.
+      - name: Sample zips cache key
+        id: samples
+        run: echo "key=$(python3 tools/docs-media.py samples-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .samples/*.zip
+          key: ${{ steps.samples.outputs.key }}
       - name: Media
         run: |
           poetry run python tools/docs-media.py capture --out build/docs-media
           mkdir -p docs/guide/assets/media
           cp build/docs-media/* docs/guide/assets/media/
-      - name: Hosted Replay demo
-        # The sample matches as a static Replay export, under the demo page (D-h). A match that
-        # doesn't export, a demo over 15 MB, or a failed browser check stops the run here.
+      - name: Hosted demo
+        # The samples-v2 matches as a static export (Replay, History and Anomalies), under the
+        # demo page, from the fresh demo lake capture left. A match that doesn't export, a demo
+        # over 15 MB, or a failed browser check stops the run here.
         run: poetry run python tools/docs-media.py demo docs/guide/demo/replay
       - name: Every image and video a page shows is in the site
         run: |
