@@ -40,7 +40,7 @@
 - [x] 5.2 Add the polling (2 s visible, 15 s hidden, at once on becoming visible), the indicator and the panel to `shell.js` and `shell.css` (design D-h, D-j); verify 5.1 passes, every existing browser test passes, and `pre-commit run --all-files` is clean
 - [x] 5.3 Check the header at 1280 px and at phone width with the longest busy text ("Copying 69 files from NO NAME +1 more") and the panel holding 10 imports: no header wrap, no page scroll; verify with screenshots attached to the PR
   Checked 2026-12-05 at 1280 px and 390 px: the header is the same height with and without the indicator (69 px, 267 px), no page scroll, the panel opens under the indicator and holds 10 imports. Screenshots in ~/flashpoint-research/2026-12-05-live-import-updates/; tick once they are attached to the PR.
-  Checked 2026-12-05 at 1280 px and 390 px with the longest busy text and a 10-import panel: no header wrap, no page scroll. Screenshots (header-busy-1280, header-busy-phone, panel-1280, panel-phone) attached to PR #167 by Josh 2026-12-15.
+  Screenshots (header-busy-1280, header-busy-phone, panel-1280, panel-phone) attached to PR #167 by Josh 2026-12-15.
 
 ## 6. Notices and desktop notifications
 
