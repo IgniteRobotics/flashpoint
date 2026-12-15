@@ -326,4 +326,3 @@ The [import indicator](reference/views/import-indicator.md) at the top of every 
 **Why:** an import stopped without finishing and hasn't shown any sign of life for a minute: its terminal was closed or the computer slept.
 
 **Fix:** run the import again (`flashpoint ingest <folder>`, or let the automatic import pick it up). Files already in the lake are skipped, and nothing half-written is used.
-

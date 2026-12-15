@@ -34,4 +34,3 @@ A running served app SHALL list a match built this way within 5 seconds of the b
 #### Scenario: Dry run
 - **WHEN** the acquire command runs with `--dry-run`
 - **THEN** no Replay build runs
-
