@@ -149,6 +149,8 @@ STEPS: dict[str, str] = {
     "anomaly-triage": "open the first anomaly and choose INVESTIGATE",
     "live-can-shake": "wait for the fake robot's shake scenario to show dropouts and an episode",
     "live-can-episode": "wait for the fake robot's shake scenario to make a device sustained",
+    "import-finished": "write a finished two-match import to the lake's activity journal",
+    "import-busy": "write an import still reading its files to the journal and open the panel",
 }
 
 
@@ -612,6 +614,53 @@ def _sustained(page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
     page.wait_for_selector(SUSTAINED_CARD, timeout=LIVE_WAIT_MS)
 
 
+# The import indicator's shots (import-notices) drive the served lake's activity journal the way
+# an import in another process would. They write to the `triage` lake, a throwaway copy, and the
+# busy import is left open, so its entry runs last.
+IMPORT_MATCHES = DEMO_MATCHES[:2]
+
+
+def _journal_run(shot: dict[str, Any], step: str, parent: Any = None) -> Any:
+    from flashpoint import activity
+
+    environ = parent.child_env({}) if parent is not None else {}
+    meta = Path(shot["lake_meta"])
+    return activity.Run(meta, step, environ=environ, alive=False, signals=False)
+
+
+def _journal_file(run: Any, key: str) -> None:
+    run.event(
+        "file", name=f"{key}.wpilog", sha256=hashlib.sha256(key.encode()).hexdigest(),
+        type="wpilog", result="success", reason=None, warnings=[], match=None,
+    )  # fmt: skip
+
+
+def _import_finished(page: Any, shot: dict[str, Any], _pace: bool = False) -> None:
+    # A notice is only for an import that ends after the page's first poll.
+    page.wait_for_selector("#import-indicator[data-state]", timeout=WAIT_MS)
+    root = _journal_run(shot, "ingest")
+    root.start(files=len(IMPORT_MATCHES), skipped=0)
+    for key in IMPORT_MATCHES:
+        _journal_file(root, key)
+    derive = _journal_run(shot, "derive", root)
+    derive.start()
+    derive.end("ok", sessions=len(IMPORT_MATCHES))
+    report = _journal_run(shot, "report", root)
+    report.start()
+    report.end("ok", matches=list(IMPORT_MATCHES))
+    root.end("ok", counts={})
+
+
+def _import_busy(page: Any, shot: dict[str, Any], pace: bool = False) -> None:
+    root = _journal_run(shot, "ingest")
+    root.start(files=3, skipped=0)
+    _journal_file(root, IMPORT_MATCHES[0])
+    # The header gives the indicator about 12ch next to the lake path, so its text is cut short:
+    # open the panel, which shows the whole import.
+    page.wait_for_selector("#import-indicator[data-state='busy']", timeout=WAIT_MS)
+    _press(page, page.locator("#import-indicator"), pace)
+
+
 STEP_FUNCTIONS: dict[str, Any] = {
     "none": _nothing,
     "replay-first-match": _first_match,
@@ -621,6 +670,8 @@ STEP_FUNCTIONS: dict[str, Any] = {
     "anomaly-triage": _triage,
     "live-can-shake": _shake,
     "live-can-episode": _sustained,
+    "import-finished": _import_finished,
+    "import-busy": _import_busy,
 }
 # What shows once each step's start view has loaded: a recording starts here, so its first frame
 # is never the app's loading notice. A step not listed starts when its `expect` shows.
@@ -1213,7 +1264,9 @@ def take_media(
             try:
                 for shot in (s for s in shots if s.get("lake", "sample") == lake_name):
                     try:
-                        made = _take(browser, base, shot, out, scratch)
+                        made = _take(
+                            browser, base, {**shot, "lake_meta": str(lake.meta)}, out, scratch
+                        )
                         print("made " + ", ".join(p.name for p in made), flush=True)
                     except ShotError as exc:
                         failed.append(str(exc))

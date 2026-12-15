@@ -6,6 +6,8 @@ Imports run outside the app: `flashpoint ingest`, the [automatic import](../../h
 
 ## What the indicator says
 
+![The import indicator busy in the header, its panel open on the import in progress: 1 of 3 files read](../../assets/media/import-indicator-busy.png)
+
 It shows the first of these that applies:
 
 1. **Busy**, while an import is running:
@@ -47,6 +49,8 @@ Click the indicator (or Tab to it and press Enter) to open the panel. It closes 
 ## Notices
 
 When an import finishes that imported, failed or quarantined a file, built Replay data, or had a failed derive or Replay build, a notice says so: "Imported Q7, Q8 · 3 files", with each match as a link to Replay (up to 5, then "+2 more"), then each problem with its reason. A failed derive or Replay build names the command that redoes it, `flashpoint derive --report` or `flashpoint report`.
+
+![Replay with a finish notice in the bottom right corner: Imported two matches, 2 files](../../assets/media/import-notice.png)
 
 - A notice with no problem disappears after 10 seconds. Point at it (or Tab into it) and it stays until you move away.
 - A notice with a problem stays until you dismiss it (✕).
