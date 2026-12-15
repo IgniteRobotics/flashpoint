@@ -2841,21 +2841,16 @@
 
 
 <h1 id="demo">Demo<a class="headerlink" href="#demo" title="Permanent link">&para;</a></h1>
-<p>Look around Flashpoint's Replay view before you install anything:</p>
+<p>Look around Flashpoint before you install anything:</p>
 <p><strong><a href="../demo/replay/index.html">Open the hosted demo</a></strong></p>
-<p>It's real data: seven matches from team 6829's (Ignite Robotics) 2025 and 2026 robots, from the Georgia district events. The header reads "Sample data · 6829" so you can tell it apart from your own.</p>
+<p>It's real data from team 6829's (Ignite Robotics) 2026 robot: nine qualification matches from the 2026 FIRST Championship, Johnson division (Q7, Q15, Q28, Q38, Q53, Q63, Q76, Q105 and Q113). The header reads "Sample data · 6829" so you can tell it apart from your own.</p>
 <h2 id="what-it-is">What it is<a class="headerlink" href="#what-it-is" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Replay only.</strong> It's a static export (<code>flashpoint report --static</code>), the same thing <a href="../how-to/replay-on-a-usb-stick/">you'd put on a USB stick</a>. History, Anomalies, Setup and Live CAN need <code>flashpoint serve</code>, so they aren't in it.</li>
+<li><strong>Replay, History and Anomalies (beta), read-only.</strong> It's a static export (<code>flashpoint report --static</code>), the same thing <a href="../how-to/replay-on-a-usb-stick/">you'd put on a USB stick</a>: a snapshot of a lake that holds only these nine matches. There is no triage, because that writes to the lake. Setup and Live CAN need <code>flashpoint serve</code>, so they aren't in it.</li>
 <li><strong>No raw logs.</strong> The export leaves out the <code>.wpilog</code> and <code>.hoot</code> files, so there's nothing to download or open in AdvantageScope.</li>
 <li><strong>Nothing to set up.</strong> It runs in your browser and talks to no server but this site.</li>
 </ul>
-<p>Start with <strong>Q7</strong>, <strong>Q73</strong> and <strong>Q89</strong> (2026, Georgia district championship): full qualification matches with tracks, markers and every motor in the readout. The seasons filter starts on the latest season; pick <strong>All seasons</strong> to see the 2025 matches.</p>
-<p>The other four show what real logs can look like, and what Replay says about it:
-- <strong>E10</strong>: the robot code restarted during the match, so its Replay covers only the part before the restart.
-- <strong>P2</strong> and <strong>Q30</strong>: wpilogs with no motor data to line up, marked <strong>no aligned samples</strong>.
-- <strong>Q19</strong>: hoots with no wpilog, also <strong>no aligned samples</strong>.</p>
-<p><a href="../troubleshooting/#a-match-says-no-aligned-samples">A match says "no aligned samples"</a> explains each case.</p>
+<p>Start in <strong>Replay</strong> with any match: tracks, markers and every motor in the readout. Then open <strong>History</strong> and pick a motor to follow it across the nine matches, or switch the metric to supply current or CAN gaps. <strong>Anomalies (beta)</strong> lists what detection flagged on these nine matches, each with its evidence chart and why it was flagged.</p>
 <h2 id="try-it-on-your-own-logs">Try it on your own logs<a class="headerlink" href="#try-it-on-your-own-logs" title="Permanent link">&para;</a></h2>
 <p>The <a href="../quickstart/">Quickstart</a> installs Flashpoint and gets your own match into Replay with three commands, or tries it on a sample match first.</p>
 

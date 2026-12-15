@@ -2885,12 +2885,13 @@
 
 
 <h1 id="take-replay-on-a-usb-stick">Take Replay on a USB stick<a class="headerlink" href="#take-replay-on-a-usb-stick" title="Permanent link">&para;</a></h1>
-<p><code>flashpoint report --static</code> writes Replay into a folder that opens from <code>index.html</code>, on any computer, with no install and no network. Use it to hand matches to a drive coach, a mentor at home, or a team without Flashpoint.</p>
-<p>Only Replay is in the export. History, Anomalies, Setup and Live CAN need <code>flashpoint serve</code>.</p>
+<p><code>flashpoint report --static</code> writes Replay, History and Anomalies (beta) into a folder that opens from <code>index.html</code>, on any computer, with no install and no network. Use it to hand matches to a drive coach, a mentor at home, or a team without Flashpoint.</p>
+<p>History and Anomalies on the stick are a read-only snapshot of the lake when you wrote the export. Setup and Live CAN need <code>flashpoint serve</code>, so they aren't in it.</p>
+<p>The stick carries the anomaly list and the triage notes the team wrote, the same things anyone on a shared <code>serve</code> already sees. Think about who you hand it to.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The lake has at least one imported match. With no logs imported, <code>report</code> stops with <code>no derived sessions in &lt;lake&gt;; run `flashpoint ingest` first</code>.</li>
-<li>A USB stick with room for it. Replay data is about 1 MB per match, and the raw logs are added on top: the wpilog and every hoot of each match. For a small stick, leave the raw logs out with <code>--no-raw</code>.</li>
+<li>A USB stick with room for it. Replay data is about 1 MB per match, History and Anomalies add about 1 MB for a season, and the raw logs are added on top: the wpilog and every hoot of each match. For a small stick, leave the raw logs out with <code>--no-raw</code>.</li>
 <li>Set the team name and colours first if you want them on the stick (<a href="../team-name-and-colours/">Set the team name and colours</a>). The export uses them as they are when you write it.</li>
 </ul>
 <h2 id="write-the-export">Write the export<a class="headerlink" href="#write-the-export" title="Permanent link">&para;</a></h2>
@@ -2936,11 +2937,19 @@
 </tr>
 <tr>
 <td>Anomaly badges on the tracks, as they were when you exported. Each says when its snapshot was taken</td>
-<td>Opening an anomaly: the Anomalies view isn't in the export</td>
+<td>Triage: the Anomalies view says "Read-only snapshot: triage needs the app served from the lake (flashpoint serve)."</td>
+</tr>
+<tr>
+<td>History: every filter, metric, unit line and the device panel, as the lake was when you exported</td>
+<td>New matches: run the export again to add them</td>
+</tr>
+<tr>
+<td>Anomalies (beta): the queue, sensitivity, grouping, detail and evidence, with the triage state and notes as they were</td>
+<td>Setup and Live CAN</td>
 </tr>
 <tr>
 <td>Your team name and colours, as they were when you exported</td>
-<td>History, Anomalies, Setup and Live CAN</td>
+<td></td>
 </tr>
 </tbody>
 </table>
@@ -2952,7 +2961,7 @@
 exported 12 match(es) to /Volumes/&lt;stick&gt;/flashpoint (36 raw file(s)); open /Volumes/&lt;stick&gt;/flashpoint/index.html
 </code></pre></div>
 <p>With <code>--no-raw</code> the second line says <code>(0 raw file(s), not included)</code>. If it says <code>export failed: &lt;folder&gt; is not empty and is not a previous Flashpoint export</code>, pick a new folder on the stick.</p>
-<p>Open <code>index.html</code>. The header shows a <strong>STATIC EXPORT</strong> pill on the right, and <strong>REPLAY</strong> is the only tab. Pick a match: its tracks and markers show, as they do in <code>serve</code>.</p>
+<p>Open <code>index.html</code>. The header shows a <strong>STATIC EXPORT</strong> pill on the right, and the tabs are <strong>REPLAY</strong>, <strong>HISTORY</strong> and <strong>ANOMALIES</strong>. History and Anomalies say "snapshot · <date>", the day you wrote the export. Pick a match: its tracks and markers show, as they do in <code>serve</code>.</p>
 <p>If Replay says <strong>No Replay data</strong>, or a match says "This export does not include it.", see <a href="../../troubleshooting/#replay-says-no-replay-data">Replay says "No Replay data"</a>. The <a href="../../reference/views/replay/">Replay view reference</a> describes every part of the screen.</p>
 
 

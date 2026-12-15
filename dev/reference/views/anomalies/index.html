@@ -3225,7 +3225,7 @@
 
 
 <h1 id="view-anomalies">View: Anomalies<a class="headerlink" href="#view-anomalies" title="Permanent link">&para;</a></h1>
-<p><strong>Status: beta</strong> (<a href="https://github.com/IgniteRobotics/flashpoint/issues/77">#77</a>). Detection is tuned on one team's robots (ours), so a finding is a suggestion to check against its evidence, not a verdict. The Anomalies view is the queue of everything detection flagged: each anomaly with its evidence, a severity, likely causes to check, and what the team did about it (<strong>triage</strong>). It needs <code>flashpoint serve</code>; a static export doesn't have it. <a href="#make-findings-trustworthy">Make findings trustworthy</a> says how to get better findings on your robot.</p>
+<p><strong>Status: beta</strong> (<a href="https://github.com/IgniteRobotics/flashpoint/issues/77">#77</a>). Detection is tuned on one team's robots (ours), so a finding is a suggestion to check against its evidence, not a verdict. The Anomalies view is the queue of everything detection flagged: each anomaly with its evidence, a severity, likely causes to check, and what the team did about it (<strong>triage</strong>). It works in <code>flashpoint serve</code> and, read-only, in a static export (<a href="../../../how-to/replay-on-a-usb-stick/">Take Replay on a USB stick</a>). <a href="#make-findings-trustworthy">Make findings trustworthy</a> says how to get better findings on your robot.</p>
 <p><img alt="Anomalies view: flagged motors with their evidence and triage state" src="../../../assets/media/anomalies.png" /></p>
 <h2 id="what-beta-means-today">What beta means today<a class="headerlink" href="#what-beta-means-today" title="Permanent link">&para;</a></h2>
 <p>Detection has been tuned on one team's robots, so treat every finding as something to check, not a fault you already know about. What the app does about that (<a href="https://github.com/IgniteRobotics/flashpoint/issues/77">#77</a>):</p>
@@ -3499,7 +3499,7 @@
 <p>A baseline restart starts <code>flashpoint detect</code> in the background. Until it has run, the detail says "Baseline restart pending: detection has not run since the restart was recorded. The queue updates when it does."</p>
 <p>Triage is saved in the lake, never in the logs. When a later detection run no longer produces a triaged anomaly (its configuration or data changed), it stays in its tab with the title "No longer detected: <em>metric</em> from <em>match</em>" and the note "No longer detected: the latest detection run does not produce this anomaly (its configuration or data changed). Its triage is kept." See <a href="../../../how-to/triage-an-anomaly/">Triage an anomaly</a>.</p>
 <h2 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">&para;</a></h2>
-<p>The shared filters apply here on the server. An anomaly passes the season, robot and event filters when at least one of its flagged matches is in them. The unit filter keeps that unit's anomalies, which is how History's anomaly badges open this view.</p>
+<p>The shared filters apply here on the server (in a static export, in the browser). An anomaly passes the season, robot and event filters when at least one of its flagged matches is in them. The unit filter keeps that unit's anomalies, which is how History's anomaly badges open this view.</p>
 <ul>
 <li>When the selected anomaly doesn't pass the filters, it stays open and the queue says "The selected anomaly is hidden by the filters."</li>
 <li>When nothing passes: "Nothing passes these filters.", which value no match in the lake has, and <strong>CLEAR FILTERS</strong>.</li>
@@ -3538,6 +3538,7 @@
 <p>The baseline note always says 5 matches, even when <code>min_baseline</code> is set to something else.</p>
 <h2 id="shared-on-the-network">Shared on the network<a class="headerlink" href="#shared-on-the-network" title="Permanent link">&para;</a></h2>
 <p>Triage is the app's one write to the lake, so it only works when <code>serve</code> is bound to this machine (the default). Started with <code>flashpoint serve --host 0.0.0.0</code>, the triage buttons are replaced by "Read-only: triage is only available on the machine running Flashpoint.", for everyone, the laptop included. Everything else works. Sensitivity and grouping are each viewer's own. See <a href="../../cli/#flashpoint-serve"><code>flashpoint serve</code></a>.</p>
+<p>A static export is a snapshot: the header says "snapshot · <date>", the queue and triage states are as they were on that day, and the triage buttons are replaced by "Read-only snapshot: triage needs the app served from the lake (flashpoint serve)." If detection had not run when the export was made, the queue says "Detection had not run on this lake when it was exported."</p>
 
 
 

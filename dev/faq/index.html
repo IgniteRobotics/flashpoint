@@ -2680,6 +2680,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-writes-flashpoints-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Who writes Flashpoint's code?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-was-ai-used-to-build-flashpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How was AI used to build Flashpoint?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-do-we-get-help" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2997,6 +3019,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-writes-flashpoints-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Who writes Flashpoint's code?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-was-ai-used-to-build-flashpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How was AI used to build Flashpoint?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-do-we-get-help" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3063,9 +3107,15 @@
 <h2 id="can-several-laptops-share-one-lake">Can several laptops share one lake?<a class="headerlink" href="#can-several-laptops-share-one-lake" title="Permanent link">&para;</a></h2>
 <p>Not at the same time. Keep one laptop as the one that imports (the pit laptop), and let others look at it:
 - over the pit network, with <a href="../how-to/share-on-the-pit-network/"><code>flashpoint serve --host 0.0.0.0</code></a> (read-only for them);
-- with a <a href="../how-to/replay-on-a-usb-stick/">Replay export on a USB stick</a>;
+- with a <a href="../how-to/replay-on-a-usb-stick/">static export on a USB stick</a> (Replay, History and Anomalies, read-only);
 - or with a copy restored from the backup (<a href="../how-to/move-to-another-laptop/">Move to another laptop</a>).</p>
 <p>Don't put the lake in a folder that a sync tool (Dropbox, OneDrive, Google Drive) shares between laptops that both write to it: the lake's ledger is a database file, and two writers can damage it.</p>
+<h2 id="who-writes-flashpoints-code">Who writes Flashpoint's code?<a class="headerlink" href="#who-writes-flashpoints-code" title="Permanent link">&para;</a></h2>
+<p>Mentors and students at FRC team 6829, Ignite Robotics. Students wrote a large share of the original Flashpoint (2024–2025). The 2026 rewrite was written almost entirely by one mentor, working with Claude Code. As of 2026-12-14, students made about 40 % of the original code's commits (72 of 188), and the mentor made 430 of the rewrite's 433 commits (Dependabot made the other three); the <a href="https://github.com/IgniteRobotics/flashpoint/blob/main/docs/rewrite/02-branch-survey.md">branch survey</a> covers the original code.</p>
+<p>A student contributes the same way the rewrite was built: pick or open an issue, write the spec for the change (an <a href="https://github.com/IgniteRobotics/flashpoint/tree/main/openspec">OpenSpec</a> change), have a mentor review it, then write the code and its tests. Ignite's <a href="https://igniterobotics.github.io/ignition-labs/programming/issues-and-projects/">Issues and Projects</a> and <a href="https://igniterobotics.github.io/ignition-labs/programming/ai/the-loop/">the loop</a> pages describe that flow, and <a href="https://github.com/IgniteRobotics/flashpoint/blob/main/CONTRIBUTING.md">CONTRIBUTING</a> has the repository's rules.</p>
+<h2 id="how-was-ai-used-to-build-flashpoint">How was AI used to build Flashpoint?<a class="headerlink" href="#how-was-ai-used-to-build-flashpoint" title="Permanent link">&para;</a></h2>
+<p>The rewrite was built with Claude Code, under Ignite's <a href="https://igniterobotics.github.io/ignition-labs/programming/ai-use-standard/">AI use standard</a>. The standard applies to mentors as well as students. Every change starts from an issue and an OpenSpec spec that a person owns, ships with tests written before the code, and goes through a pull request whose AI disclosure says how AI was used. As of 2026-12-14, 427 of the rewrite's 433 commits carry a Claude co-author line. The specs, the tests and each pull request's disclosure are in the repository for anyone to check.</p>
+<p>Students use AI under the standard's tiers, which set what AI may do at each training level. Below the level where they may draft with AI, the student writes the spec and AI can only explain, review and answer questions.</p>
 <h2 id="how-do-we-get-help">How do we get help?<a class="headerlink" href="#how-do-we-get-help" title="Permanent link">&para;</a></h2>
 <p>Ask in <a href="https://github.com/IgniteRobotics/flashpoint/discussions/categories/q-a">Q&amp;A discussions</a>: answers there stay searchable for the next team. Report bugs with the <a href="https://github.com/IgniteRobotics/flashpoint/issues/new/choose">issue forms</a>, and never attach match logs to a public issue (<a href="../how-to/share-logs-privately/">share them privately</a> instead). Check <a href="../troubleshooting/">Troubleshooting</a> first.</p>
 <h2 id="what-support-can-we-expect-during-build-season">What support can we expect during build season?<a class="headerlink" href="#what-support-can-we-expect-during-build-season" title="Permanent link">&para;</a></h2>

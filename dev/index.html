@@ -567,6 +567,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#where-it-came-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it came from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-here" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2792,6 +2814,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#where-it-came-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it came from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-here" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2834,7 +2878,12 @@
 
 
 <h1 id="flashpoint">Flashpoint<a class="headerlink" href="#flashpoint" title="Permanent link">&para;</a></h1>
-<p>FRC robot telemetry: import WPILib .wpilog and CTRE .hoot logs, and track every motor's health across your robot's life. Runs offline on a pit laptop.</p>
+<p>FRC robot telemetry: import WPILib .wpilog and CTRE .hoot logs, and track every motor's health across your robot's life. It runs offline on your team's own device.</p>
+<h2 id="where-it-came-from">Where it came from<a class="headerlink" href="#where-it-came-from" title="Permanent link">&para;</a></h2>
+<p>Ignite Robotics, FRC team 6829, wants to make robot decisions from data instead of memory: which motor to swap before eliminations, and whether a mechanism that ran hot is wearing out or was just worked hard. Flashpoint is the part of that push that watches robot and motor health.</p>
+<p>The first Flashpoint, in 2024, turned WPILib DataLogs into CSV files, kept one table of metrics and showed it in a Streamlit dashboard. In 2025 it learned to read CTRE hoots, through a converter that ran only on Windows, and gained a Docker service that pulled logs off the robot and backed them up to Google Drive. It grew a feature at a time, and by October 2026 it no longer held together: <code>main</code> didn't run as written, and two competing designs had grown up on other branches. The <a href="https://github.com/IgniteRobotics/flashpoint/blob/main/docs/rewrite/02-branch-survey.md">branch survey</a> tells that history.</p>
+<p>So Ignite rewrote it in 2026. The rewrite keeps every log in a Parquet lake queried with DuckDB, reads logs with the official WPILib and CTRE readers, follows each motor by its serial number instead of its CAN ID, and puts every view in one app that runs offline on the team's own device. The <a href="https://github.com/IgniteRobotics/flashpoint/blob/main/docs/rewrite/README.md">rewrite research</a> explains each choice.</p>
+<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
 <p><strong>Replay</strong> puts one match on a timeline, with markers for heat, brownouts, stalls and CAN dropouts.</p>
 <p><img alt="Replay view: one match's motor currents, temperatures and battery voltage on a shared timeline" src="assets/media/replay.png" /></p>
 <p><strong>History</strong> follows each motor across every match, event and season. When the robot logs its CAN inventory, it tracks the physical motor by serial number through swaps.</p>
@@ -2842,7 +2891,7 @@
 <p><strong>Anomalies (beta)</strong> lists what looks wrong, with the evidence, for the team to triage.</p>
 <p><img alt="Anomalies view: flagged motors with their evidence and triage state" src="assets/media/anomalies.png" /></p>
 <p><a href="why/">Why Flashpoint</a> says what it does for a team, and what it doesn't do yet.</p>
-<p><strong><a href="demo/">Open the hosted demo</a></strong>: Replay in your browser, on real matches from team 6829's robots, with nothing to install.</p>
+<p><strong><a href="demo/">Open the hosted demo</a></strong>: Replay, History and Anomalies (beta) in your browser, on nine 2026 Championship matches from team 6829's robot, with nothing to install.</p>
 <h2 id="start-here">Start here<a class="headerlink" href="#start-here" title="Permanent link">&para;</a></h2>
 <div class="grid cards">
 <ul>

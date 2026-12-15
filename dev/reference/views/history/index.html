@@ -3037,7 +3037,7 @@
 
 
 <h1 id="view-history">View: History<a class="headerlink" href="#view-history" title="Permanent link">&para;</a></h1>
-<p>History shows how each motor trends across every match in the lake: one point per match for a metric such as peak temperature, supply current or CAN gaps, with a line per physical motor (a <strong>unit</strong>, followed by serial number) or per position on the robot (a <strong>slot</strong>). Use it to spot a motor that runs hotter or draws more than it used to, to see where a unit has been, and to jump to the matches that stand out. It needs <code>flashpoint serve</code>; a static export doesn't have it.</p>
+<p>History shows how each motor trends across every match in the lake: one point per match for a metric such as peak temperature, supply current or CAN gaps, with a line per physical motor (a <strong>unit</strong>, followed by serial number) or per position on the robot (a <strong>slot</strong>). Use it to spot a motor that runs hotter or draws more than it used to, to see where a unit has been, and to jump to the matches that stand out. It works in <code>flashpoint serve</code> and in a static export (<a href="../../../how-to/replay-on-a-usb-stick/">Take Replay on a USB stick</a>), where it is a read-only snapshot of the lake on the day of the export and says "snapshot · <date>" above the tiles.</p>
 <p><img alt="History view: one motor's temperature and current across every match of the season" src="../../../assets/media/history.png" /></p>
 <h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h2>
 <table>
@@ -3097,7 +3097,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>CLEAR FILTERS</strong> clears History's own filters too. Every filter runs as a query on the laptop running <code>serve</code>; nothing is filtered in the browser.</p>
+<p><strong>CLEAR FILTERS</strong> clears History's own filters too. With <code>serve</code>, every filter runs as a query on the device running it. In a static export the same filters run in the browser, over the rows the export wrote, and give the same answers.</p>
 <h2 id="summary-tiles">Summary tiles<a class="headerlink" href="#summary-tiles" title="Permanent link">&para;</a></h2>
 <p>The tiles cover the filtered range:</p>
 <table>

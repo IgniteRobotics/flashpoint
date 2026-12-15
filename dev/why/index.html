@@ -662,10 +662,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#it-runs-offline-on-a-pit-laptop" class="md-nav__link">
+  <a href="#it-runs-offline-on-your-own-device" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        It runs offline on a pit laptop
+        It runs offline on your own device
       </span>
     </span>
   </a>
@@ -2977,10 +2977,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#it-runs-offline-on-a-pit-laptop" class="md-nav__link">
+  <a href="#it-runs-offline-on-your-own-device" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        It runs offline on a pit laptop
+        It runs offline on your own device
       </span>
     </span>
   </a>
@@ -3068,36 +3068,36 @@
 
 
 <h1 id="why-flashpoint">Why Flashpoint<a class="headerlink" href="#why-flashpoint" title="Permanent link">&para;</a></h1>
-<p>Every FRC season has these three stories:
-- <strong>The motor that died in eliminations.</strong> It had been running hotter for weeks, and the logs show it, but nobody had time to graph forty matches.
-- <strong>The CAN dropout nobody could find.</strong> A device falls off the bus for a few hundred milliseconds, the mechanism twitches, and by the time anyone looks, the robot is fine.
-- <strong>The brownout in autonomous.</strong> The robot stops for half a second in auto, and the drive team swears they didn't touch anything.</p>
-<p>Your robot already recorded what happened in each of them. Flashpoint reads those logs, keeps every match, and shows you each motor's health across the robot's whole life.</p>
+<p>Flashpoint reads the logs your robot already records and keeps every match in one place. It shows each motor's health across the robot's whole life, so a team can see a problem building before it ends a match.</p>
 <h2 id="what-sets-it-apart">What sets it apart<a class="headerlink" href="#what-sets-it-apart" title="Permanent link">&para;</a></h2>
 <h3 id="it-follows-the-motor-not-the-can-id">It follows the motor, not the CAN ID<a class="headerlink" href="#it-follows-the-motor-not-the-can-id" title="Permanent link">&para;</a></h3>
 <p>When a motor is swapped onto another mechanism, or moved to the practice robot, its history goes with it. Flashpoint follows each physical motor by its CTRE serial number, when robot code logs its <a href="../robot-side/can-inventory/">CAN inventory</a>. Without the inventory, it follows each position on the robot (a slot), and you mark swap dates in the robot file. <a href="../under-the-hood/how-it-works/#slots-and-units">How it works</a> has the details.</p>
 <p><img alt="History view: one motor's temperature and current across every match of the season" src="../assets/media/history.png" /></p>
 <h3 id="it-keeps-the-robots-whole-life">It keeps the robot's whole life<a class="headerlink" href="#it-keeps-the-robots-whole-life" title="Permanent link">&para;</a></h3>
-<p>History puts every match in the lake on one chart: peak temperature, supply current, energy, stall time or CAN gaps, one line per motor, across matches, events and seasons. A motor that runs hotter than it used to, or draws more than its twin on the other side of the drivetrain, stands out. Temperature needs Phoenix Pro on the device; current and CAN gaps don't. See <a href="../reference/views/history/">the History view</a>.</p>
+<p>History puts every match in the lake on one chart, one line per motor, across matches, events and seasons. You choose the measure: peak temperature, supply current, energy, stall time or CAN gaps. A motor that runs hotter than it used to, or draws more current than its twin on the other side of the drivetrain, stands out. Temperature needs Phoenix Pro on the device; current and CAN gaps don't. See <a href="../reference/views/history/">the History view</a>.</p>
 <video src="../assets/media/flow-history-motor.webm" autoplay loop muted playsinline aria-label="Picking a motor in History and following it across matches"></video>
 
 <h3 id="it-shows-each-match-on-one-timeline">It shows each match on one timeline<a class="headerlink" href="#it-shows-each-match-on-one-timeline" title="Permanent link">&para;</a></h3>
-<p>Replay lines up battery voltage, current and temperature for one match, with a marker wherever a rule fired: temperature limits, brownouts and sags, stalls, device reboots, CAN dropouts, and whole-bus gaps. Click a marker to see the motor and the moment. Brownouts are judged on a battery proxy (the supply voltage the CTRE devices report), because Flashpoint doesn't read the PDH or PDP yet. See <a href="../reference/views/replay/">the Replay view</a>.</p>
+<p>Replay lines up battery voltage, current and temperature for one match. It puts a marker wherever a rule fired: temperature limits, brownouts and sags, stalls, device reboots, CAN dropouts and whole-bus gaps. Click a marker to see the motor and the moment. Brownouts are judged on a battery proxy (the supply voltage the CTRE devices report), because Flashpoint doesn't read the PDH or PDP yet. See <a href="../reference/views/replay/">the Replay view</a>.</p>
 <p><img alt="Replay view: one match's motor currents, temperatures and battery voltage on a shared timeline" src="../assets/media/replay.png" /></p>
 <h3 id="it-flags-anomalies-beta-with-the-evidence">It flags anomalies (beta), with the evidence<a class="headerlink" href="#it-flags-anomalies-beta-with-the-evidence" title="Permanent link">&para;</a></h3>
-<p>Anomaly detection (beta) checks each match against fixed limits, each motor's own history, and its siblings (the four drive motors, say). It flags a match over a temperature limit or with a brownout, a metric that creeps away from its usual value over several matches or jumps and stays there (such as a loosening connector raising supply path resistance), and a motor that leaves its sibling group. Each anomaly (beta) comes with its evidence and a list of likely causes to check, and the team triages it: someone is looking into it, it's fixed, or it's expected. The note is shown next time the same thing turns up on that motor. Detection is tuned on one team's robots so far, so treat a finding (beta) as a reason to check, not a verdict. See <a href="../how-to/triage-an-anomaly/">Triage an anomaly (beta)</a>.</p>
+<p>Anomaly detection (beta) checks each match three ways: against fixed limits, against the motor's own history, and against its siblings (the four drive motors, for example). It flags:
+- a match over a temperature limit, or with a brownout;
+- a measure that drifts away from its usual value over several matches, or jumps and stays there (a loosening connector that raises supply path resistance, for example);
+- a motor that no longer matches its sibling group.</p>
+<p>Each anomaly (beta) comes with its evidence and a list of likely causes to check. The team triages it: someone is looking into it, it's fixed, or it's expected. The note shows up the next time the same thing turns up on that motor. Detection is tuned on one team's robots so far, so treat a finding (beta) as a reason to check, not a verdict. See <a href="../how-to/triage-an-anomaly/">Triage an anomaly (beta)</a>.</p>
 <p><img alt="Anomalies view: flagged motors with their evidence and triage state" src="../assets/media/anomalies.png" /></p>
 <h3 id="it-finds-loose-can-connectors-in-the-pit-live-can-experimental">It finds loose CAN connectors in the pit (Live CAN, experimental)<a class="headerlink" href="#it-finds-loose-can-connectors-in-the-pit-live-can-experimental" title="Permanent link">&para;</a></h3>
-<p>Live CAN (experimental) watches the robot while you shake-test it: wiggle each harness and see which device drops out, reboots or faults, and whether it was one device or the whole bus. It needs a small publisher in robot code, and it can show false dropouts on a fast bus. See <a href="../how-to/live-can-health/">Live CAN health (experimental)</a>.</p>
+<p>Live CAN (experimental) watches the robot during a shake test. Wiggle each harness and see which device drops out, reboots or faults, and whether it was one device or the whole bus. It needs a small publisher in robot code, and it can show false dropouts on a fast bus. See <a href="../how-to/live-can-health/">Live CAN health (experimental)</a>.</p>
 <p><img alt="Live CAN view: CAN devices with dropouts, reboots and faults during a shake test" src="../assets/media/live-can.png" /></p>
-<h3 id="it-runs-offline-on-a-pit-laptop">It runs offline on a pit laptop<a class="headerlink" href="#it-runs-offline-on-a-pit-laptop" title="Permanent link">&para;</a></h3>
-<p>No account, no server of ours, and no telemetry. Once the converter for your hoots is downloaded, Flashpoint makes no connection beyond the laptop, and a test checks that. <a href="../privacy/">Privacy and network</a> lists every connection it can make. It runs on macOS, Linux and Windows (<a href="../install/">Install</a>).</p>
+<h3 id="it-runs-offline-on-your-own-device">It runs offline on your own device<a class="headerlink" href="#it-runs-offline-on-your-own-device" title="Permanent link">&para;</a></h3>
+<p>There's no account, no server of ours and no telemetry. Once the converter for your hoots is downloaded, Flashpoint makes no connection beyond the device it runs on, and a test checks that. <a href="../privacy/">Privacy and network</a> lists every connection it can make. It runs on macOS, Linux and Windows (<a href="../install/">Install</a>).</p>
 <h3 id="it-reads-the-logs-you-already-record">It reads the logs you already record<a class="headerlink" href="#it-reads-the-logs-you-already-record" title="Permanent link">&para;</a></h3>
-<p>Turn on CTRE signal logging (<code>.hoot</code>) and the WPILib DataLog (<code>.wpilog</code>), and Flashpoint has what it needs. A few extra lines of robot code (the CAN inventory, CAN bus status) let it do more; <a href="../robot-side/">Robot side</a> says what each one adds, with Java samples that compile.</p>
+<p>Turn on CTRE signal logging (<code>.hoot</code>) and the WPILib DataLog (<code>.wpilog</code>), and Flashpoint has what it needs. A few extra lines of robot code (the CAN inventory, CAN bus status) let it do more. <a href="../robot-side/">Robot side</a> says what each one adds, with Java samples that compile.</p>
 <h3 id="it-opens-advantagescope-instead-of-replacing-it">It opens AdvantageScope instead of replacing it<a class="headerlink" href="#it-opens-advantagescope-instead-of-replacing-it" title="Permanent link">&para;</a></h3>
-<p>When you need every frame of one log, Replay's <strong>OPEN IN ADVANTAGESCOPE</strong> opens the match's wpilog there, with the hoots in the same folder. Flashpoint is for the view across matches; AdvantageScope is for the deep dive. See <a href="../how-to/open-in-advantagescope/">Open a match in AdvantageScope</a>.</p>
+<p>When you need every frame of one log, Replay's <strong>OPEN IN ADVANTAGESCOPE</strong> opens the match's wpilog there, with the hoots in the same folder. Flashpoint is for the view across matches, and AdvantageScope is for the deep dive. See <a href="../how-to/open-in-advantagescope/">Open a match in AdvantageScope</a>.</p>
 <h3 id="its-free-and-open-source">It's free and open source<a class="headerlink" href="#its-free-and-open-source" title="Permanent link">&para;</a></h3>
-<p>BSD 3-Clause (<a href="https://github.com/IgniteRobotics/flashpoint/blob/main/LICENSE">license</a>). Built by FRC team 6829, Ignite Robotics, and open to <a href="../contributing/">contributions</a>.</p>
+<p>Flashpoint is BSD 3-Clause (<a href="https://github.com/IgniteRobotics/flashpoint/blob/main/LICENSE">license</a>). FRC team 6829, Ignite Robotics, built it, and it's open to <a href="../contributing/">contributions</a>.</p>
 <h2 id="what-it-doesnt-do-yet">What it doesn't do (yet)<a class="headerlink" href="#what-it-doesnt-do-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>REV and Phoenix 5 devices aren't supported.</strong> Flashpoint reads Phoenix 6 devices from their hoots (<a href="https://github.com/IgniteRobotics/flashpoint/issues/108">#108</a> tracks REV, <a href="https://github.com/IgniteRobotics/flashpoint/issues/109">#109</a> Phoenix 5).</li>
@@ -3110,7 +3110,7 @@
 <p>The <a href="../support-matrix/">support matrix</a> lists every device, log setup and platform with how it was tested, and <a href="../support-matrix/#known-limits">Known limits</a> has the rest.</p>
 <h2 id="see-it-for-yourself">See it for yourself<a class="headerlink" href="#see-it-for-yourself" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The <a href="../demo/">hosted demo</a> is Replay in your browser, on real matches from team 6829's robots. Nothing to install.</li>
+<li>The <a href="../demo/">hosted demo</a> has Replay, History and Anomalies (beta) in your browser, on real matches from team 6829's robot. Nothing to install.</li>
 <li>The <a href="../quickstart/">Quickstart</a> installs Flashpoint and gets your own match into Replay with three commands, or tries it on a <a href="../quickstart/#try-it-with-sample-logs">sample match</a> first.</li>
 </ul>
 
