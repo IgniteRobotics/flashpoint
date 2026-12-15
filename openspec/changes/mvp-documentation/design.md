@@ -268,7 +268,7 @@ Budget: under 60 s for the build, and under 8 min for the job.
 **Animations:**
 - Playwright `record_video_dir` at 1280×800 gives WebM (VP8) for the site.
 - The bundled ffmpeg from `imageio-ffmpeg`, a `docs` group dependency so no system install is needed, converts it to a GIF: two-pass palette, 12 fps, 960 px wide. The GIF is for the README and Chief Delphi.
-- Each animation is at most 20 s and at most 3 MB, or the command fails.
+- Each animation is at most 20 s, its WebM at most 2 MB and its GIF at most 3.5 MB, or the command fails. (The GIF limit was 3 MB until 2026-12-15: the same flow's GIF measured 2.6–3.3 MB across five CI captures, so a deploy failed at random. Changed on #23, PR #167.)
 - The 60 s announcement video for #81 is made by joining the flow recordings with the same ffmpeg (`docs-media.py reel`).
 
 **Determinism:** same corpus and code give the same file names. Bytes may differ (font hinting, video encoding), which is why freshness is "regenerated every deploy", not "byte-equal".
@@ -374,7 +374,7 @@ These touch full logs only through the capture and demo jobs:
 - **Unit drift tests:** at most 5 s added to the unit run; no network; under 200 MB.
 - **Strict site build:** at most 60 s and 1 GB RSS (placeholders, no corpus).
 - **Sample lake build** for capture and demo, five corpus groups: ingest at most 4 min total in CI (Q7 alone is 30–40 s on CI today), with each `ingest` and `derive` process within the existing 1 GB per-match budget (telemetry-lake spec). Capture is at most 5 min, Chromium included. The whole `docs.yml` run is at most 20 min.
-- **Media per version:** at most 12 MB in total (about 12 screenshots at 500 KB or less, 4 animations at 3 MB or less as GIF, plus WebMs at 2 MB or less each). The demo is at most 15 MB, and the offline zip at most 40 MB. That's about 70 MB per version on `gh-pages`, so the 1 GB site limit holds for more than 10 versions before old patch-less versions need pruning (D-c).
+- **Media per version:** at most 12 MB in total (about 12 screenshots at 500 KB or less, 4 animations at 3.5 MB or less as GIF, plus WebMs at 2 MB or less each). The demo is at most 15 MB, and the offline zip at most 40 MB. That's about 70 MB per version on `gh-pages`, so the 1 GB site limit holds for more than 10 versions before old patch-less versions need pruning (D-c).
 - **Wheel:** unchanged; no media, and still under 5 MB.
 
 ## Risks / Trade-offs

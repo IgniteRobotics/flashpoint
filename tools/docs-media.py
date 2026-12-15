@@ -782,7 +782,9 @@ def shoot(page: Any, watch: Watch, base_url: str, shot: dict[str, Any], out: Pat
 VIDEO_SIZE = {"width": 1280, "height": 800}
 ANIMATION_MIN_S = 6.0
 ANIMATION_MAX_S = 20.0
-GIF_BUDGET_KB = 3 * 1024
+# 3.5 MB: the same flow's GIF measured 2.6-3.3 MB across five CI captures, so 3 MB failed at
+# random (2026-12-15, #23).
+GIF_BUDGET_KB = 3584
 WEBM_BUDGET_KB = 2 * 1024
 GIF_FPS = 12
 GIF_WIDTH = 960

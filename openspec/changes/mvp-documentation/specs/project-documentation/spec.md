@@ -390,7 +390,7 @@ Capture conditions:
 - network access is blocked except loopback;
 - given the same corpus, sample releases and code, the same set of file names results.
 
-Size limits: each screenshot at most 500 KB; each animation at most 3 MB and at most 20 seconds. Every manifest entry SHALL carry alt text, and every page that shows the image SHALL use it.
+Size limits: each screenshot at most 500 KB; each animation at most 20 seconds, its WebM at most 2 MB and its GIF at most 3.5 MB. Every manifest entry SHALL carry alt text, and every page that shows the image SHALL use it.
 
 The output SHALL NOT be committed to the source branches, and SHALL NOT be included in the wheel or sdist.
 

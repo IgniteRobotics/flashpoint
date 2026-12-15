@@ -124,7 +124,7 @@ lake = "quarantine"  # a lake holding only the corpus's empty hoot
 expect = "#replay-empty-quarantined"
 alt = "Replay's empty state on a lake whose only file was quarantined, pointing at flashpoint doctor"
 
-# --- animations (WebM for the site, GIF for the README; at most 20 s and 3 MB each) ----------
+# --- animations (WebM for the site, at most 2 MB; GIF for the README, at most 3.5 MB; 20 s) ---
 
 [[shot]]
 id = "flow-ingest-to-replay"
