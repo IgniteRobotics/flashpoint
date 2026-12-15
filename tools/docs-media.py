@@ -617,7 +617,8 @@ def _sustained(page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
 # The import indicator's shots (import-notices) drive the served lake's activity journal the way
 # an import in another process would. They write to the `triage` lake, a throwaway copy, and the
 # busy import is left open, so its entry runs last.
-IMPORT_MATCHES = DEMO_MATCHES[:2]
+# Not the first match: Replay opens it, and a rebuild of the open match adds a "rebuilt" banner.
+IMPORT_MATCHES = DEMO_MATCHES[1:3]
 
 
 def _journal_run(shot: dict[str, Any], step: str, parent: Any = None) -> Any:
