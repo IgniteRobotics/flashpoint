@@ -41,6 +41,7 @@
 - [x] 5.3 Check the header at 1280 px and at phone width with the longest busy text ("Copying 69 files from NO NAME +1 more") and the panel holding 10 imports: no header wrap, no page scroll; verify with screenshots attached to the PR
   Checked 2026-12-05 at 1280 px and 390 px: the header is the same height with and without the indicator (69 px, 267 px), no page scroll, the panel opens under the indicator and holds 10 imports. Screenshots in ~/flashpoint-research/2026-12-05-live-import-updates/; tick once they are attached to the PR.
   Screenshots (header-busy-1280, header-busy-phone, panel-1280, panel-phone) attached to PR #167 by Josh 2026-12-15.
+  Rechecked 2026-12-15 after widening the indicator (Josh): with the real team name ("Ignite Robotics · 6829") the header WRAPPED at 1280 (69 -> 117 px); the 12-05 check used "6829" alone. Now, from 1200 px, the header stays on one line (`flex-wrap: nowrap`), the indicator sizes to its text with a 22ch floor, the team name gives way with an ellipsis, and the lake path is hidden below 1800 px (it's in Setup). Measured 390-1920 px with five indicator texts: header 69 px at 1200-1920, no page scroll in served or static mode; "Last import 14:32" fits from 1200, "Importing 2 of 7 files" from 1366, every text from 1600. Phone and 900 px unchanged.
 
 ## 6. Notices and desktop notifications
 

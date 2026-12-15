@@ -171,6 +171,7 @@ body.no-scanlines::after {
   font-size: var(--fs-xs);
   color: var(--accent-muted);
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 /* The team's name and number (team-branding): shown at every width, unlike the sub-title. */
 .brand__team {
@@ -2569,14 +2570,42 @@ a.download:hover {
 }
 
 /* ---------- Imports (import-notices): header indicator, panel, finish notices ---------- */
-/* A 12ch basis that grows (with the lake path) to 44ch: long text gives way (ellipsis)
-   before the header wraps, as the lake path does. */
+/* Narrow screens: a 12ch basis that grows (with the lake path) to 44ch, so long text gives way
+   (ellipsis) before the header wraps, as the lake path does. */
 .import-slot {
   display: flex;
   justify-content: flex-end;
   flex: 1 1 12ch;
   min-width: 12ch;
   max-width: 44ch;
+}
+/* Wide screens: the header stays on one line. The indicator sizes to its text (up to 44ch) and
+   keeps 22ch, room for "Last import 14:32". The lake path gives way first (Setup shows the lake
+   folder), then the team name and the indicator, with ellipses; the tabs and CRT never shrink.
+   Below 1800px the lake path would be a stub ("lak…"), so it's hidden. */
+@media (min-width: 1200px) {
+  .app-header {
+    flex-wrap: nowrap;
+  }
+  .app-header > .tabs,
+  .app-header > .btn {
+    flex-shrink: 0;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .import-slot {
+    flex: 0 1 auto;
+    min-width: 22ch;
+  }
+  .lake-path {
+    min-width: 0;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1799px) {
+  .lake-path {
+    display: none;
+  }
 }
 .import-indicator {
   min-width: 0;
