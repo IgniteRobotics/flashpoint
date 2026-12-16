@@ -24,7 +24,7 @@
 
 ## 4. API
 
-- [ ] 4.1 Test first: `/api/imports/activity` (paging; `problems` keeping `problems`, `failed`, `stopped` and interrupted imports; given-up pulls listed as files, `retry` pulls not), `/api/imports/audit` (shared filters, rows, lights, header counts, groups), and `/api/imports/match/<key>` (files with arrival per design D-f: robot pull, USB stick with label, manual, "arrival not recorded"); verify they fail
+- [x] 4.1 Test first: `/api/imports/activity` (paging; `problems` keeping `problems`, `failed`, `stopped` and interrupted imports; given-up pulls listed as files, `retry` pulls not), `/api/imports/audit` (shared filters, rows, lights, header counts, groups), and `/api/imports/match/<key>` (files with arrival per design D-f: robot pull, USB stick with label, manual, "arrival not recorded"); verify they fail
 - [ ] 4.2 Add the routes to `web/api.py` (design D-g); verify 4.1 passes and `pytest tests/web -m "not browser"` passes
 
 ## 5. Imports view
