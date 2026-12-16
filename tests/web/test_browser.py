@@ -188,6 +188,7 @@ def test_api_views_in_nav_only_when_served(page: Any, replay_site: dict[str, Any
         "HISTORY",
         "ANOMALIES",
         "0",
+        "IMPORTS",
         "SETUP",
         "LIVE",
         "CAN",
