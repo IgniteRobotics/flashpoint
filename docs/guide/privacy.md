@@ -2,7 +2,7 @@
 
 Flashpoint runs on your laptop and sends **no telemetry**: no usage statistics, no crash reports, no account, and no server of ours. Everything it works out stays in your lake. This page lists every connection it makes, what your logs contain, and how to share them safely.
 
-Checked by a test: with owlet already downloaded, ingesting, deriving, building Replay data and serving a match makes no connection beyond the laptop itself.
+Checked by a test: with owlet already downloaded and no The Blue Alliance key set, ingesting, deriving, building Replay data and serving a match makes no connection beyond the laptop itself.
 
 ## Every connection Flashpoint makes
 
@@ -11,6 +11,7 @@ Checked by a test: with owlet already downloaded, ingesting, deriving, building 
 | The first time it reads a hoot of a new version | CTRE's download server (`redist.ctr-electronics.com`), over HTTPS | A download of the `owlet` converter. Nothing about you or your logs is sent. It's cached in `~/.cache/flashpoint/`, so it happens once per hoot version ([install offline](how-to/install-offline.md) avoids it) |
 | [Robot pull](how-to/auto-import.md) (`flashpoint acquire`), only if you use it | Your roboRIO (`10.TE.AM.2`, `roborio-TEAM-frc.local` or `172.22.11.2`), over SSH and SFTP | Listing and copying log files from the robot, and reading its free space. Flashpoint never deletes files on the robot |
 | [Backup](how-to/back-up-the-lake.md), only if you set `backup.remote` | Wherever your rclone remote points (Google Drive, a NAS, another disk) | A copy of the lake and your config folder, by rclone |
+| `flashpoint derive` (and so `ingest`, `rebuild` and the automatic import), only if you set a The Blue Alliance read key (`tba_key` or `FLASHPOINT_TBA_KEY`) | The Blue Alliance (`www.thebluealliance.com`), over HTTPS | Your team number, an event key such as `2026gacmp`, and your read key, to fetch your qualification schedule for the [Imports view](reference/views/imports.md#missing-matches). At most once an hour per unfinished event; nothing else from your lake is sent. With no key, nothing is sent |
 | [Live CAN](how-to/live-can-health.md), only while the view is open | Your roboRIO, over NetworkTables | Reading the CAN health topics robot code publishes |
 | You click a docs link in the app or `doctor` output | The docs site (`igniterobotics.github.io`) | An ordinary web page visit, in your browser |
 

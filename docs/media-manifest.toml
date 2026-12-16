@@ -40,6 +40,24 @@ expect = "nav.tabs a[data-view='setup'][aria-current='page']"
 alt = "Setup view: install checks and the robot drafted from a log"
 
 [[shot]]
+id = "imports"
+kind = "screenshot"
+view = "imports"
+route = "#view=imports"
+steps = "none"
+expect = "#imports-audit [data-event] tr[data-match]"
+alt = "Imports view: an event's audit, one row per match with a light for logs, import, timing and identity"
+
+[[shot]]
+id = "replay-import-details"
+kind = "screenshot"
+view = "replay"
+route = "#view=replay"
+steps = "replay-import-details"
+expect = "#import-details:not([hidden]) [data-file]"
+alt = "Replay's IMPORT light open on a match: its files, how each arrived, and its checks"
+
+[[shot]]
 id = "live-can"
 kind = "screenshot"
 view = "live"

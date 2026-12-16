@@ -41,7 +41,7 @@ flowchart LR
     RIO -->|SFTP lvuser| ACQ
     USB -->|acquire: removable volumes, read-only| ACQ
     ACQ --> INBOX --> ING --> LAKE --> DUCK
-    TBA -.optional enrich.-> ING
+    TBA -.optional schedule after derive.-> LAKE
     DUCK --> APP & SITE & NB
     LAKE -->|download .wpilog link| AS
 ```

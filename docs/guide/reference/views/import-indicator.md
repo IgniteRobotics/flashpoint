@@ -44,6 +44,7 @@ Click the indicator (or Tab to it and press Enter) to open the panel. It closes 
 - **Now**: each import that's running, what it's doing and when it started.
 - **Warnings**: each warning, with its fix: a link to the right check in Setup, a command, or a page of this guide.
 - **Recent imports**: the last 10, newest first. Each shows when it ended, what started it (**Manual import**, **Auto-import** or **Robot file saved**), the robot or USB stick it came from, its result (OK, PROBLEMS, FAILED, STOPPED or INTERRUPTED), how many files it imported, each failed or quarantined file with its reason, and a link to each match whose Replay data it built.
+- **All imports and the audit**: opens the [Imports view](imports.md). Each recent import also has **Details in Imports**, which opens that import there.
 - **Desktop notifications** (see below).
 
 ## Notices

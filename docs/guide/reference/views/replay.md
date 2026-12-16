@@ -57,6 +57,9 @@ Events are listed in reverse order of their event key (`2026gacmp`, `2026gadal`)
 ## Match header
 
 - The match label and key, and **COPY LINK**, which copies the page address (it reads **COPIED** for a moment). The address holds the match, the tracks, the cursor, the selected marker, the zoom window, the overlay and the filters.
+- **IMPORT** with a light: the worst level of the match's [import checks](imports.md#the-checks). Press it to see the match's files, each with its kind, bus, size, how it arrived (robot pull with the robot's address, USB stick with its label, or manual import; "arrival not recorded" for a file imported before Flashpoint recorded it), when it first reached the lake, and its import result; then the checks that aren't OK, and a link to the match's row in [Imports](imports.md). Escape closes it. In a static export it reads **FILES** and lists the match's files only.
+
+    ![Replay's IMPORT light open on a match: its files, how each arrived, and its checks](../../assets/media/replay-import-details.png)
 - A line of facts: robot, event, start, duration, alignment (with the method), and the log files.
 - Notes, when they apply:
 

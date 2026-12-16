@@ -42,6 +42,7 @@ nav:
       - how-to/share-on-the-pit-network.md
       - how-to/live-can-health.md
       - how-to/triage-an-anomaly.md
+      - how-to/check-an-event.md
       - how-to/open-in-advantagescope.md
       - how-to/share-logs-privately.md
       - how-to/update-flashpoint.md
@@ -78,6 +79,7 @@ nav:
           - reference/views/setup.md
           - reference/views/live-can.md
           - reference/views/import-indicator.md
+          - reference/views/imports.md
       - privacy.md
   - Support matrix: support-matrix.md
   - Troubleshooting and FAQ:
