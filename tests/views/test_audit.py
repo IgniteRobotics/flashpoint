@@ -140,7 +140,7 @@ def test_quarantined_file_names_a_match_with_no_session(build: AuditLake) -> Non
 def test_short_coverage(build: AuditLake) -> None:
     build.match("2026gacmp_qm7", hoots=(Hoot("rio", warnings=("short-coverage",)), Hoot(CANIVORE)))
     row = rows_by_label(_event(build))["Q7"]
-    assert check(row, "short-coverage")["level"] == "warning"
+    assert check(row, "short-coverage")["level"] == "info"
 
 
 @pytest.mark.parametrize(
