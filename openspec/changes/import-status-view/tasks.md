@@ -1,7 +1,7 @@
 ## 1. Before starting
 
 - [x] 1.1 Confirm `live-import-updates` (#23) is merged into `development` (or at least its implementation is on this branch's base), then rebase `feature/19-import-status-view` onto `development`; verify `git log` shows #23's activity journal below this branch and `openspec validate import-status-view --strict` passes
-- [ ] 1.2 Review the level table in "Audit checks" against the team lake (`~/flashpoint-lake`): run the audit queries from a scratch script and count rows per level per event. If more than a third of GACMP's matches have a `warning`, bring the counts to Josh and adjust the levels before group 3; verify the decision is recorded in design.md D-b
+- [ ] 1.2 Review the level table in "Audit checks" against the team lake (`/Volumes/DataVault/flashpoint-lake`): run the audit queries from a scratch script and count rows per level per event. If more than a third of GACMP's matches have a `warning`, bring the counts to Josh and adjust the levels before group 3; verify the decision is recorded in design.md D-b
 - [ ] 1.3 File a follow-up issue "Record owlet export size differences (#4 tail loss)" for the Import checks, labelled `enhancement`, linked from #19; verify the issue exists and is linked
 
 ## 2. Schedule from The Blue Alliance
@@ -15,23 +15,23 @@
 
 ## 3. Audit queries
 
-- [ ] 3.1 Test first: `tests/views/test_audit.py` on synthetic lakes for every scenario in "Audit checks" (hoots without a wpilog, missing CANivore hoot, low alignment, unmapped devices, practice match with a wpilog only), each check's pass case, and the file-name matching of design D-c (an `FRC_…_GADAL_Q11` name, an `EVENT_Q11_…` hoot name, an unknown event code, `bench-test.hoot`); verify they fail
+- [ ] 3.1 Test first: `tests/views/test_audit.py` on synthetic lakes for every scenario in "Audit checks" (hoots without a wpilog, missing CANivore hoot, low alignment, unmapped devices, practice match with a wpilog only), each check's pass case, and the file-name matching of design D-c (an `FRC_…_GADAL_Q11` name, an `EVENT_Q11_…` hoot name, an unknown event code, `bench-test.hoot`), and given-up pulls ("Given-up pull counts towards its match", "Copied by hand", a `pending` pull never counting); verify they fail
 - [ ] 3.2 Add `src/flashpoint/views/audit.py` with the per-check queries and the level table (design D-a, D-b, D-e); verify 3.1 passes
 - [ ] 3.3 Test first, then implement: missing match rows from a cached schedule ("Scheduled match with no logs", "No schedule" with each reason, unplayed scheduled matches not flagged); verify the tests pass
-- [ ] 3.4 Test first, then implement: the two groups ("File with no match in its name", pulls that never reached the lake, "Session without a match key"); verify the tests pass
+- [ ] 3.4 Test first, then implement: the two groups ("File with no match in its name", a given-up pull with no match in its name, "Renamed TBD log", "Session without a match key"); verify the tests pass
 - [ ] 3.5 Test first (corpus marker): "Clean Q7", "Empty hoot counts towards its match", "Lost tail is info" on corpus lakes; verify they pass after 3.2–3.4
 - [ ] 3.6 Test first (perf marker), then tune: "Large lake" on a generated 300-match lake (under 2 s for all events, under 500 ms for one); verify it passes
 
 ## 4. API
 
-- [ ] 4.1 Test first: `/api/imports/activity` (paging, `problems`), `/api/imports/audit` (shared filters, rows, lights, header counts, groups), and `/api/imports/match/<key>` (files with arrival per design D-f: robot pull, USB stick with label, manual, "arrival not recorded"); verify they fail
+- [ ] 4.1 Test first: `/api/imports/activity` (paging; `problems` keeping `problems`, `failed`, `stopped` and interrupted imports; given-up pulls listed as files, `retry` pulls not), `/api/imports/audit` (shared filters, rows, lights, header counts, groups), and `/api/imports/match/<key>` (files with arrival per design D-f: robot pull, USB stick with label, manual, "arrival not recorded"); verify they fail
 - [ ] 4.2 Add the routes to `web/api.py` (design D-g); verify 4.1 passes and `pytest tests/web -m "not browser"` passes
 
 ## 5. Imports view
 
-- [ ] 5.1 Test first (browser marker): in `tests/web/test_browser_imports_view.py`, "In the navigation", "Event filter", "From the indicator", "Quarantine in the list", "Problems only", "Old lake", "Keyboard and screen reader", and refresh in place after a derive; verify they fail
+- [ ] 5.1 Test first (browser marker): in `tests/web/test_browser_imports_view.py`, "In the navigation", "Event filter", "From the indicator" (in the `import-notices` delta), "Quarantine in the list", "Failed pull in the list", "Retried pull not listed", "Problems only", "Old lake", "Keyboard and screen reader", and refresh in place after a derive; verify they fail
 - [ ] 5.2 Add `web/static/views/imports.js`, its `<script data-needs-api>` tag in `index.html`, and styles in `shell.css` (design D-h); verify 5.1 passes, every existing browser test passes, and `pre-commit run --all-files` is clean
-- [ ] 5.3 Add the import panel's links (from `import-notices`) to the Imports view and to each import; verify "From the indicator" passes
+- [ ] 5.3 Add the import panel's links to the Imports view and to each import (`import-notices` delta, "Import panel"), and open `#imports?import=<id>` with that import expanded; verify "From the indicator" passes and every existing import panel browser test passes
 - [ ] 5.4 Check the view at 1280 px and phone width with GACMP's audit expanded: no page scroll, lights readable; verify with screenshots attached to the PR
 
 ## 6. Import details in Replay
@@ -51,4 +51,4 @@
 
 - [ ] 8.1 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, `-m browser` with `env -u NODE_OPTIONS`, `-m corpus`, `-m perf`), `ruff check .`, `mypy`, and `openspec validate import-status-view --strict`; verify all pass
 - [ ] 8.2 [HUMAN] With a real The Blue Alliance read key, derive the team lake while online and check the GACMP and GADAL schedules: every qualification match 6829 played that has logs shows a row, and any missing match row is one the team really has no logs for. Record the result on #13
-- [ ] 8.3 [HUMAN] Pit check, not before 2026-12-12 (the robot is out the week of 2026-12-05) and after #23's 9.2: pull a match from the robot, then open Imports and the match's import details in Replay. Verify the match's row is `ok` or explains itself, and its files show "robot pull" with the robot's address. Record the result on #13 "At the robot"
+- [ ] 8.3 [HUMAN] Pit check, not before 2026-12-12 (the robot is out the week of 2026-12-05): pull a match from the robot, then open Imports and the match's import details in Replay. Verify the match's row is `ok` or explains itself, and its files show "robot pull" with the robot's address. Record the result on #13 "At the robot"

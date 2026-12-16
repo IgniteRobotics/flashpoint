@@ -7,15 +7,15 @@ Follow-up to roadmap phases **P3** and **P4** (docs/rewrite/06-roadmap.md §"Imp
 ## What Changes
 
 - **An Imports view** (served mode only) in the shell's navigation, with the shared season, robot and event filters.
-- **Activity:** every import in the journal, newest first, expandable to its steps and files, with a "problems only" toggle.
+- **Activity:** every import in the journal, newest first, expandable to its steps and files (including files the automatic import gave up pulling, as #23's panel lists them), with a "problems only" toggle (anything not `ok`, including stopped and interrupted imports).
 - **An audit table per event:** one row per match, with a status light per check, and rows for missing matches:
   - **Logs:** the wpilog, a hoot for each bus the robot file uses, and qualification matches the team played with no logs at all;
-  - **Import:** failed and quarantined files (listed under their match when the file name names one), short hoot coverage, and lost tails, which are info, not problems;
+  - **Import:** failed and quarantined files and given-up pulls (listed under their match when the file name names one; a pull still waiting for its retry is not a problem, as in #23), short hoot coverage, and lost tails, which are info, not problems;
   - **Timing:** hoot alignment confidence, and wpilogs anchored by a fallback instead of `systemTime`;
   - **Identity and framing:** unmapped devices, no CAN inventory, missing declared signals, and matches framed without robot-mode data.
   Each problem says what it means and what to do, with the CLI command where one helps. Rows link to Replay and AdvantageScope.
 - **Missing matches from an optional schedule.** Gaps in Q numbers prove nothing (a team plays about 12 of 80), so with a The Blue Alliance read key in `acquire.toml`, derive fetches the team's qualification schedule when online and caches it in the lake. The cache is lake data, backed up and restored with it. Offline with no cache, or with no key, the check is skipped and the audit says so. The key is never shown.
-- **Groups below the table:** files that never became part of a match (quarantined or failed with no match in their name, and pulls that never reached the lake), and sessions with no match key.
+- **Groups below the table:** files that never became part of a match (quarantined, failed or given-up pulls with no match in their name; pulls still waiting for a retry are not listed), and sessions with no match key.
 - **Import details in Replay:** an import light in the match header opens the match's files, how and when each arrived (robot pull, USB stick, manual), and its checks.
 
 ## Non-goals
@@ -35,8 +35,7 @@ Follow-up to roadmap phases **P3** and **P4** (docs/rewrite/06-roadmap.md §"Imp
 ### Modified Capabilities
 
 - `acquisition-service`: "Configuration" accepts an optional `tba_key`.
-
-The import indicator's panel (from `import-notices`) gains a link to the Imports view; that is an addition in `import-status`.
+- `import-notices`: "Import panel" links to the Imports view and to each import in it.
 
 ## Impact
 

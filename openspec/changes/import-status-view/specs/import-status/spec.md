@@ -5,7 +5,7 @@ Lets a student check, in one screen, whether every match of an event has its log
 ## ADDED Requirements
 
 ### Requirement: Imports view
-In served mode, the navigation SHALL list an Imports view. It SHALL NOT be listed in the static export. It SHALL show the shared season, robot and event filters (see `view-filters`), an **activity** section, and an **audit** section for the events the filters allow, newest event first. With the event filter on "all", the newest event SHALL be expanded and the others collapsed. The import indicator's panel (see `import-notices`) SHALL link to the Imports view, and each import in the panel SHALL link to that import in the activity section. The view SHALL refresh in place when an import's derive ends, like the other views (see `import-notices`, "Views refresh in place").
+In served mode, the navigation SHALL list an Imports view. It SHALL NOT be listed in the static export. It SHALL show the shared season, robot and event filters (see `view-filters`), an **activity** section, and an **audit** section for the events the filters allow, newest event first. With the event filter on "all", the newest event SHALL be expanded and the others collapsed. A link to one import (from the import panel, see `import-notices`, "Import panel") SHALL open the view with that import expanded in the activity section. The view SHALL refresh in place when an import's derive ends, like the other views (see `import-notices`, "Views refresh in place").
 
 #### Scenario: In the navigation
 - **WHEN** the app is served and the user opens the navigation
@@ -15,20 +15,24 @@ In served mode, the navigation SHALL list an Imports view. It SHALL NOT be liste
 - **WHEN** the lake holds corpus `2025-gadal-q30` and `2026-gacmp-q7`, and the user chooses event `2026gacmp`
 - **THEN** the audit shows only the `2026gacmp` event, and History opened afterwards reads event `2026gacmp`
 
-#### Scenario: From the indicator
-- **WHEN** the user opens the import panel and follows the newest import's link
-- **THEN** the Imports view opens with that import expanded in the activity section
-
 ### Requirement: Activity list
-The activity section SHALL list every import in the activity journal, newest first, 50 at a time with a control to show more. Each import SHALL show its start time, trigger, source (host or volume label, when pulled or copied), outcome, duration, and the counts of files ingested, failed and quarantined, and SHALL expand to its steps (each with its outcome and duration) and its files (each with its result and reason, and its match when known). A "problems only" toggle SHALL show only imports whose outcome is not `ok`. The toggle SHALL apply to this view only. A lake with no journal SHALL show "No imports recorded yet" and the audit SHALL still be shown.
+The activity section SHALL list every import in the activity journal, newest first, 50 at a time with a control to show more. Each import SHALL show its start time, trigger, source (host or volume label, when pulled or copied), outcome, duration, and the counts of files ingested, failed and quarantined, and SHALL expand to its steps (each with its outcome and duration) and its files: each processed file with its result and reason, and its match when known, and each file the automatic import gave up pulling (pull result `failed`) with its source path and pull reason, as the import panel lists them (see `import-activity`, "Served activity state"). A pull that will be tried again on the next cycle (result `retry`) SHALL NOT be listed. A "problems only" toggle SHALL show only imports whose outcome is not `ok`: `problems`, `failed`, `stopped`, and imports reported as interrupted (see `import-activity`, "Interrupted runs"). The toggle SHALL apply to this view only. A lake with no journal SHALL show "No imports recorded yet" and the audit SHALL still be shown.
 
 #### Scenario: Quarantine in the list
 - **WHEN** an ingest of `2026-gadal-q11-empty` and `2026-gacmp-q7` is the newest import, and the user expands it
 - **THEN** it shows outcome `problems`, the Q11 file as quarantined with reason `empty-file`, and the ingest, derive and Replay build steps
 
+#### Scenario: Failed pull in the list
+- **WHEN** a watch cycle verifies and ingests one file and gives up on another after its third failed copy, with reason `size-mismatch`, and the user expands that import
+- **THEN** it shows outcome `problems`, the ingested file, and the given-up file as a failed pull with reason `size-mismatch`
+
+#### Scenario: Retried pull not listed
+- **WHEN** a watch cycle's `FRC_TBD_` log vanishes during the copy (result `retry`) and the cycle's other files are ingested
+- **THEN** the import's outcome is `ok`, and the vanished file is not listed in it
+
 #### Scenario: Problems only
-- **WHEN** the journal holds 3 clean imports and 1 with a quarantined file, and the toggle is on
-- **THEN** only the import with the quarantined file is listed
+- **WHEN** the journal holds 3 clean imports, 1 with a quarantined file, 1 stopped by SIGTERM and 1 interrupted, and the toggle is on
+- **THEN** only the import with the quarantined file, the stopped import and the interrupted import are listed
 
 #### Scenario: Old lake
 - **WHEN** the lake was filled by a version without the activity journal
@@ -66,7 +70,8 @@ The audit SHALL apply these checks to each match. The level in brackets is the c
 - a match with no robot file has at least one hoot [`warning`].
 
 **Import**
-- no file of the match is `failed` [`warning`, with the reason and "retried on the next import"];
+- no file of the match failed to ingest (ledger stage `failed`, which the next ingest tries again) [`warning`, with the reason and "retried on the next import"];
+- no pull of the match was given up (pull ledger status `failed`: three copies failed, and acquire won't try it again) [`warning`, with the source, the path, the reason, and "the log may still be on the robot or the stick: copy it by hand and `flashpoint ingest` it"]; a given-up pull SHALL stop counting once a file with the same file name is in the lake;
 - no file of the match is quarantined [`problem`, with the reason, its meaning, and `flashpoint rebuild --quarantined` when the reason is not a file error];
 - each hoot covers the session (no `short-coverage`) [`warning`];
 - each hoot was read to its end (no `incomplete-read`), and each wpilog has no truncated bytes or orphan records [`info`: "The log's tail was lost, usually at power-off; everything before it is imported"].
@@ -81,7 +86,7 @@ The audit SHALL apply these checks to each match. The level in brackets is the c
 - every signal the robot file declares was logged [`info`, with the count of missing signals];
 - the match is framed from hoot robot-mode data [`info` when framed from Driver Station data, `warning` when it has no framing: "No auto and teleop bands"].
 
-A quarantined or failed file SHALL count towards a match when its original file name names that match's event and match (the `FRC_…_EVENT_Q7` and `EVENT_Q7_…` patterns). Checks SHALL read the lake's meta snapshots and robot files only, never the raw logs.
+A quarantined file, a file that failed to ingest, or a given-up pull SHALL count towards a match when its original file name (for a pull, the file name of its robot or volume path) names that match's event and match (the `FRC_…_EVENT_Q7` and `EVENT_Q7_…` patterns). A pull still waiting for another try (pull ledger status `pending`) SHALL NOT count towards any match. Checks SHALL read the lake's meta snapshots and robot files only, never the raw logs.
 
 #### Scenario: Hoots without a wpilog
 - **WHEN** the lake holds only the hoots of corpus `2026-gacmp-q7`
@@ -94,6 +99,14 @@ A quarantined or failed file SHALL count towards a match when its original file 
 #### Scenario: Empty hoot counts towards its match
 - **WHEN** the lake holds corpus `2026-gadal-q11-empty` and a wpilog for GADAL Q11
 - **THEN** the Q11 row's Import light is `problem`, naming the empty file and `empty-file`
+
+#### Scenario: Given-up pull counts towards its match
+- **WHEN** the pull ledger holds a given-up pull of a `FRC_…_GACMP_Q7.wpilog` with reason `size-mismatch`, and the lake holds Q7's hoots but no wpilog
+- **THEN** the Q7 row's Logs light is `problem` (no wpilog), and its Import light is `warning`, naming the given-up pull, its source and `size-mismatch`
+
+#### Scenario: Copied by hand
+- **WHEN** that wpilog is then imported from a USB stick
+- **THEN** the given-up pull no longer counts, and the Q7 row's Logs and Import lights are `ok`
 
 #### Scenario: Lost tail is info
 - **WHEN** the lake holds corpus `2026-gacmp-e10-truncated` in place of the E10 rio hoot
@@ -144,12 +157,16 @@ The read key SHALL never be shown in the app, in `doctor` output or in logs; whe
 
 ### Requirement: Files and sessions outside the audit
 Below the event tables, the audit SHALL list two groups, collapsed by default and each with a count:
-- **Not in any match:** quarantined and failed files whose names don't name a match, and files the acquire pull ledger saw that never reached the lake (with source, path and reason), each with its reason and what to do;
+- **Not in any match:** quarantined files, files that failed to ingest, and given-up pulls (pull ledger status `failed`, with source and path) whose names don't name a match, each with its reason and what to do. Pulls still waiting for another try (status `pending`, such as a `FRC_TBD_` log the robot renamed during the copy) SHALL NOT be listed;
 - **Not a match:** sessions with no match key (practice at home, tests), each with its start time, robot and files, and a link to Replay when it has Replay data.
 
 #### Scenario: File with no match in its name
 - **WHEN** a quarantined file is named `bench-test.hoot`
 - **THEN** it is listed under "Not in any match" with its reason, and under no event
+
+#### Scenario: Renamed TBD log
+- **WHEN** the pull ledger holds a `pending` pull of a `FRC_TBD_` wpilog with reason `vanished`, and the robot's renamed copy of that log is in the lake under its match name
+- **THEN** the TBD pull is listed under no group and on no match row
 
 #### Scenario: Session without a match key
 - **WHEN** the lake holds corpus `2025-nofms`
