@@ -357,7 +357,8 @@ class AuditQueries:
                 "imports_link": imports_link(key)}  # fmt: skip
 
     def audit(self, *, season: int | None = None, robot: str | None = None,
-              event: str | None = None) -> dict[str, Any]:  # fmt: skip
+              event: str | None = None, with_combos: bool = False) -> dict[str, Any]:  # fmt: skip
+        """The audit for the filters; `with_combos` adds the unfiltered filter choices."""
         snap = self._snapshots()
         by_event: dict[str, list[Row]] = defaultdict(list)
         devices: dict[str, dict[str, set[tuple[str, str, int]]]] = defaultdict(
@@ -389,7 +390,8 @@ class AuditQueries:
             events.append({**summary, "schedule": state.describe(cached)})
         events.sort(key=lambda e: (max(times[e["event"]], default=""), e["event"]), reverse=True)
         outside = sorted(snap.outside, key=lambda e: e["name"])
-        return {"events": events, "not_in_match": outside,
+        extra = {"combos": _combos(snap, rows)} if with_combos else {}
+        return {**extra, "events": events, "not_in_match": outside,
                 "not_a_match": snap.not_a_match(season, robot)}  # fmt: skip
 
 
@@ -430,6 +432,21 @@ def _missing_rows(ev: str, present: set[str], cached: schedule.Schedule | None,
         row: Row = {"match_key": key, "label": match_label(key), "robot": None, "sessions": []}
         out.append({**row, "lights": lights, "level": "warning", "checks": checks, "missing": True})
     return out
+
+
+def _combos(snap: _Snapshots, rows: dict[str, _Row]) -> list[Row]:
+    """Every (season, robot, event) the audit holds, unfiltered, with its latest wpilog start,
+    for the shared filter bar (view-filters); History's come from gold, which a match with no
+    wpilog never reaches."""
+    last: dict[tuple[str, str | None, str], str] = {}
+    for key, row in rows.items():
+        ev = _event_of(key)
+        season = str(next((s["season"] for s in row.sessions), ev[:4]))
+        combo = (season, _row_robot(row, snap.robots), ev)
+        starts = [(snap.wpilog(s) or {}).get("utc_start") or "" for s in row.sessions]
+        last[combo] = max([last.get(combo, ""), *starts])
+    return [{"season": c[0], "robot": c[1], "event": c[2], "last": t or None}
+            for c, t in sorted(last.items(), key=lambda kv: (kv[0][0], kv[0][2]))]  # fmt: skip
 
 
 def imports_link(key: str) -> str:

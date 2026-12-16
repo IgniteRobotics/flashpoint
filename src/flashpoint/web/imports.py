@@ -78,6 +78,7 @@ class ImportsApi:
             season=int(season_text) if season_text else None,
             robot=values.get("robot") or None,
             event=values.get("event") or None,
+            with_combos=True,
         )
 
     def match(self, key: str, params: dict[str, list[str]]) -> Response:

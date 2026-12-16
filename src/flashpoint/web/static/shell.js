@@ -341,6 +341,8 @@
       button.disabled = false;
     }
   }
+  /* Launch one match from any button (the Imports audit's per-row AS button). */
+  FP.launch = launch;
   /* The launch action for one match, or null in a static export (the downloads stay). */
   FP.launchPanel = (key) => {
     if (MODE.static) return null;
@@ -1245,6 +1247,16 @@
       h('div', { class: 'meta' }, filesText(i)),
       i.problems.map((p) => h('div', { class: 'import-problem' }, problemText(p))),
       i.errors.map((e) => h('div', { class: 'import-problem' }, errorText(e))),
+      h(
+        'a',
+        {
+          class: 'import-details-link',
+          href: FP.link({ view: 'imports', import: i.id }),
+          dataset: { importLink: i.id },
+          on: { click: () => closePanel(false) },
+        },
+        'Details in Imports',
+      ),
       i.matches.length
         ? h(
             'div',
@@ -1361,6 +1373,15 @@
         { id: 'import-recent' },
         h('h3', { class: 'label' }, 'RECENT IMPORTS'),
         s.recent.length ? s.recent.map(itemView) : h('p', { class: 'meta' }, 'No imports yet.'),
+        h(
+          'a',
+          {
+            id: 'import-panel-imports',
+            href: FP.link({ view: 'imports' }),
+            on: { click: () => closePanel(false) },
+          },
+          'All imports and the audit',
+        ),
       ),
       notifyView(),
       h('p', { class: 'meta' }, FP.docLink('import-indicator', 'About imports and this panel')),

@@ -30,8 +30,8 @@
 ## 5. Imports view
 
 - [x] 5.1 Test first (browser marker): in `tests/web/test_browser_imports_view.py`, "In the navigation", "Event filter", "From the indicator" (in the `import-notices` delta), "Quarantine in the list", "Failed pull in the list", "Retried pull not listed", "Problems only", "Old lake", "Keyboard and screen reader", and refresh in place after a derive; verify they fail
-- [ ] 5.2 Add `web/static/views/imports.js`, its `<script data-needs-api>` tag in `index.html`, and styles in `shell.css` (design D-h); verify 5.1 passes, every existing browser test passes, and `pre-commit run --all-files` is clean
-- [ ] 5.3 Add the import panel's links to the Imports view and to each import (`import-notices` delta, "Import panel"), and open `#imports?import=<id>` with that import expanded; verify "From the indicator" passes and every existing import panel browser test passes
+- [x] 5.2 Add `web/static/views/imports.js`, its `<script data-needs-api>` tag in `index.html`, and styles in `shell.css` (design D-h); verify 5.1 passes, every existing browser test passes, and `pre-commit run --all-files` is clean
+- [x] 5.3 Add the import panel's links to the Imports view and to each import (`import-notices` delta, "Import panel"), and open `#imports?import=<id>` with that import expanded; verify "From the indicator" passes and every existing import panel browser test passes
 - [ ] 5.4 Check the view at 1280 px and phone width with GACMP's audit expanded: no page scroll, lights readable; verify with screenshots attached to the PR
 
 ## 6. Import details in Replay
