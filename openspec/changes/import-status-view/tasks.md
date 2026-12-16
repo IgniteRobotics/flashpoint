@@ -2,11 +2,11 @@
 
 - [x] 1.1 Confirm `live-import-updates` (#23) is merged into `development` (or at least its implementation is on this branch's base), then rebase `feature/19-import-status-view` onto `development`; verify `git log` shows #23's activity journal below this branch and `openspec validate import-status-view --strict` passes
 - [ ] 1.2 Review the level table in "Audit checks" against the team lake (`/Volumes/DataVault/flashpoint-lake`): run the audit queries from a scratch script and count rows per level per event. If more than a third of GACMP's matches have a `warning`, bring the counts to Josh and adjust the levels before group 3; verify the decision is recorded in design.md D-b
-- [ ] 1.3 File a follow-up issue "Record owlet export size differences (#4 tail loss)" for the Import checks, labelled `enhancement`, linked from #19; verify the issue exists and is linked
+- [x] 1.3 File a follow-up issue "Record owlet export size differences (#4 tail loss)" for the Import checks, labelled `enhancement`, linked from #19; verify the issue exists and is linked
 
 ## 2. Schedule from The Blue Alliance
 
-- [ ] 2.1 Test first: `acquire.toml` accepts `tba_key` (scenario "The Blue Alliance key"), `FLASHPOINT_TBA_KEY` wins over the file, and Setup's config view and `doctor` show "set" / "not set", never the value ("Key never shown"); verify they fail
+- [x] 2.1 Test first: `acquire.toml` accepts `tba_key` (scenario "The Blue Alliance key"), `FLASHPOINT_TBA_KEY` wins over the file, and Setup's config view and `doctor` show "set" / "not set", never the value ("Key never shown"); verify they fail
 - [ ] 2.2 Add `tba_key` to `acquire/config.py` and mask it in `setup/config_api.py` and `doctor`; verify 2.1 passes and `pytest tests/acquire/test_config.py tests/setup` passes
 - [ ] 2.3 Test first, against a local HTTP test server standing in for The Blue Alliance: "Fetched when online", "Offline at the venue" (connection refused and a server that never answers, capped at 5 s), "No key" (no request made), "Finished event is not fetched again", refetch after an hour for an unfinished event, and a malformed answer (one line printed, earlier cache kept); verify they fail
 - [ ] 2.4 Add `src/flashpoint/meta/schedule.py` (design D-d2) and call it after a successful derive; verify 2.3 passes and `pytest tests/semantics tests/test_ingest_derive_failure.py` passes, with no test touching the real network
