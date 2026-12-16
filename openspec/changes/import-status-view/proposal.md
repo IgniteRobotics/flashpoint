@@ -10,7 +10,7 @@ Follow-up to roadmap phases **P3** and **P4** (docs/rewrite/06-roadmap.md §"Imp
 - **Activity:** every import in the journal, newest first, expandable to its steps and files (including files the automatic import gave up pulling, as #23's panel lists them), with a "problems only" toggle (anything not `ok`, including stopped and interrupted imports).
 - **An audit table per event:** one row per match, with a status light per check, and rows for missing matches:
   - **Logs:** the wpilog, a hoot for each bus the robot file uses, and qualification matches the team played with no logs at all;
-  - **Import:** failed and quarantined files and given-up pulls (listed under their match when the file name names one; a pull still waiting for its retry is not a problem, as in #23), short hoot coverage, and lost tails, which are info, not problems;
+  - **Import:** failed and quarantined files and given-up pulls (listed under their match when the file name names one; a pull still waiting for its retry is not a problem, as in #23), and short hoot coverage and lost tails, which are info, not problems;
   - **Timing:** hoot alignment confidence, and wpilogs anchored by a fallback instead of `systemTime`;
   - **Identity and framing:** unmapped devices, no CAN inventory, missing declared signals, and matches framed without robot-mode data.
   Each problem says what it means and what to do, with the CLI command where one helps. Rows link to Replay and AdvantageScope.

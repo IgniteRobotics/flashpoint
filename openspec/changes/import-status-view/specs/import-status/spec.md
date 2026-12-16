@@ -47,7 +47,7 @@ The table header SHALL count the event's matches by their worst level. When any 
 
 #### Scenario: Clean Q7
 - **WHEN** the lake holds corpus `2026-gacmp-q7` with the `2026-comp` robot file
-- **THEN** the `2026gacmp` audit has a Q7 row whose four lights are `ok`, linking to `2026gacmp_qm7` in Replay
+- **THEN** the `2026gacmp` audit has a Q7 row whose Logs, Import and Timing lights are `ok` and whose Identity light is `info` (no CAN inventory, declared signals not logged), linking to `2026gacmp_qm7` in Replay
 
 #### Scenario: Scheduled match with no logs
 - **WHEN** a synthetic lake holds team 6829's qualification matches 4 and 19 of event `2026gacmp`, and its cached schedule lists 6829 in played matches 4, 11 and 19
@@ -77,7 +77,7 @@ The audit SHALL apply these checks to each match. The level in brackets is the c
 - no file of the match failed to ingest (ledger stage `failed`, which the next ingest tries again) [`warning`, with the reason and "retried on the next import"];
 - no pull of the match was given up (pull ledger status `failed`: three copies failed, and acquire won't try it again) [`warning`, with the source, the path, the reason, and "the log may still be on the robot or the stick: copy it by hand and `flashpoint ingest` it"]; a given-up pull SHALL stop counting once a file with the same file name is in the lake;
 - no file of the match is quarantined [`problem`, with the reason, its meaning, and `flashpoint rebuild --quarantined` when the reason is not a file error];
-- each hoot covers the session (no `short-coverage`) [`warning`];
+- each hoot covers the session (no `short-coverage`: ingest's check for a hoot cut off early, which owlet converts without error) [`info`: the hoot's tail was lost, it ends well before the other logs of this match, and everything before it is imported];
 - each hoot was read to its end (no `incomplete-read`), and each wpilog has no truncated bytes or orphan records [`info`: "The log's tail was lost, usually at power-off; everything before it is imported"].
 
 **Timing**
