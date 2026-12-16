@@ -15,6 +15,7 @@ from typing import Any
 
 import duckdb
 
+from flashpoint import activity
 from flashpoint.lake.ledger import INCOMPLETE_READ
 from flashpoint.lake.paths import LakePaths
 from flashpoint.meta import schedule
@@ -66,7 +67,7 @@ _COLUMNS: dict[str, dict[str, str]] = {
     "session_hoots": {"log_id": "VARCHAR", "session_id": "VARCHAR", "bus": "VARCHAR",
                       "method": "VARCHAR", "confidence": "VARCHAR"},
     "files": {"sha256": "VARCHAR", "kind": "VARCHAR", "stage": "VARCHAR", "reason": "VARCHAR",
-              "warnings": "VARCHAR", "first_seen": "VARCHAR"},
+              "warnings": "VARCHAR", "first_seen": "VARCHAR", "size": "BIGINT"},
     "aliases": {"sha256": "VARCHAR", "name": "VARCHAR"},
     "logs": {"log_id": "VARCHAR", "kind": "VARCHAR", "utc_start": "VARCHAR",
              "anchor_source": "VARCHAR", "truncated_bytes": "BIGINT",
@@ -76,7 +77,7 @@ _COLUMNS: dict[str, dict[str, str]] = {
                          "can_id": "BIGINT"},
     "missing_signals": {"session_id": "VARCHAR"},
     "pulls": {"source_kind": "VARCHAR", "source_id": "VARCHAR", "remote_path": "VARCHAR",
-              "status": "VARCHAR", "reason": "VARCHAR"},
+              "status": "VARCHAR", "reason": "VARCHAR", "sha256": "VARCHAR"},
 }  # fmt: skip
 
 
@@ -328,6 +329,33 @@ class AuditQueries:
             return _ScheduleState(None, "no The Blue Alliance read key (tba_key in acquire.toml)")
         return _ScheduleState(settings.team, None)
 
+    def match(self, key: str) -> Row | None:
+        """One match's files, with how each arrived, and its checks (Replay's import panel), or
+        None when the lake has no session or file for it."""
+        snap = self._snapshots()
+        row = snap.rows().get(key)
+        if row is None:
+            return None
+        robot = _row_robot(row, snap.robots)
+        checks = _Checks(snap, row, robot).all()
+        arrivals = _Arrivals(snap.tables["pulls"], self.lake.meta)
+        buses = {h["log_id"]: h["bus"] for hs in snap.hoots.values() for h in hs}
+        shas = [i for s in row.sessions for i in snap.session_files(s)]
+        shas += [f["sha256"] for f in row.bad_files if f["sha256"] not in shas]
+        files = []
+        for sha in dict.fromkeys(shas):
+            f = snap.files.get(sha) or {}
+            files.append({
+                "sha256": sha, "name": snap.name(sha), "kind": f.get("kind"),
+                "bus": buses.get(sha), "size": f.get("size"), "first_seen": f.get("first_seen"),
+                "result": f.get("stage"), "reason": f.get("reason"),
+                "warnings": [w for w in (f.get("warnings") or "").split(",") if w],
+                "arrival": arrivals.of(sha),
+            })  # fmt: skip
+        return {"match_key": key, "label": match_label(key), "robot": robot,
+                "level": _worst(c["level"] for c in checks), "checks": checks, "files": files,
+                "imports_link": imports_link(key)}  # fmt: skip
+
     def audit(self, *, season: int | None = None, robot: str | None = None,
               event: str | None = None) -> dict[str, Any]:  # fmt: skip
         snap = self._snapshots()
@@ -402,6 +430,48 @@ def _missing_rows(ev: str, present: set[str], cached: schedule.Schedule | None,
         row: Row = {"match_key": key, "label": match_label(key), "robot": None, "sessions": []}
         out.append({**row, "lights": lights, "level": "warning", "checks": checks, "missing": True})
     return out
+
+
+def imports_link(key: str) -> str:
+    return f"#view=imports&event={_event_of(key)}&match={key}"
+
+
+class _Arrivals:
+    """How each file reached the lake (design D-f): the pull ledger's row for its hash (a robot
+    pull with the host, or a USB stick with the label the journal's `pull-start` recorded, else
+    the volume id), else a manual import in the activity journal, else not recorded (None)."""
+
+    def __init__(self, pulls: list[Row], meta: Path) -> None:
+        done = ("verified", "size-verified")
+        self.pulls = {p["sha256"]: p for p in pulls if p["sha256"] and p["status"] in done}
+        parents: dict[str, str | None] = {}
+        self.manual: set[str] = set()
+        self.roots: dict[str, set[str]] = defaultdict(set)  # file hash -> its imports' roots
+        self.labels: dict[str, str] = {}  # root run -> the volume label it copied from
+        for event in activity.read_journal(meta):
+            run, parent = event["run"], event.get("parent")
+            parents.setdefault(run, parent if isinstance(parent, str) else None)
+            root, seen = run, {run}
+            while (up := parents.get(root)) and up not in seen:  # a looped journal ends here
+                root = up
+                seen.add(up)
+            if event["kind"] == "file" and isinstance(event.get("sha256"), str):
+                self.roots[event["sha256"]].add(root)
+                if event.get("trigger") == "manual":
+                    self.manual.add(event["sha256"])
+            elif event["kind"] == "pull-start" and event.get("source") == "volume":
+                self.labels.setdefault(root, str(event.get("label") or ""))
+
+    def of(self, sha: str) -> Row | None:
+        pull = self.pulls.get(sha)
+        if pull is not None:
+            if pull["source_kind"] == "robot":
+                return {"how": "robot pull", "source": pull["source_id"]}
+            labels = [self.labels[r] for r in sorted(self.roots.get(sha, ())) if self.labels.get(r)]
+            return {"how": "USB stick", "source": labels[0] if labels else pull["source_id"]}
+        if sha in self.manual:
+            return {"how": "manual import", "source": None}
+        return None
 
 
 def _row_robot(row: _Row, robots: dict[str, RobotConfig]) -> str | None:
