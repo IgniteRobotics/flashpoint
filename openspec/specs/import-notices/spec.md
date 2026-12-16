@@ -32,7 +32,7 @@ An interrupted import SHALL show as a warning ("Import interrupted HH:MM"), not 
 - **THEN** no import indicator is shown and no activity request is made
 
 ### Requirement: Import panel
-Opening the indicator SHALL show a panel with: each import in progress (step, trigger, phase, source, files done of planned, and the time it started); each warning with its message and its fix (a Setup action as a link to Setup, a command shown as copyable text, or a docs link); the last 10 imports, each with its time, trigger, outcome, file counts, each failed or quarantined file with its reason, and each match whose Replay data was written as a link that opens it in Replay; and the desktop notification setting. The panel SHALL close with Escape, a second click on the indicator, or a click outside it, and return focus to the indicator.
+Opening the indicator SHALL show a panel with: each import in progress (step, trigger, phase, source, files done of planned, and the time it started); each warning with its message and its fix (a Setup action as a link to Setup, a command shown as copyable text, or a docs link); the last 10 imports, each with its time, trigger, outcome, file counts, each failed or quarantined file with its reason, and each match whose Replay data was written as a link that opens it in Replay; and the desktop notification setting. The panel SHALL also link to the Imports view, and each finished import in its list SHALL link to that import in the Imports view's activity section (see `import-status`, "Imports view"). The panel SHALL close with Escape, a second click on the indicator, or a click outside it, and return focus to the indicator.
 
 #### Scenario: Quarantine in the panel
 - **WHEN** an ingest of `2026-gadal-q11-empty` and `2026-gacmp-q7` has finished and the panel is opened
@@ -45,6 +45,10 @@ Opening the indicator SHALL show a panel with: each import in progress (step, tr
 #### Scenario: Keyboard
 - **WHEN** a user tabs to the indicator, presses Enter, then Escape
 - **THEN** the panel opens, then closes, and focus is back on the indicator
+
+#### Scenario: From the indicator
+- **WHEN** the user opens the import panel and follows the newest import's link
+- **THEN** the Imports view opens with that import expanded in the activity section
 
 ### Requirement: Finish notices
 When an import that the page did not already know as finished ends, and it ingested, failed or quarantined at least one file, wrote Replay data for at least one match, or had a failed derive or Replay build, the page SHALL show a notice. It SHALL name the matches whose Replay data was written (up to 5, then "+N more", each a link to Replay), the files ingested, and each problem with its reason. A failed derive or Replay build SHALL name the command that redoes it (`flashpoint derive --report` or `flashpoint report`). A notice with no problem SHALL disappear after 10 seconds unless the pointer or focus is on it; a notice with a problem SHALL stay until dismissed. At most 3 notices SHALL show at once, the oldest giving way first. Imports that finished before the page loaded SHALL NOT produce notices, and no notice SHALL be shown when an import starts.
