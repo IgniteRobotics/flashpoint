@@ -20,7 +20,7 @@
 - [x] 3.3 Test first, then implement: missing match rows from a cached schedule ("Scheduled match with no logs", "No schedule" with each reason, unplayed scheduled matches not flagged), and "Restored offline" at the audit level (the same missing match rows after backup, restore and rebuild; 2.5 covers the cache's round trip); verify the tests pass
 - [x] 3.4 Test first, then implement: the two groups ("File with no match in its name", a given-up pull with no match in its name, "Renamed TBD log", "Session without a match key"); verify the tests pass
 - [x] 3.5 Test first (corpus marker): "Clean Q7", "Empty hoot counts towards its match", "Lost tail is info" on corpus lakes; verify they pass after 3.2–3.4
-- [ ] 3.6 Test first (perf marker), then tune: "Large lake" on a generated 300-match lake (under 2 s for all events, under 500 ms for one); verify it passes
+- [x] 3.6 Test first (perf marker), then tune: "Large lake" on a generated 300-match lake (under 2 s for all events, under 500 ms for one); verify it passes
 
 ## 4. API
 
