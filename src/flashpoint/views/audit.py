@@ -17,6 +17,7 @@ import duckdb
 
 from flashpoint.lake.ledger import INCOMPLETE_READ
 from flashpoint.lake.paths import LakePaths
+from flashpoint.meta import schedule
 from flashpoint.meta.extract import parse_hoot_filename, parse_wpilog_filename
 from flashpoint.readers.reasons import ReasonKind, kind_of
 from flashpoint.report.build import match_label
@@ -244,6 +245,19 @@ class AuditQueries:
             con.close()
         return _Snapshots(tables, self._robots())
 
+    def _schedule_state(self) -> "_ScheduleState":
+        from flashpoint.acquire.config import AcquireConfig, AcquireConfigError
+
+        try:
+            settings = AcquireConfig.load(self.config_root)
+        except AcquireConfigError:
+            return _ScheduleState(None, "acquire.toml is invalid")
+        if settings.team is None:
+            return _ScheduleState(None, "no team number in acquire.toml")
+        if not settings.tba_read_key():
+            return _ScheduleState(None, "no The Blue Alliance read key (tba_key in acquire.toml)")
+        return _ScheduleState(settings.team, None)
+
     def audit(self, *, season: int | None = None, robot: str | None = None,
               event: str | None = None) -> dict[str, Any]:  # fmt: skip
         snap = self._snapshots()
@@ -267,9 +281,55 @@ class AuditQueries:
                 start = (snap.wpilog(s) or {}).get("utc_start")
                 times[ev] += [start] if start else []
             by_event[ev].append(_row_dict(key, row, row_robot, _Checks(snap, row, row_robot).all()))
-        events = [_event_dict(ev, ev_rows, devices[ev]) for ev, ev_rows in by_event.items()]
+        state = self._schedule_state()
+        events = []
+        for ev, ev_rows in by_event.items():
+            cached = schedule.load_schedule(self.lake.meta, ev) if state.team else None
+            ev_rows += _missing_rows(ev, {r["match_key"] for r in ev_rows}, cached, state)
+            ev_rows.sort(key=lambda r: _sort_key(r["match_key"]))
+            summary = _event_dict(ev, ev_rows, devices[ev])
+            events.append({**summary, "schedule": state.describe(cached)})
         events.sort(key=lambda e: (max(times[e["event"]], default=""), e["event"]), reverse=True)
         return {"events": events, "not_in_match": [], "not_a_match": []}
+
+
+@dataclass(frozen=True)
+class _ScheduleState:
+    """Whether the missing match check can run: a team and a read key, then a cached schedule."""
+
+    team: int | None
+    reason: str | None
+
+    def describe(self, cached: schedule.Schedule | None) -> Row:
+        if self.team is None or cached is None:
+            reason = self.reason or "not fetched yet: derive fetches it while this laptop is online"
+            message = f"Missing matches not checked: no schedule ({reason})"
+            return {"checked": False, "message": message, "fetched_at": None}
+        fetched = cached.fetched_at.isoformat()
+        message = f"Qualification schedule from The Blue Alliance, fetched {fetched[:16]}Z"
+        return {"checked": True, "message": message, "fetched_at": fetched}
+
+
+def _missing_rows(ev: str, present: set[str], cached: schedule.Schedule | None,
+                  state: _ScheduleState) -> list[Row]:  # fmt: skip
+    """A row for each qualification match the team played by the schedule with no log at all."""
+    if cached is None or state.team is None:
+        return []
+    out = []
+    for m in cached.matches:
+        key = f"{ev}_qm{m.match_number}"
+        if not m.played or key in present:
+            continue
+        message = (
+            f"{state.team} played {match_label(key)} by The Blue Alliance's schedule (fetched"
+            f" {cached.fetched_at.date().isoformat()}), but no log of it is in the lake. Look on"
+            " the robot's USB stick, and check that the robot pull ran"
+        )
+        checks = [_check("Logs", "missing-match", "warning", message)]
+        lights = {g: "warning" if g == "Logs" else "ok" for g in GROUPS}
+        row: Row = {"match_key": key, "label": match_label(key), "robot": None, "sessions": []}
+        out.append({**row, "lights": lights, "level": "warning", "checks": checks, "missing": True})
+    return out
 
 
 def _row_robot(row: _Row, robots: dict[str, RobotConfig]) -> str | None:
