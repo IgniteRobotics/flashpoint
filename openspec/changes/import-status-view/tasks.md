@@ -36,7 +36,7 @@
 
 ## 6. Import details in Replay
 
-- [ ] 6.1 Test first (browser marker): "Q7 from a USB stick", "Imported before the journal", the light's level matching the audit row, and the static export showing files without arrival or checks; verify they fail
+- [x] 6.1 Test first (browser marker): "Q7 from a USB stick", "Imported before the journal", the light's level matching the audit row, and the static export showing files without arrival or checks; verify they fail
 - [ ] 6.2 Add the import light and panel to `views/replay.js`; verify 6.1 passes and every existing Replay browser test passes
 
 ## 7. Docs
