@@ -118,8 +118,9 @@ def test_request_sends_only_team_event_and_key(tba: FakeTba, meta: Path) -> None
     assert len(tba.requests) == 1
     request = tba.requests[0]
     assert request["path"] == PATH  # no query string
-    assert request["headers"]["X-TBA-Auth-Key"] == KEY
-    assert not {"Cookie", "Authorization"} & set(request["headers"])
+    headers = {name.lower(): value for name, value in request["headers"].items()}
+    assert headers["x-tba-auth-key"] == KEY  # header names are case-insensitive
+    assert not {"cookie", "authorization"} & set(headers)
 
 
 def test_timeout_is_five_seconds() -> None:
