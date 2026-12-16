@@ -245,7 +245,8 @@ def test_old_lake(page: Any, tmp_path: Path) -> None:
 
 
 def test_from_the_indicator(page: Any, site: Site) -> None:
-    watch = _imports(page, site.url, "#view=history")
+    page.add_init_script(FAST_POLL)
+    watch = _open(page, site.url, "#view=history")
     page.click("#import-indicator")
     page.wait_for_selector("#import-panel a#import-panel-imports")
     page.click(f"#import-panel a[data-import-link='{site.newest}']")
