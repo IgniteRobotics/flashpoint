@@ -135,6 +135,37 @@ def match_of_name(name: str) -> str | None:
     return None
 
 
+def bad_file_text(f: Row) -> tuple[str, str | None]:
+    """The message and command for a failed or quarantined file."""
+    if f["stage"] == "failed":
+        return f"{f['name']} failed to import ({f['reason']}); retried on the next import", None
+    reason = f["reason"] or "unknown"
+    meaning = REASON_MEANINGS.get(reason.split(":", 1)[0])
+    retry = kind_of(reason) != ReasonKind.FILE or reason.startswith("unsupported-compliancy")
+    message = f"{f['name']} was quarantined: {reason}" + (f" ({meaning})" if meaning else "")
+    return message, REBUILD_QUARANTINED if retry else None
+
+
+def given_up_text(p: Row) -> str:
+    """The message for a pull the automatic import gave up on (pull ledger status `failed`)."""
+    robot = p["source_kind"] == "robot"
+    source = f"the robot at {p['source_id']}" if robot else f"the USB stick {p['source_id']}"
+    return (
+        f"The automatic import gave up copying {p['name']} from {source} after"
+        f" {GIVE_UP_ATTEMPTS} tries ({p['reason']}). The log may still be on the robot or"
+        " the stick: copy it by hand and `flashpoint ingest` it"
+    )
+
+
+def _stamp_of(session_id: str) -> str | None:
+    """A hoot-only session's start from its id (`hoot-YYYY-MM-DD_HH-MM-SS…`), as ISO 8601."""
+    found = re.match(r"^hoot-(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})", session_id)
+    if not found:
+        return None
+    day, hh, mm, ss = found.groups()
+    return f"{day}T{hh}:{mm}:{ss}+00:00"
+
+
 @dataclass
 class _Row:
     key: str
@@ -156,6 +187,7 @@ class _Snapshots:
     framing: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     unmapped: dict[str, list[Row]] = field(default_factory=lambda: defaultdict(list))
     missing: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    outside: list[Row] = field(default_factory=list)  # filled by rows()
 
     def __post_init__(self) -> None:
         t = self.tables
@@ -187,26 +219,64 @@ class _Snapshots:
         """Match rows from sessions, then the failed and quarantined files and given-up pulls
         whose names name a match of an event the lake holds (design D-c)."""
         rows: dict[str, _Row] = {}
+        self.outside = []
         for s in self.tables["sessions"]:
             if s["kind"] == "match" and s["match_key"]:
                 rows.setdefault(s["match_key"], _Row(s["match_key"])).sessions.append(s)
         events = {_event_of(key) for key in rows}
         for f in self.tables["files"]:
-            if f["stage"] in ("failed", "quarantined"):
-                for name in self.names.get(f["sha256"], []):
-                    key = match_of_name(name)
-                    if key and _event_of(key) in events:
-                        rows.setdefault(key, _Row(key)).bad_files.append({**f, "name": name})
-                        break
+            if f["stage"] not in ("failed", "quarantined"):
+                continue
+            names = self.names.get(f["sha256"]) or [f["sha256"][:12]]
+            keys = [(n, match_of_name(n)) for n in names]
+            attached = next(((n, k) for n, k in keys if k and _event_of(k) in events), None)
+            if attached:
+                rows.setdefault(attached[1], _Row(attached[1])).bad_files.append(
+                    {**f, "name": attached[0]}
+                )
+            else:
+                self.outside.append(self._outside_file({**f, "name": names[0]}))
         in_lake = {n for names in self.names.values() for n in names}
         for p in self.tables["pulls"]:
             if p["status"] != "failed":
                 continue  # a `pending` pull is tried again on the next cycle (import-activity)
             name = re.split(r"[\\/]", p["remote_path"] or "")[-1]
             key = match_of_name(name)
-            if key and _event_of(key) in events and name not in in_lake:
+            if name in in_lake:
+                continue  # copied by hand or from a stick since
+            if key and _event_of(key) in events:
                 rows.setdefault(key, _Row(key)).given_up.append({**p, "name": name})
+            else:
+                self.outside.append({
+                    "name": name, "kind": "pull", "reason": p["reason"],
+                    "message": given_up_text({**p, "name": name}), "command": None,
+                    "source": p["source_id"], "path": p["remote_path"],
+                })  # fmt: skip
         return rows
+
+    def _outside_file(self, f: Row) -> Row:
+        message, command = bad_file_text(f)
+        return {"name": f["name"], "kind": f["stage"], "reason": f["reason"], "message": message,
+                "command": command, "source": None, "path": None}  # fmt: skip
+
+    def not_a_match(self, season: int | None, robot: str | None) -> list[Row]:
+        """Sessions with no match key (practice at home, tests), newest first."""
+        out = []
+        for s in self.tables["sessions"]:
+            if s["kind"] == "match" and s["match_key"]:
+                continue
+            named = s["robot"] if s["robot"] and s["robot"] != "unknown" else None
+            if (robot is not None and named != robot) or (
+                season is not None and str(s["season"]) != str(season)
+            ):
+                continue
+            start = (self.wpilog(s) or {}).get("utc_start") or _stamp_of(s["session_id"])
+            files = [self.name(i) for i in self.session_files(s)]
+            # Replay builds match-keyed sessions only, so none of these has Replay data yet.
+            out.append({"session_id": s["session_id"], "start": start, "robot": named,
+                        "files": files, "replay": None})  # fmt: skip
+        out.sort(key=lambda e: e["start"] or "", reverse=True)
+        return out
 
 
 class AuditQueries:
@@ -290,7 +360,9 @@ class AuditQueries:
             summary = _event_dict(ev, ev_rows, devices[ev])
             events.append({**summary, "schedule": state.describe(cached)})
         events.sort(key=lambda e: (max(times[e["event"]], default=""), e["event"]), reverse=True)
-        return {"events": events, "not_in_match": [], "not_a_match": []}
+        outside = sorted(snap.outside, key=lambda e: e["name"])
+        return {"events": events, "not_in_match": outside,
+                "not_a_match": snap.not_a_match(season, robot)}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -416,32 +488,13 @@ class _Checks:
     def imports(self) -> list[Row]:
         out = []
         for f in self.row.bad_files:
+            message, command = bad_file_text(f)
             if f["stage"] == "failed":
-                message = (
-                    f"{f['name']} failed to import ({f['reason']}); retried on the next import"
-                )
                 out.append(_check("Import", "ingest-failed", "warning", message))
-                continue
-            reason = f["reason"] or "unknown"
-            meaning = REASON_MEANINGS.get(reason.split(":", 1)[0])
-            retry = kind_of(reason) != ReasonKind.FILE or reason.startswith(
-                "unsupported-compliancy"
-            )
-            message = f"{f['name']} was quarantined: {reason}" + (
-                f" ({meaning})" if meaning else ""
-            )
-            command = REBUILD_QUARANTINED if retry else None
-            out.append(_check("Import", "quarantined", "problem", message, command=command))
+            else:
+                out.append(_check("Import", "quarantined", "problem", message, command=command))
         for p in self.row.given_up:
-            robot = p["source_kind"] == "robot"
-            source = (
-                f"the robot at {p['source_id']}" if robot else f"the USB stick {p['source_id']}"
-            )
-            message = (
-                f"The automatic import gave up copying {p['name']} from {source} after"
-                f" {GIVE_UP_ATTEMPTS} tries ({p['reason']}). The log may still be on the robot or"
-                " the stick: copy it by hand and `flashpoint ingest` it"
-            )
+            message = given_up_text(p)
             out.append(_check("Import", "pull-given-up", "warning", message))
         return out
 
