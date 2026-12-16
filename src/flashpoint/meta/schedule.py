@@ -12,11 +12,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import flashpoint
 from flashpoint.lake.ledger import Ledger
 from flashpoint.lake.paths import LakePaths
 
 TBA_BASE_URL = "https://www.thebluealliance.com/api/v3"
 TIMEOUT_S = 5.0
+# Names the program only: nothing about the team or the laptop.
+USER_AGENT = f"flashpoint/{flashpoint.__version__}"
 # An unfinished event's schedule is fetched again once it is this old.
 REFETCH_AFTER = timedelta(hours=1)
 # Flat files beside the journal: `restore` moves snapshot entries into meta/ with a rename.
@@ -88,8 +91,10 @@ def _season(event_key: str) -> int | None:
 
 def _reason(exc: BaseException) -> str:
     if isinstance(exc, urllib.error.HTTPError):
-        if exc.code in (401, 403):
-            return f"The Blue Alliance refused the read key (HTTP {exc.code})"
+        if exc.code == 401:
+            return "The Blue Alliance refused the read key (HTTP 401): check tba_key"
+        if exc.code == 403:
+            return "The Blue Alliance's firewall refused the request (HTTP 403)"
         return f"HTTP {exc.code}"
     if isinstance(exc, urllib.error.URLError):
         exc = exc.reason if isinstance(exc.reason, BaseException) else exc
@@ -101,7 +106,9 @@ def _reason(exc: BaseException) -> str:
 def _fetch(team: int, event_key: str, key: str) -> list[ScheduledMatch]:
     """The team's qualification matches at the event. Sends only the team, event and key."""
     url = f"{TBA_BASE_URL}/team/frc{team}/event/{event_key}/matches/simple"
-    request = urllib.request.Request(url, headers={"X-TBA-Auth-Key": key})  # noqa: S310 - our own URL
+    # Cloudflare in front of The Blue Alliance refuses urllib's default agent (403, error 1010).
+    headers = {"X-TBA-Auth-Key": key, "User-Agent": USER_AGENT}
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310 - our own URL
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_S) as reply:  # noqa: S310 - our own URL
             body = reply.read()
