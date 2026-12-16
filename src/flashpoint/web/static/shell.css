@@ -2870,3 +2870,21 @@ a.download:hover {
 .import-details-link {
   font-size: var(--fs-micro);
 }
+
+/* ---------- Import details in Replay (import-status) ---------- */
+.import-details {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.import-details__files,
+.import-details__checks {
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}

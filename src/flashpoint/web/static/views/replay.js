@@ -798,6 +798,7 @@
   /* An import wrote Replay data (spec: import-notices, "Views refresh in place"): re-read the
      match list, mark new matches, and reload the open match where the user was. */
   async function refresh(info) {
+    importInfo.clear(); // an import can change any match's files and checks
     if (!ui || !info.matches?.length) return;
     const mine = ui;
     const el = ui.el;
@@ -835,17 +836,166 @@
     return out;
   }
 
+  /* ---------- Import details (spec: import-status, "Import details in Replay") ----------
+     Served: a light with the match's worst audit level, opening its files (how each arrived)
+     and its checks. A static export shows the files only. */
+  const IMPORT_LEVELS = {
+    ok: ['ok', 'OK'],
+    info: ['na', 'INFO'],
+    warning: ['warn', 'WARN'],
+    problem: ['fault', 'PROBLEM'],
+  };
+  const importInfo = new Map(); // match key -> promise of /api/imports/match/<key>
+  const arrivalText = (a) =>
+    a ? a.how + (a.source ? ' · ' + a.source : '') : 'arrival not recorded';
+  const sizeText = (n) =>
+    n == null
+      ? ''
+      : n >= 1048576
+        ? (n / 1048576).toFixed(1) + ' MB'
+        : n >= 1024
+          ? Math.round(n / 1024) + ' KB'
+          : n + ' B';
+
+  function setImportOpen(open, focus) {
+    const light = document.getElementById('import-light');
+    const panel = document.getElementById('import-details');
+    if (!light || !panel) return;
+    light.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+    if (!open && focus) light.focus();
+  }
+  document.addEventListener('keydown', (event) => {
+    const panel = document.getElementById('import-details');
+    if (event.key === 'Escape' && panel && !panel.hidden) setImportOpen(false, true);
+  });
+
+  function importFiles(files) {
+    return h(
+      'ul',
+      { class: 'import-details__files' },
+      files.map((f) =>
+        h(
+          'li',
+          { dataset: { file: f.name } },
+          h('b', null, f.name),
+          f.served
+            ? h(
+                'span',
+                { class: 'meta' },
+                ' · ',
+                [f.kind, f.bus, sizeText(f.size)].filter(Boolean).join(' · '),
+                ' · ',
+                arrivalText(f.arrival),
+                f.first_seen ? ' · first in the lake ' + FP.when(f.first_seen) : '',
+                ' · ',
+                f.result + (f.reason ? ' (' + f.reason + ')' : ''),
+                f.warnings?.length ? ' · ' + f.warnings.join(', ') : '',
+              )
+            : h(
+                'span',
+                { class: 'meta' },
+                ' · ',
+                f.part === 'wpilog' ? 'wpilog' : 'hoot · ' + f.part,
+              ),
+        ),
+      ),
+    );
+  }
+
+  function importLight(d) {
+    const light = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn--sm import-light',
+        id: 'import-light',
+        'aria-expanded': 'false',
+        'aria-controls': 'import-details',
+        dataset: { ready: 'false' },
+        on: { click: () => setImportOpen(light.getAttribute('aria-expanded') !== 'true', false) },
+      },
+      'IMPORT …',
+    );
+    const panel = h('section', {
+      class: 'import-details',
+      id: 'import-details',
+      hidden: true,
+      'aria-label': 'Import details',
+    });
+    if (FP.mode.static) {
+      FP.fill(light, 'FILES');
+      light.setAttribute('aria-label', 'Files of this match');
+      FP.fill(panel, h('h2', { class: 'label' }, 'FILES'), importFiles(d.sources || []));
+      light.dataset.ready = 'true';
+      return [light, panel];
+    }
+    const key = d.match_key;
+    if (!importInfo.has(key)) {
+      importInfo.set(
+        key,
+        FP.api('imports/match/' + encodeURIComponent(key)).catch(() => null),
+      );
+    }
+    importInfo.get(key).then((info) => {
+      if (!light.isConnected && ui?.data?.match_key !== key) return;
+      if (!info) {
+        FP.fill(light, 'IMPORT ?');
+        light.setAttribute('aria-label', 'Import status: not known');
+        FP.fill(panel, h('p', { class: 'meta' }, 'No import details for this match.'));
+      } else {
+        const [cls, word] = IMPORT_LEVELS[info.level] || ['warn', String(info.level).toUpperCase()];
+        FP.fill(light, 'IMPORT ', FP.status(cls, word));
+        light.dataset.level = info.level;
+        light.setAttribute('aria-label', 'Import status: ' + info.level);
+        FP.fill(
+          panel,
+          h('h2', { class: 'label' }, 'IMPORT DETAILS'),
+          importFiles(info.files.map((f) => ({ ...f, served: true }))),
+          info.checks.length
+            ? h(
+                'ul',
+                { class: 'import-details__checks' },
+                info.checks.map((c) => {
+                  const [ccls, cword] = IMPORT_LEVELS[c.level] || ['warn', c.level];
+                  return h(
+                    'li',
+                    { dataset: { check: c.id } },
+                    FP.status(ccls, cword),
+                    ' ',
+                    h('span', { class: 'label' }, c.group.toUpperCase()),
+                    ' ',
+                    c.message,
+                    c.command ? [' ', h('code', null, c.command)] : null,
+                  );
+                }),
+              )
+            : h('p', { class: 'meta' }, 'Every check passed.'),
+          h(
+            'a',
+            { href: info.imports_link, dataset: { importsRow: key } },
+            'This match in Imports',
+          ),
+        );
+      }
+      light.dataset.ready = 'true';
+    });
+    return [light, panel];
+  }
+
   function render() {
     const d = ui.data;
     const o = ui.overlay;
     const main = ui.main;
     const entries = ui.entries.filter((e) => e.status === 'ok' && e.key !== d.match_key);
+    const importPieces = importLight(d);
     const header = h(
       'div',
       { class: 'title-row' },
       h('h1', { class: 'title-d3' }, d.label),
       h('span', { class: 'meta' }, d.match_key),
       h('button', { type: 'button', class: 'btn btn--sm', on: { click: copyLink } }, 'COPY LINK'),
+      importPieces[0],
     );
     const meta = h(
       'div',
@@ -996,7 +1146,7 @@
       tracks,
       scrubRow,
     );
-    FP.fill(main, rebuiltNotice(), header, meta, notes, timeline, compare);
+    FP.fill(main, rebuiltNotice(), header, importPieces[1], meta, notes, timeline, compare);
     renderMarkers(markers);
     if (ui.resize) ui.resize.disconnect();
     ui.resize = new ResizeObserver(placeMarkers);
