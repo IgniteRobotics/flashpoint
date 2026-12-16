@@ -2480,6 +2480,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2978,7 +3005,7 @@
 <h2 id="what-a-backup-holds">What a backup holds<a class="headerlink" href="#what-a-backup-holds" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Raw logs</strong>, copied once and never overwritten.</li>
-<li><strong>Metadata</strong>, including anomaly triage: a consistent snapshot in <code>meta/latest</code> on the remote. Each backup moves the files it replaces into <code>meta/history/&lt;UTC time&gt;/</code>, so a backup from a wrong or empty lake can't destroy the last good one. Nothing deletes old history folders; remove them by hand when you want the space.</li>
+<li><strong>Metadata</strong>, including anomaly triage and the activity journal behind the <a href="../../reference/views/import-indicator/">import indicator</a>'s recent imports: a consistent snapshot in <code>meta/latest</code> on the remote. Each backup moves the files it replaces into <code>meta/history/&lt;UTC time&gt;/</code>, so a backup from a wrong or empty lake can't destroy the last good one. Nothing deletes old history folders; remove them by hand when you want the space.</li>
 <li><strong>Your configuration</strong>, in <code>config/latest</code>: the TOML files at the top of the config folder and in <code>seasons/</code> and <code>robots/</code>, and the CSV files in <code>units/</code>. Nothing else in that folder is copied: not the service's <code>env</code> file, not the Setup view's <code>.backups/</code>, not notes you left there. <code>flashpoint init</code> puts copies of the default files in the folder, so they're backed up too, even if you never changed them. Each backup moves the files it replaces or deletes into <code>config/history/&lt;UTC time&gt;/</code>.</li>
 </ul>
 <p>Bronze, silver, gold and the Replay data aren't backed up: they're rebuilt from raw.</p>

@@ -171,6 +171,7 @@ body.no-scanlines::after {
   font-size: var(--fs-xs);
   color: var(--accent-muted);
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 /* The team's name and number (team-branding): shown at every width, unlike the sub-title. */
 .brand__team {
@@ -2566,4 +2567,189 @@ a.download:hover {
   gap: var(--sp-1) var(--sp-3);
   font-size: var(--fs-xs);
   color: var(--accent-dim);
+}
+
+/* ---------- Imports (import-notices): header indicator, panel, finish notices ---------- */
+/* Narrow screens: a 12ch basis that grows (with the lake path) to 44ch, so long text gives way
+   (ellipsis) before the header wraps, as the lake path does. */
+.import-slot {
+  display: flex;
+  justify-content: flex-end;
+  flex: 1 1 12ch;
+  min-width: 12ch;
+  max-width: 44ch;
+}
+/* Wide screens: the header stays on one line. The indicator sizes to its text (up to 44ch) and
+   keeps 22ch, room for "Last import 14:32". The lake path gives way first (Setup shows the lake
+   folder), then the team name and the indicator, with ellipses; the tabs and CRT never shrink.
+   Below 1800px the lake path would be a stub ("lak…"), so it's hidden. */
+@media (min-width: 1200px) {
+  .app-header {
+    flex-wrap: nowrap;
+  }
+  .app-header > .tabs,
+  .app-header > .btn {
+    flex-shrink: 0;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .import-slot {
+    flex: 0 1 auto;
+    min-width: 22ch;
+  }
+  .lake-path {
+    min-width: 0;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1799px) {
+  .lake-path {
+    display: none;
+  }
+}
+.import-indicator {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--hit-sm);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.import-indicator:hover,
+.import-indicator[aria-expanded="true"] {
+  border-color: var(--line-strong);
+  color: var(--accent);
+}
+.import-indicator:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+.import-indicator[data-state="busy"] {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+.import-indicator[data-state="busy"]::before {
+  content: "◐ ";
+}
+.import-indicator[data-state="warning"] {
+  color: var(--accent-hi);
+  border-color: var(--accent-hi);
+}
+.import-indicator[data-state="warning"]::before {
+  content: "▲ ";
+}
+.import-indicator[data-state="problem"] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.import-indicator[data-state="problem"]::before {
+  content: "✕ ";
+}
+.import-indicator[data-state="idle"]::before {
+  content: "● ";
+}
+.import-panel {
+  position: fixed;
+  top: calc(var(--sp-16) + var(--sp-2));
+  right: var(--sp-4);
+  z-index: 40;
+  width: min(44rem, calc(100vw - 2 * var(--sp-4)));
+  max-height: calc(100vh - var(--sp-16) - var(--sp-8));
+  overflow-y: auto;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--glow-panel);
+  font-size: var(--fs-sm);
+}
+.import-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
+}
+.import-warning,
+.import-item {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.import-warning[data-level="problem"] {
+  border-color: var(--warn);
+}
+.import-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.import-problem {
+  color: var(--accent-hi);
+  overflow-wrap: anywhere;
+}
+.import-notify {
+  margin-top: var(--sp-3);
+}
+.import-notices {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(30rem, calc(100vw - 2 * var(--sp-4)));
+}
+.import-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--glow-panel);
+  font-size: var(--fs-sm);
+}
+.import-notice[data-level="warn"] {
+  border-color: var(--accent-hi);
+}
+.import-notice[data-level="fault"] {
+  border-color: var(--warn);
+}
+.import-notice__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.import-notice__body p {
+  margin: 0;
+}
+.badge--new {
+  color: var(--accent-hi);
+  border-color: var(--accent-hi);
+}
+.replay-rebuilt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+@media (max-width: 900px) {
+  .import-slot {
+    max-width: 100%;
+  }
 }

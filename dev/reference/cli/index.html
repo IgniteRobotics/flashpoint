@@ -2059,6 +2059,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#the-activity-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The activity journal
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2551,6 +2562,33 @@
     
   
   View: Live CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
 
     
   </span>
@@ -3062,6 +3100,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>flashpoint doctor</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-activity-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The activity journal
       </span>
     </span>
   </a>
@@ -3662,6 +3711,14 @@ flashpoint<span class="w"> </span>rebuild<span class="w"> </span>--lake<span cla
 
 <div class="highlight"><pre><span></span><code>flashpoint<span class="w"> </span>doctor
 </code></pre></div>
+<h2 id="the-activity-journal">The activity journal<a class="headerlink" href="#the-activity-journal" title="Permanent link">&para;</a></h2>
+<p><code>ingest</code>, <code>rebuild</code>, <code>derive</code>, <code>report</code> and <code>acquire</code> each write what they do to the lake's activity journal, <code>meta/activity.jsonl</code>: one JSON line per event, such as a run starting, each file's result, files pulled from the robot or a USB stick, and how the run ended. A command started by another (the <code>derive</code> that <code>ingest</code> runs) names its parent, so the app shows one import from start to finish. The <a href="../views/import-indicator/">import indicator</a> reads it; nothing else needs it.</p>
+<ul>
+<li>It's part of the lake: <code>flashpoint backup</code> copies it with the rest of the lake's metadata, <code>flashpoint restore</code> brings it back, and a lake folder copied to another laptop keeps it.</li>
+<li>Past 5 MB it's renamed <code>activity.1.jsonl</code> and a new one starts; the 3 newest older parts (<code>activity.1.jsonl</code> to <code>activity.3.jsonl</code>) are kept.</li>
+<li>It's safe to delete: imports start a new one, and the app shows "No imports yet" until then.</li>
+<li>If it can't be written (a full disk, no permission), the command prints one warning naming the file and goes on: the import's results and exit code don't depend on it.</li>
+</ul>
 
 
 

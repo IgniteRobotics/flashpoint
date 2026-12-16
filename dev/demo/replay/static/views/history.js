@@ -864,6 +864,12 @@
     needsApi: false, // static exports answer it from exported rows (ADR-0020)
     keep: EXTRA_KEYS, // History's own filters come back when it is opened from the navigation
     mount,
+    /* After an import's derive (spec: import-notices): re-read the data, filters kept. */
+    refresh: (info) => {
+      if (!ui || !info.derived) return;
+      if (ui.trend) refresh();
+      else mount(ui.el, FP.state());
+    },
     unmount: () => {
       if (ui?.chart) ui.chart.destroy();
       ui = null;

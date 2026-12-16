@@ -2447,6 +2447,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2929,7 +2956,7 @@ built 4, unchanged 0, removed 0; 4 match(es) listed in 2.1s
 </ol>
 <p>You can delete the copies on the laptop afterwards: the lake keeps an untouched copy of every log.</p>
 <h2 id="check-it-worked">Check it worked<a class="headerlink" href="#check-it-worked" title="Permanent link">&para;</a></h2>
-<p>The summary's first count is the number of files ingested. <strong>Replay</strong> lists each competition match by its key, such as <code>2026gacmp_qm7</code>. Replay lists matches only: a log is a match when it holds FMS data from the field, or its file name has the match in it, the way the Driver Station names match logs (<code>FRC_yyyyMMdd_HHmmss_EVENT_Q7.wpilog</code>). Logs from the shop, the practice field or the pit get no Replay entry, but <strong>History</strong> counts their motor usage (<a href="../../user-guide/#how-matches-are-identified">How matches are identified</a>).</p>
+<p>The summary's first count is the number of files ingested. If <code>flashpoint serve</code> is already open, you don't need to reload it: the <a href="../../reference/views/import-indicator/">import indicator</a> at the top shows the import as it runs ("Importing 2 of 7 files", then "Deriving" and "Building Replay"), a notice names the new matches when it ends, and Replay lists them on its own. <strong>Replay</strong> lists each competition match by its key, such as <code>2026gacmp_qm7</code>. Replay lists matches only: a log is a match when it holds FMS data from the field, or its file name has the match in it, the way the Driver Station names match logs (<code>FRC_yyyyMMdd_HHmmss_EVENT_Q7.wpilog</code>). Logs from the shop, the practice field or the pit get no Replay entry, but <strong>History</strong> counts their motor usage (<a href="../../user-guide/#how-matches-are-identified">How matches are identified</a>).</p>
 <p><code>report</code> prints a line when some sessions had no match key:</p>
 <div class="highlight"><pre><span></span><code>  3 session(s) without a match key (no Replay entry; their usage still counts in History)
 </code></pre></div>

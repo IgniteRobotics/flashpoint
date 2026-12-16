@@ -2464,6 +2464,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2958,7 +2985,7 @@
 <h3 id="or-copy-the-folders">Or copy the folders<a class="headerlink" href="#or-copy-the-folders" title="Permanent link">&para;</a></h3>
 <p>With no backup, copy the folders by hand, after step 1:</p>
 <ol>
-<li>Copy the whole lake folder (<code>~/flashpoint-lake</code> by default) and the whole config folder from the old laptop to the new one, on a USB drive or over the network.</li>
+<li>Copy the whole lake folder (<code>~/flashpoint-lake</code> by default) and the whole config folder from the old laptop to the new one, on a USB drive or over the network. The lake folder holds everything, including the import activity the app's <a href="../../reference/views/import-indicator/">import indicator</a> shows; a restore brings that back too.</li>
 <li>Install Flashpoint on the new laptop (step 3 above), without running <code>flashpoint init</code>.</li>
 <li>Put the config folder where Flashpoint looks: <code>~/.config/flashpoint/</code> on macOS and Linux, <code>%APPDATA%\flashpoint</code> on Windows.</li>
 <li>Re-point <code>lake</code> in <code>acquire.toml</code> to where you put the lake (step 6 above).</li>

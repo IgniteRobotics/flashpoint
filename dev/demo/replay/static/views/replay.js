@@ -339,6 +339,16 @@
                   { class: 'match-btn__row' },
                   h('b', null, e.label),
                   matchGlyph(e.key),
+                  FP.newMatches?.has(e.key) && e.key !== selected
+                    ? h(
+                        'span',
+                        {
+                          class: 'badge badge--new match-new',
+                          title: 'New since you opened the app',
+                        },
+                        'NEW',
+                      )
+                    : null,
                   status,
                 ),
                 h('span', { class: 'meta' }, e.robot, ' · ', FP.when(e.start_utc)),
@@ -636,8 +646,10 @@
     );
   }
 
-  async function mount(el, state) {
-    ui = { el, state, tracks: [], data: null, overlay: null };
+  /* `keep` (an in-place refresh, spec: import-notices): the zoom window to restore and the
+     rebuilt-match notice to show. */
+  async function mount(el, state, keep = {}) {
+    ui = { el, state, tracks: [], data: null, overlay: null, rebuilt: keep.rebuilt || null };
     const index = await FP.loadIndex();
     if (!el.isConnected) return; // the route changed while waiting
     const entries = index ? index.matches : [];
@@ -669,6 +681,7 @@
         entries[0]
       ).key; // state.m may be unbuilt
     const entry = entries.find((e) => e.key === key);
+    FP.newMatches?.delete(key); // opened: no longer new
     const layout = h('div', { class: 'layout' });
     const rail = FP.rail({
       view: 'replay',
@@ -748,13 +761,65 @@
       from: ui.data.window.t0,
       to: +(ui.data.window.t0 + ui.data.window.n * ui.data.window.width).toFixed(3),
     };
-    ui.view = parseView(state.z);
+    ui.view = keep.view ? { ...keep.view } : parseView(state.z);
     ui.detail = null;
     ui.detailSeq = 0;
     ui.detailError = null;
     ui.cursor = state.t != null && state.t !== '' && !Number.isNaN(+state.t) ? +state.t : null;
     ui.marker = state.ev != null && state.ev !== '' ? +state.ev : null;
     render();
+  }
+
+  /* Shown after the open match was rebuilt in place, until dismissed. */
+  function rebuiltNotice() {
+    if (!ui.rebuilt) return null;
+    const mine = ui;
+    return h(
+      'div',
+      { id: 'replay-rebuilt', class: 'callout callout--quiet replay-rebuilt', role: 'status' },
+      h('span', null, ui.rebuilt + ' was rebuilt with new data.'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn--sm btn--ghost',
+          on: {
+            click: () => {
+              mine.rebuilt = null;
+              document.getElementById('replay-rebuilt')?.remove();
+            },
+          },
+        },
+        'DISMISS',
+      ),
+    );
+  }
+
+  /* An import wrote Replay data (spec: import-notices, "Views refresh in place"): re-read the
+     match list, mark new matches, and reload the open match where the user was. */
+  async function refresh(info) {
+    if (!ui || !info.matches?.length) return;
+    const mine = ui;
+    const el = ui.el;
+    const before = new Set((ui.entries || []).map((e) => e.key));
+    const key = ui.key;
+    const keepView = ui.view ? { ...ui.view } : null;
+    const scrollers = Array.from(el.querySelectorAll('.rail__body, nav.rail-l'), (n) => [
+      n.id || n.className,
+      n.scrollTop,
+    ]);
+    const index = await FP.loadIndex();
+    if (ui !== mine || !el.isConnected || !index) return;
+    for (const e of index.matches)
+      if (!before.has(e.key) && e.key !== key) FP.newMatches.add(e.key);
+    const rebuilt = before.has(key) && info.matches.includes(key) ? FP.matchLabel(key) : ui.rebuilt;
+    teardown();
+    await mount(el, FP.state(), { view: keepView, rebuilt });
+    if (!el.isConnected) return;
+    el.querySelectorAll('.rail__body, nav.rail-l').forEach((n) => {
+      const saved = scrollers.find(([id]) => id === (n.id || n.className));
+      if (saved) n.scrollTop = saved[1];
+    });
   }
 
   function parseTracks(state, d) {
@@ -931,7 +996,7 @@
       tracks,
       scrubRow,
     );
-    FP.fill(main, header, meta, notes, timeline, compare);
+    FP.fill(main, rebuiltNotice(), header, meta, notes, timeline, compare);
     renderMarkers(markers);
     if (ui.resize) ui.resize.disconnect();
     ui.resize = new ResizeObserver(placeMarkers);
@@ -1548,15 +1613,18 @@
     label: 'Replay',
     needsApi: false,
     mount,
+    refresh,
     unmount: () => {
-      if (ui) {
-        clearTimeout(ui.detailTimer);
-        for (const t of ui.tracks) if (t.chart) t.chart.destroy();
-        if (ui.resize) ui.resize.disconnect();
-      }
+      teardown();
       ui = null;
     },
   });
+  function teardown() {
+    if (!ui) return;
+    clearTimeout(ui.detailTimer);
+    for (const t of ui.tracks) if (t.chart) t.chart.destroy();
+    if (ui.resize) ui.resize.disconnect();
+  }
   FP.replay = {
     // for tests
     trackData,

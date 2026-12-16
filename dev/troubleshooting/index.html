@@ -2362,6 +2362,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2857,6 +2884,67 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         A file was imported as incomplete
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#import-indicator-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Import indicator warnings
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Import indicator warnings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#owlet-isnt-downloaded-import-indicator" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        owlet isn't downloaded (import indicator)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-lakes-disk-is-low" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The lake's disk is low
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auto-import-stopped-watch-stopped" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Auto-import stopped (watch stopped)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#import-interrupted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Import interrupted
       </span>
     </span>
   </a>
@@ -3406,6 +3494,67 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#import-indicator-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Import indicator warnings
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Import indicator warnings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#owlet-isnt-downloaded-import-indicator" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        owlet isn't downloaded (import indicator)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-lakes-disk-is-low" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The lake's disk is low
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auto-import-stopped-watch-stopped" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Auto-import stopped (watch stopped)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#import-interrupted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Import interrupted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3601,7 +3750,7 @@
 </tr>
 </tbody>
 </table>
-<p>A file whose conversion keeps failing (<code>owlet-failed</code>, <code>owlet-timeout</code>) is quarantined after its third try. Quarantined files are listed by <code>flashpoint doctor</code>; they're never shown in the app.</p>
+<p>A file whose conversion keeps failing (<code>owlet-failed</code>, <code>owlet-timeout</code>) is quarantined after its third try. Quarantined files are listed by <code>flashpoint doctor</code>, and the app's <a href="../reference/views/import-indicator/">import indicator</a> names them, with their reason, in the notice and the panel of the import that quarantined them.</p>
 <p><strong>Fix:</strong> usually none: an empty or damaged file has nothing to read. For <code>unsupported-compliancy</code>, update Flashpoint and run <code>flashpoint rebuild --quarantined</code>, which tries every quarantined file again. A later <code>ingest</code> skips the file, saying it was quarantined earlier.</p>
 <h3 id="a-file-was-imported-as-incomplete">A file was imported as incomplete<a class="headerlink" href="#a-file-was-imported-as-incomplete" title="Permanent link">&para;</a></h3>
 <p><strong>What you see:</strong> ingest imports the file with a warning, <code>short-coverage</code> or <code>incomplete-read</code>; when you open the match in AdvantageScope from Replay, the hoot is listed with an <strong>INCOMPLETE</strong> badge:</p>
@@ -3610,6 +3759,24 @@
 - <code>short-coverage</code>: the hoot covers much less time than the other hoots of its session, usually because it was cut short.
 - <code>incomplete-read</code>: owlet read what it could and stopped early, because the file's end is missing. That's what a robot power-off mid-write leaves behind.</p>
 <p><strong>Fix:</strong> none needed: Flashpoint keeps what was read. The missing stretch has no data, and Replay shows it as not logged. If a hoot that should be complete keeps doing this, check the robot's <a href="../robot-side/disk-space/">disk space</a>.</p>
+<h2 id="import-indicator-warnings">Import indicator warnings<a class="headerlink" href="#import-indicator-warnings" title="Permanent link">&para;</a></h2>
+<p>The <a href="../reference/views/import-indicator/">import indicator</a> at the top of every view shows these.</p>
+<h3 id="owlet-isnt-downloaded-import-indicator">owlet isn't downloaded (import indicator)<a class="headerlink" href="#owlet-isnt-downloaded-import-indicator" title="Permanent link">&para;</a></h3>
+<p><strong>What you see:</strong> the indicator says <code>owlet for hoot format C&lt;n&gt;: owlet &lt;version&gt;: not downloaded</code>.</p>
+<p><strong>Why:</strong> the next hoot import needs owlet, and downloading it needs internet. At a venue with no internet, every hoot fails (and is retried later).</p>
+<p><strong>Fix:</strong> open the panel and follow <strong>Fix it in Setup</strong>, which downloads it, while you still have internet. See <a href="#owlet-isnt-downloaded-or-its-checksum-doesnt-match">owlet isn't downloaded</a> above for checksum problems.</p>
+<h3 id="the-lakes-disk-is-low">The lake's disk is low<a class="headerlink" href="#the-lakes-disk-is-low" title="Permanent link">&para;</a></h3>
+<p><strong>What you see:</strong> <code>Lake disk: 3.0 GB free</code> (a warning under 5 GB) or <code>Lake disk: 800 MB free</code> (a problem under 1 GB).</p>
+<p><strong>Why:</strong> the disk the lake is on is filling up. One event is a few GB of logs, plus what Flashpoint builds from them.</p>
+<p><strong>Fix:</strong> free space on that disk, or <a href="../how-to/move-to-another-laptop/">move the lake</a> to a bigger one.</p>
+<h3 id="auto-import-stopped-watch-stopped">Auto-import stopped (watch stopped)<a class="headerlink" href="#auto-import-stopped-watch-stopped" title="Permanent link">&para;</a></h3>
+<p><strong>What you see:</strong> <code>Auto-import stopped: last check 14:32</code>.</p>
+<p><strong>Why:</strong> the automatic import (<code>flashpoint acquire --watch</code>) ran in the last 24 hours, but hasn't checked for logs for over 2 minutes: its terminal was closed, the laptop slept, or it crashed. On macOS it runs in a terminal, not as a service.</p>
+<p><strong>Fix:</strong> start it again: <code>flashpoint acquire --watch</code>, or the service (<a href="../how-to/auto-import/#run-it-in-the-background">Run it in the background</a>). Logs the robot wrote meanwhile are pulled on its first cycle.</p>
+<h3 id="import-interrupted">Import interrupted<a class="headerlink" href="#import-interrupted" title="Permanent link">&para;</a></h3>
+<p><strong>What you see:</strong> <code>Import interrupted 14:32</code>.</p>
+<p><strong>Why:</strong> an import stopped without finishing and hasn't shown any sign of life for a minute: its terminal was closed or the computer slept.</p>
+<p><strong>Fix:</strong> run the import again (<code>flashpoint ingest &lt;folder&gt;</code>, or let the automatic import pick it up). Files already in the lake are skipped, and nothing half-written is used.</p>
 
 
 

@@ -2552,6 +2552,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/views/import-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3122,7 +3149,8 @@ dry run: 2 file(s), 41127424 bytes would be copied; nothing changed
 </li>
 </ol>
 <h2 id="check-it-worked">Check it worked<a class="headerlink" href="#check-it-worked" title="Permanent link">&para;</a></h2>
-<p>Run <code>flashpoint doctor</code>. Its <code>acquire</code> section shows the last cycle and each source with its result (<code>ok</code>, <code>unreachable</code> or <code>error</code>) and what it copied. The pulled matches are in Replay after you reload the page. <a href="#check-the-status">Check the status</a> lists everything the section can show.</p>
+<p>With <code>flashpoint serve</code> open, watch the <a href="../../reference/views/import-indicator/">import indicator</a> at the top of any view: it goes from "Pulling 3 files from 10.68.29.2" to "Importing", "Deriving" and "Building Replay", then a notice names the new matches, and Replay lists them without a reload. Its panel shows "· auto-import on" while the watch runs, and warns "Auto-import stopped" if it stops.</p>
+<p>Run <code>flashpoint doctor</code> for the details. Its <code>acquire</code> section shows the last cycle and each source with its result (<code>ok</code>, <code>unreachable</code> or <code>error</code>) and what it copied. <a href="#check-the-status">Check the status</a> lists everything the section can show.</p>
 <p>Each cycle of the watch ends with a log line like this:</p>
 <div class="highlight"><pre><span></span><code>cycle done: robot 10.68.29.2 ok, volume ROBOT-USB ok; transfers 3 verified; inbox 3 success
 </code></pre></div>
@@ -3133,7 +3161,7 @@ dry run: 2 file(s), 41127424 bytes would be copied; nothing changed
 <li><strong>Robot:</strong> it tries each configured robot address until one answers, then lists the <code>.wpilog</code> and <code>.hoot</code> files in the log folders on the roboRIO (internal storage and its USB stick). New files are copied over SFTP into the lake's <code>inbox/</code>. Each copy is checked against the size and SHA-256 hash of the file on the robot.</li>
 <li><strong>USB drives:</strong> it looks for removable drives plugged into this computer, finds <code>.wpilog</code> and <code>.hoot</code> files up to four folders deep, and copies the new ones with the same checks. When a drive is finished, the log says <code>volume &lt;name&gt; (&lt;path&gt;) is safe to remove</code>. The drive that holds the lake or your config folder is never scanned, and neither is any drive listed in <code>exclude_volumes</code>; the log says so once when the drive is plugged in.</li>
 <li><strong>Ingest:</strong> everything in <code>inbox/</code> is ingested, then derived, then run through detection. This includes files you drop in <code>inbox/</code> by hand.</li>
-<li><strong>Replay:</strong> after a successful derive, it builds the Replay data for the new or changed matches only (the same build as <code>flashpoint report</code>). A running <code>flashpoint serve</code> lists a new match in Replay after you reload the page; you don't need to restart it. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.</li>
+<li><strong>Replay:</strong> after a successful derive, it builds the Replay data for the new or changed matches only (the same build as <code>flashpoint report</code>). A running <code>flashpoint serve</code> lists a new match in an open Replay within a few seconds, with no reload or restart, and the <a href="../../reference/views/import-indicator/">import indicator</a> shows each step as it runs. A build that fails, or that finds another build already running, is tried again next cycle, also after the watch restarts.</li>
 <li><strong>Backup:</strong> if a backup is configured and due, it runs.</li>
 </ol>
 <p><strong>It never changes anything on the robot or the stick.</strong> It doesn't delete, move, or rename anything there, and it has no option to.</p>
