@@ -35,6 +35,7 @@ from flashpoint.acquire.watch import (
     record_backup,
     run_acquire,
 )
+from flashpoint.activity import Run
 from flashpoint.lake.ledger import Ledger
 from flashpoint.lake.paths import LakePaths
 from flashpoint.readers import hoot
@@ -342,7 +343,11 @@ DERIVE_FAILED = (
 
 
 def _derive_and_report(
-    lake: LakePaths, derive_all: bool, build_report: bool, robot_draft: bool = True
+    lake: LakePaths,
+    derive_all: bool,
+    build_report: bool,
+    robot_draft: bool = True,
+    env: dict[str, str] | None = None,
 ) -> bool:
     """Derive, then build Replay data, each in a fresh process. False when derive failed.
 
@@ -354,18 +359,19 @@ def _derive_and_report(
     base = [sys.executable, "-m", "flashpoint"]
     derive = [*base, "derive", "--lake", str(lake.root), *(["--all"] if derive_all else [])]
     derive += [] if robot_draft else ["--no-robot-draft"]
-    if subprocess.run(derive, check=False).returncode != 0:  # noqa: S603 - argv is our own interpreter and module
+    if subprocess.run(derive, check=False, env=env).returncode != 0:  # noqa: S603 - argv is our own interpreter and module
         print(DERIVE_FAILED, file=sys.stderr)
         return False
     if build_report:
-        _report_after(lake)
+        _report_after(lake, env)
     return True
 
 
-def _report_after(lake: LakePaths) -> None:
-    """The incremental Replay build after a derive, in its own process (see above)."""
+def _report_after(lake: LakePaths, env: dict[str, str] | None = None) -> None:
+    """The incremental Replay build after a derive, in its own process (see above). `env`
+    links its activity run to the step that started it."""
     report = [sys.executable, "-m", "flashpoint", "report", "--lake", str(lake.root)]
-    done = subprocess.run(report, check=False, capture_output=True, text=True)  # noqa: S603 - argv is our own interpreter and module
+    done = subprocess.run(report, check=False, capture_output=True, text=True, env=env)  # noqa: S603 - argv is our own interpreter and module
     if done.returncode == 0:
         print(done.stdout, end="")
     elif done.returncode == EXIT_LOCKED:
@@ -409,7 +415,9 @@ def _warn_hoot_only(labels: list[str]) -> None:
     )
 
 
-def _derive(lake: LakePaths, force: bool, robot_draft: bool = True) -> int:
+def _derive(lake: LakePaths, force: bool, robot_draft: bool = True, run: Run | None = None) -> int:
+    """Derive (and detect). `run` gets the outcome on failure; on success the caller ends it,
+    after anything it starts next (the Replay build of `derive --report`)."""
     from flashpoint.semantics.derive import Deriver
     from flashpoint.semantics.robot_config import ConfigError
 
@@ -427,11 +435,19 @@ def _derive(lake: LakePaths, force: bool, robot_draft: bool = True) -> int:
         deriver = Deriver(lake, root)
     except ConfigError as exc:
         print(f"robot configuration error: {exc}", file=sys.stderr)
+        if run is not None:
+            run.end("failed", error=f"robot configuration error: {exc}")
         return EXIT_USAGE
     try:
         result = deriver.run(force=force)
+    except BaseException as exc:
+        if run is not None:
+            run.end("failed", error=f"{type(exc).__name__}: {exc}")
+        raise
     finally:
         deriver.close()
+    if run is not None:
+        run.note(sessions=int(result["rebuilt"]))
     print(f"derived {result['rebuilt']} of {result['sessions']} session(s)")
     for warning in deriver.warnings:
         print(f"warning: {warning}", file=sys.stderr)
@@ -507,34 +523,55 @@ REPORT_LOCK = "report.lock"
 
 
 def _report(lake: LakePaths, args: argparse.Namespace) -> int:
+    if args.no_raw and args.static is None:
+        print("--no-raw only applies with --static OUT", file=sys.stderr)
+        return EXIT_USAGE
+    run = Run(lake.meta, "report")
+    run.start()
+    try:
+        code = _report_run(lake, args, run)
+    except BaseException as exc:
+        run.end("failed", error=f"{type(exc).__name__}: {exc}")
+        raise
+    run.end("ok" if code == 0 else "failed")
+    return code
+
+
+def _report_run(lake: LakePaths, args: argparse.Namespace, run: Run) -> int:
     from flashpoint.report.build import ReportBuilder
     from flashpoint.report.settings import ReportConfigError
     from flashpoint.semantics.robot_config import ConfigError
 
-    if args.no_raw and args.static is None:
-        print("--no-raw only applies with --static OUT", file=sys.stderr)
-        return EXIT_USAGE
     if not (lake.meta / "sessions.parquet").is_file():
-        print(f"no derived sessions in {lake.root}; run `flashpoint ingest` first", file=sys.stderr)
+        message = f"no derived sessions in {lake.root}; run `flashpoint ingest` first"
+        print(message, file=sys.stderr)
+        run.note(error=message)
         return EXIT_FAILED
     try:
         builder = ReportBuilder(lake, config.config_root())
     except (ConfigError, ReportConfigError) as exc:
         print(f"configuration error: {exc}", file=sys.stderr)
+        run.note(error=f"configuration error: {exc}")
         return EXIT_USAGE
     try:
         with AcquireLock(lake.meta / REPORT_LOCK):
-            return _build_report(lake, builder, args)
+            return _build_report(lake, builder, args, run)
     except LockHeldError:
-        print(f"a Replay build is already running on this lake (lock: {lake.meta / REPORT_LOCK})",
-              file=sys.stderr)  # fmt: skip
+        lock = lake.meta / REPORT_LOCK
+        message = f"a Replay build is already running on this lake (lock: {lock})"
+        print(message, file=sys.stderr)
+        run.note(error=message)
         return EXIT_LOCKED
     finally:
         builder.close()
 
 
-def _build_report(lake: LakePaths, builder: "ReportBuilder", args: argparse.Namespace) -> int:
+def _build_report(
+    lake: LakePaths, builder: "ReportBuilder", args: argparse.Namespace, run: Run | None = None
+) -> int:
     summary = builder.build(args.event, args.match, force=args.all)
+    if run is not None:
+        run.note(matches=list(summary.built))
     print(
         f"built {len(summary.built)}, unchanged {len(summary.unchanged)},"
         f" removed {len(summary.removed)}; {summary.matches_listed} match(es) listed"
@@ -822,9 +859,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901 - grandfathere
     if args.command == "doctor":
         return _doctor(lake)
     if args.command == "derive":
-        code = _derive(lake, force=args.all, robot_draft=not args.no_robot_draft)
+        run = Run(lake.meta, "derive")
+        run.start()
+        code = _derive(lake, force=args.all, robot_draft=not args.no_robot_draft, run=run)
         if code == 0 and args.report:
-            _report_after(lake)
+            _report_after(lake, run.child_env())
+        run.end("ok" if code == 0 else "failed")
         return code
     if args.command == "detect":
         return _detect(lake, force=args.all)
@@ -846,29 +886,44 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901 - grandfathere
     from flashpoint.ingest import Ingestor
 
     registry = hoot.default_registry(config.cache_root())
+    if args.command == "ingest":
+        missing = [p for p in args.paths if not p.exists()]
+        if missing:
+            print(f"no such file or directory: {missing[0]}", file=sys.stderr)
+            return EXIT_USAGE
+    run = Run(lake.meta, args.command)
     ingestor = Ingestor(
-        lake, registry, profile=args.profile, jobs=getattr(args, "jobs", None), log=print
+        lake, registry, profile=args.profile, jobs=getattr(args, "jobs", None), log=print, run=run
     )
     try:
-        if args.command == "ingest":
-            missing = [p for p in args.paths if not p.exists()]
-            if missing:
-                print(f"no such file or directory: {missing[0]}", file=sys.stderr)
-                return EXIT_USAGE
-            report = ingestor.ingest(args.paths)
-        else:
-            report = ingestor.rebuild(quarantined=args.quarantined)
-    finally:
-        ingestor.close()
+        try:
+            if args.command == "ingest":
+                report = ingestor.ingest(args.paths)
+            else:
+                report = ingestor.rebuild(quarantined=args.quarantined)
+        finally:
+            ingestor.close()
+    except BaseException as exc:
+        run.end("failed", error=f"{type(exc).__name__}: {exc}")
+        raise
     _summarize(report)
     rebuild = args.command == "rebuild"
+    code = report.exit_code
+    derived = True
     if (rebuild or not args.no_derive) and report.count("success"):
         derived = _derive_and_report(
             lake,
             derive_all=rebuild,
             build_report=not args.no_report,
             robot_draft=not args.no_robot_draft,
+            env=run.child_env(),
         )
         if not derived:
-            return EXIT_FAILED
-    return report.exit_code
+            code = EXIT_FAILED
+    outcome = "failed" if not derived else ("problems" if report.exit_code else "ok")
+    run.end(outcome, counts={
+        "ingested": report.count("success"), "skipped": report.count("skipped"),
+        "failed": report.count("failed"), "quarantined": report.count("quarantined"),
+        "quarantined_earlier": report.count("quarantined-earlier"),
+    })  # fmt: skip
+    return code

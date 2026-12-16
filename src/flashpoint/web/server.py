@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from flashpoint import activity
 from flashpoint.acquire.backup import backup_status
 from flashpoint.acquire.config import AcquireConfig, AcquireConfigError, BackupConfig
 from flashpoint.config import config_root
@@ -50,6 +51,7 @@ from flashpoint.setup.checks import CheckContext
 from flashpoint.setup.fixes import FIXES, Fix, FixError
 from flashpoint.views.anomalies import AnomalyQueries, TriageError
 from flashpoint.views.queries import HistoryQueries
+from flashpoint.web.activity import ActivityService
 from flashpoint.web.advantagescope import Launcher, spawn
 from flashpoint.web.advantagescope import refusal as launch_refusal
 from flashpoint.web.api import Api
@@ -73,6 +75,7 @@ CONFIG_PREFIX = "/api/config/"
 FIX_PREFIX = "/api/setup/fix/"
 FIX_PATH = re.compile(r"^/api/setup/fix/([a-z-]+)$")
 THEME_PREVIEW_PATH = "/api/theme/preview"
+ACTIVITY_PATH = "/api/activity"
 LIVE_STREAM_PATH = "/api/live/can/stream"
 LIVE_STATE_PATH = "/api/live/can/state"
 LIVE_KEEPALIVE_S = 15.0  # a comment line, so proxies and the browser keep the stream open
@@ -136,6 +139,8 @@ class FlashpointServer(ThreadingHTTPServer):
         self.spawner = spawner  # starts `flashpoint detect` after a baseline restart
         self.rebuild: Any = None  # the `derive --report` a draft save started, while it runs
         self.config_dir = config_root()
+        # The import indicator's state: the activity journal, the watch and machine checks.
+        self.activity = ActivityService(lake, self.config_dir)
         self.check_context: Callable[[], CheckContext] = lambda: CheckContext.default(
             self.config_dir, self.lake
         )
@@ -256,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
                     "sections": sections,
                 }
                 self._send_json(HTTPStatus.OK, payload)
+            elif url.path == ACTIVITY_PATH:
+                self._send_json(HTTPStatus.OK, self.server.activity.snapshot())
             elif url.path == LIVE_STREAM_PATH:
                 self._live_stream()
             elif url.path == LIVE_STATE_PATH:
@@ -389,7 +396,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"rebuild_running": True}
         argv = [sys.executable, "-m", "flashpoint", "derive", "--lake", str(server.lake.root)]
         try:
-            server.rebuild = server.spawner([*argv, "--report"])
+            with activity.trigger_env("setup"):  # a root run in the activity journal
+                server.rebuild = server.spawner([*argv, "--report"])
         except OSError as exc:
             return {"rebuild_error": f"could not start the rebuild: {exc}"}
         return {"rebuild_pending": True}

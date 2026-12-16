@@ -160,13 +160,14 @@ Split out of Live & Pit views so the pit crew gets live feedback during shake te
 - **Dropout episodes** (`live-can-dropout-episodes`, [#125](https://github.com/IgniteRobotics/flashpoint/issues/125)): repeated dropouts on a device or bus over a rolling window read INTERMITTENT, and SUSTAINED once it is silent for a set share of the window (silent time from `MaxAgeMs`, no frame counts). Thresholds are per `[[bus]]` in the robot file, and Live CAN reads robot files each time its connection opens, so an edit needs no `serve` restart.
 
 ### Live import updates (M, follow-up to P3 and P4)
-> **Tracking:** [#23](https://github.com/IgniteRobotics/flashpoint/issues/23) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).
+> **Tracking:** [#23](https://github.com/IgniteRobotics/flashpoint/issues/23) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3). **OpenSpec:** `live-import-updates`.
 
-During an event, logs arrive every few minutes through the `acquire` watch, but the app only shows them after a restart or `flashpoint report` (#65), and import problems stay in `doctor` output and log lines.
-- **Views update as imports happen:** `serve` notices lake changes made by other processes and pushes them to open browsers. Replay's match list gains new matches, an open match reloads in place, History and Anomalies refresh. Fixes [#15](https://github.com/IgniteRobotics/flashpoint/issues/15).
-- **Import activity in the shell:** a header indicator (idle / pulling / importing / building Replay) and a feed of pulled, imported, warned and quarantined files.
-- **Problems as they happen,** linked to their match: import problems (quarantine, `incomplete-read`, `short-coverage`, truncation, failed pulls, low robot space) and data problems (missing bus hoot, missing declared signals, unmapped devices, no CAN inventory, suspect clock alignment, no match key).
-- **One problem list:** this change defines it; the Import status view builds its per-event table on it. Read-only; retries stay on the CLI ([#14](https://github.com/IgniteRobotics/flashpoint/issues/14)).
+During an event, logs arrive every few minutes through the `acquire` watch, but the app only showed them after a reload, and import problems stayed in `doctor` output and log lines.
+- **An activity journal in the lake:** every import step (ingest, rebuild, derive, the Replay build, the acquire cycle's pulls) appends JSON lines to `meta/activity.jsonl`, linked parent to child through the environment, so one import reads as one story. It is lake data: backup and restore carry it. A journal that can't be written never fails an import.
+- **Polling, not an event stream:** the app polls `GET /api/activity` every 2 s (15 s hidden). An event stream per tab would hold one of the browser's 6 connections per host, on top of Live CAN's.
+- **Import indicator and notices:** a header indicator (busy, else the most serious warning, else idle), a panel with the last 10 imports, a notice when an import finishes, and opt-in desktop notifications. Warnings: owlet not downloaded, low space on the lake's disk and on the robot, a watch that stopped.
+- **Views update as imports happen:** Replay lists new matches (NEW) and reloads an open rebuilt match in place; History, Anomalies, badges and Setup refresh after a derive. Fixes [#15](https://github.com/IgniteRobotics/flashpoint/issues/15) for good.
+- **Data problems moved:** the per-event problem list (missing bus hoots, unmapped devices, suspect alignment, framing) is the Import status view's (#19). This change keeps import-run problems only. Read-only; retries stay on the CLI.
 
 ### Import status view (S–M, follow-up to P3 and P4)
 > **Tracking:** [#19](https://github.com/IgniteRobotics/flashpoint/issues/19) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).

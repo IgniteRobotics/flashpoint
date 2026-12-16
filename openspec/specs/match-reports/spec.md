@@ -425,11 +425,11 @@ After a cycle's derive succeeds, the acquire command SHALL build Replay data inc
 
 A build that fails, is stopped, or finds another build running SHALL stay owed: the next cycle SHALL run it, even when nothing new arrived, and it SHALL stay owed across a restart of the watch. A failed build SHALL NOT fail the cycle, block later cycles' pulls, ingest or derive, or be retried more than once per cycle. The watch status SHALL show "Replay build pending" while a build is owed, and the tail of the last failed build's output until a build succeeds.
 
-A running served app SHALL list a match built this way after the page is reloaded, without restarting the server.
+A running served app SHALL list a match built this way within 5 seconds of the build ending, without a page reload or a server restart (see `import-notices`, "Views refresh in place"). After a page reload it SHALL be listed as well.
 
 #### Scenario: New match reaches Replay
 - **WHEN** the watch is running beside `flashpoint serve`, and a cycle ingests and derives a new match
-- **THEN** the same cycle builds that match's Replay data, and after a page reload Replay lists the match and opens it
+- **THEN** the same cycle builds that match's Replay data, and an open Replay lists the match within 5 seconds of the build ending, without a reload, and opens it
 
 #### Scenario: Only changed matches are rebuilt
 - **WHEN** a cycle derives one new match in a lake whose other matches are already built

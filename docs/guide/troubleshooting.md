@@ -275,7 +275,7 @@ with the reason:
 | `unsupported-compliancy:<n>` | A hoot format this Flashpoint has no owlet for: [update](how-to/update-flashpoint.md) |
 | `no-signals-for-profile` | The hoot has none of the signals Flashpoint reads |
 
-A file whose conversion keeps failing (`owlet-failed`, `owlet-timeout`) is quarantined after its third try. Quarantined files are listed by `flashpoint doctor`; they're never shown in the app.
+A file whose conversion keeps failing (`owlet-failed`, `owlet-timeout`) is quarantined after its third try. Quarantined files are listed by `flashpoint doctor`, and the app's [import indicator](reference/views/import-indicator.md) names them, with their reason, in the notice and the panel of the import that quarantined them.
 
 **Fix:** usually none: an empty or damaged file has nothing to read. For `unsupported-compliancy`, update Flashpoint and run `flashpoint rebuild --quarantined`, which tries every quarantined file again. A later `ingest` skips the file, saying it was quarantined earlier.
 
@@ -290,3 +290,39 @@ A file whose conversion keeps failing (`owlet-failed`, `owlet-timeout`) is quara
 - `incomplete-read`: owlet read what it could and stopped early, because the file's end is missing. That's what a robot power-off mid-write leaves behind.
 
 **Fix:** none needed: Flashpoint keeps what was read. The missing stretch has no data, and Replay shows it as not logged. If a hoot that should be complete keeps doing this, check the robot's [disk space](robot-side/disk-space.md).
+
+## Import indicator warnings
+
+The [import indicator](reference/views/import-indicator.md) at the top of every view shows these.
+
+### owlet isn't downloaded (import indicator)
+
+**What you see:** the indicator says `owlet for hoot format C<n>: owlet <version>: not downloaded`.
+
+**Why:** the next hoot import needs owlet, and downloading it needs internet. At a venue with no internet, every hoot fails (and is retried later).
+
+**Fix:** open the panel and follow **Fix it in Setup**, which downloads it, while you still have internet. See [owlet isn't downloaded](#owlet-isnt-downloaded-or-its-checksum-doesnt-match) above for checksum problems.
+
+### The lake's disk is low
+
+**What you see:** `Lake disk: 3.0 GB free` (a warning under 5 GB) or `Lake disk: 800 MB free` (a problem under 1 GB).
+
+**Why:** the disk the lake is on is filling up. One event is a few GB of logs, plus what Flashpoint builds from them.
+
+**Fix:** free space on that disk, or [move the lake](how-to/move-to-another-laptop.md) to a bigger one.
+
+### Auto-import stopped (watch stopped)
+
+**What you see:** `Auto-import stopped: last check 14:32`.
+
+**Why:** the automatic import (`flashpoint acquire --watch`) ran in the last 24 hours, but hasn't checked for logs for over 2 minutes: its terminal was closed, the laptop slept, or it crashed. On macOS it runs in a terminal, not as a service.
+
+**Fix:** start it again: `flashpoint acquire --watch`, or the service ([Run it in the background](how-to/auto-import.md#run-it-in-the-background)). Logs the robot wrote meanwhile are pulled on its first cycle.
+
+### Import interrupted
+
+**What you see:** `Import interrupted 14:32`.
+
+**Why:** an import stopped without finishing and hasn't shown any sign of life for a minute: its terminal was closed or the computer slept.
+
+**Fix:** run the import again (`flashpoint ingest <folder>`, or let the automatic import pick it up). Files already in the lake are skipped, and nothing half-written is used.

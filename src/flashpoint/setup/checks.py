@@ -430,6 +430,11 @@ def owlet_compliancies(ctx: CheckContext) -> tuple[list[int], bool]:
     return (in_lake, True) if in_lake else (ctx.registry(ctx.cache_root).compliancies()[-1:], False)
 
 
+def owlet_results(ctx: CheckContext) -> list[CheckResult]:
+    """The owlet checks alone (no download), for the import indicator (import-activity)."""
+    return _owlet(ctx)
+
+
 def _owlet(ctx: CheckContext) -> list[CheckResult]:
     registry = ctx.registry(ctx.cache_root)
     wanted, in_lake = owlet_compliancies(ctx)

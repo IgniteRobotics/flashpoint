@@ -99,7 +99,7 @@ Use this for a new robot, for hoot-only logs, or after `--no-robot-draft` (your 
 3. Check **ROBOT ID**, and fill in each slot's **SUBSYSTEM** and **ROLE** now or later. **SLOT** can be renamed; **BUS**, **MODEL**, **CAN ID** and **SERIAL** come from the log. **✕** drops a slot.
 4. Press **SAVE ROBOT**. Every slot needs an id: "Give every slot an id first: _n_ slot(s) have none."
 
-A saved draft rebuilds the lake in the background: "Saved _file_. Rebuilding the lake in the background; reload Replay when it finishes (a minute or two)." If a rebuild is already running: "A rebuild is already running on this lake; reload Replay when it finishes."
+A saved draft rebuilds the lake in the background: "Saved _file_. Rebuilding the lake in the background (a minute or two): the import indicator at the top shows its progress, and Replay updates when it finishes." If a rebuild is already running: "A rebuild is already running on this lake: the import indicator at the top shows its progress." The [import indicator](import-indicator.md) shows "Deriving (robot file saved)", then "Building Replay", and an open Replay picks up the rebuilt matches on its own.
 
 A log with no hoots can't be drafted from: "this session has no CAN devices to draft from (no hoot files)".
 
