@@ -35,7 +35,7 @@ An import whose program was killed (a closed terminal, a laptop that went to sle
 | Lake disk | warning under 5 GB free, problem under 1 GB | The disk the lake is on is filling up. An event is a few GB of logs | Free space, or [move the lake](../../how-to/move-to-another-laptop.md) to a bigger disk |
 | Robot | warning | The automatic import's last check saw the robot's log folder below its free-space limit (`low_space_mb`) | See [disk space on the robot](../../robot-side/disk-space.md) |
 | watch stopped | warning | The automatic import ran in the last 24 hours, but hasn't checked for logs for 2 minutes (or 3 of its polls, if that's longer) | Start it again (`flashpoint acquire --watch`, or the service). On macOS it runs in a terminal, so a closed terminal stops it |
-| Last import | warning | The newest import had a failed or quarantined file, or its derive or Replay build failed | Open the panel for the details. It goes away with the next import |
+| Last import | warning | The newest import had a failed or quarantined file, a file the automatic import gave up copying (after three tries), or a failed derive or Replay build. A copy that's simply tried again next cycle doesn't count | Open the panel for the details. It goes away with the next import |
 
 ## The panel
 

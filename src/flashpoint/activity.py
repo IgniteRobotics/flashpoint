@@ -408,10 +408,30 @@ class _Run:
     end: dict[str, Any] = field(default_factory=dict)
     files: list[dict[str, Any]] = field(default_factory=list)
     pulls: list[_Pull] = field(default_factory=list)
+    pull_failures: list[dict[str, Any]] = field(default_factory=list)  # pulls that gave up
 
 
 _STEP_PHASE = {"ingest": "importing", "rebuild": "importing", "derive": "deriving",
                "report": "building", "acquire": "importing"}  # fmt: skip
+
+
+def _apply_pull(run: _Run, kind: str, event: dict[str, Any]) -> None:
+    """A pull event: a source's planned files, one file done (a pull that gave up is also a
+    problem of its import), or the source finished."""
+    if kind == "pull-start":
+        source, label = str(event.get("source") or ""), str(event.get("label") or "")
+        run.pulls.append(_Pull(source, label, _int(event.get("files"))))
+        return
+    if kind == "pull-file" and event.get("result") == "failed":
+        run.pull_failures.append(
+            {"name": event.get("name"), "result": "failed", "reason": event.get("reason")}
+        )
+    pull = next((p for p in reversed(run.pulls) if p.label == event.get("label")), None)
+    if pull is not None:
+        if kind == "pull-file":
+            pull.done += 1
+        else:
+            pull.ended = True
 
 
 class ActivityReader:
@@ -536,16 +556,8 @@ class ActivityReader:
             run.end = extra
         elif kind == "file":
             run.files.append(extra)
-        elif kind == "pull-start":
-            source, label = str(event.get("source") or ""), str(event.get("label") or "")
-            run.pulls.append(_Pull(source, label, _int(event.get("files"))))
-        elif kind in ("pull-file", "pull-end"):
-            pull = next((p for p in reversed(run.pulls) if p.label == event.get("label")), None)
-            if pull is not None:
-                if kind == "pull-file":
-                    pull.done += 1
-                else:
-                    pull.ended = True
+        elif kind in ("pull-start", "pull-file", "pull-end"):
+            _apply_pull(run, kind, event)
         if run.started is None and isinstance(at, str):
             run.started = at
 
@@ -654,10 +666,13 @@ _BASE_FIELDS = frozenset({"v", "at", "step", "run", "parent", "trigger", "kind"}
 
 
 def _files(runs: list[_Run]) -> tuple[dict[str, int], list[dict[str, Any]]]:
-    """File counts and the failed or quarantined files across an import's ingest runs."""
+    """File counts and the failed or quarantined files across an import's ingest runs, with the
+    files its pulls gave up on counted as failed."""
     files = {"ingested": 0, "failed": 0, "quarantined": 0, "skipped": 0}
     problems: list[dict[str, Any]] = []
     for run in runs:
+        files["failed"] += len(run.pull_failures)
+        problems += run.pull_failures
         if run.step not in ("ingest", "rebuild"):
             continue
         files["skipped"] += _int(run.start.get("skipped"))

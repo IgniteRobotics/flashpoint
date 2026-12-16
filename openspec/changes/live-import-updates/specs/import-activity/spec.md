@@ -15,6 +15,8 @@ Each lake SHALL hold an activity journal at `meta/activity.jsonl`: UTF-8 text, o
 
 Files skipped because they are already in the lake SHALL be counted, not listed one per line.
 
+An `acquire` run SHALL end with outcome `problems` when a file failed to pull (`failed`: no automatic retry), a file was quarantined, a step failed, or the cycle recorded an error. A pull with result `retry` is tried again on the next cycle and SHALL NOT by itself make the outcome `problems`.
+
 #### Scenario: Manual ingest of Q7
 - **WHEN** `flashpoint ingest` runs on corpus `2026-gacmp-q7` in a new lake
 - **THEN** the journal holds an `ingest` run with one `run-start`, one `file` event with result `success` per Q7 file, and a `run-end` with outcome `ok`; a `derive` run and a `report` run whose `run-end` lists match key `2026gacmp_qm7`; and every line parses as JSON with the fields above
@@ -22,6 +24,10 @@ Files skipped because they are already in the lake SHALL be counted, not listed 
 #### Scenario: Quarantined file
 - **WHEN** `flashpoint ingest` runs on a folder holding corpus `2026-gadal-q11-empty` and `2026-gacmp-q7`
 - **THEN** the Q11 file's `file` event has result `quarantined` and reason `empty-file`, and the ingest run ends with outcome `problems`
+
+#### Scenario: Pull retried next cycle
+- **WHEN** a watch cycle pulls two files from the robot, one is copied and verified, and the other vanishes during the copy (a `FRC_TBD_` log renamed by the robot)
+- **THEN** the vanished file's `pull-file` event has result `retry` and reason `vanished`, the verified file is ingested, and the cycle's `acquire` run ends with outcome `ok`
 
 #### Scenario: Nothing new
 - **WHEN** the same ingest runs a second time
@@ -98,7 +104,7 @@ When the journal passes 5 MB, the next writer SHALL rename it to `meta/activity.
 `flashpoint serve` SHALL answer `GET /api/activity` with the lake's activity state, read from the journal, the acquire watch's status and the machine checks below. It SHALL hold:
 
 - **current**: each import in progress, with its root step and trigger, its phase (`pulling`, `copying`, `importing`, `deriving` or `building`), the source label while pulling or copying, and progress as files done of files planned while pulling, copying or importing;
-- **recent**: the last 10 finished or interrupted imports, newest first, each with a stable id, start and end times, trigger, outcome, the files ingested, failed and quarantined, each failed or quarantined file's name and reason, whether a derive ended successfully in it, the match keys whose Replay data was written, and the error of a failed derive or Replay build;
+- **recent**: the last 10 finished or interrupted imports, newest first, each with a stable id, start and end times, trigger, outcome, the files ingested, failed and quarantined, each failed or quarantined file's name and reason (a file whose pull failed counts as failed, with its pull reason; a pull to be retried is not listed), whether a derive ended successfully in it, the match keys whose Replay data was written, and the error of a failed derive or Replay build;
 - **warnings**: the active warnings below, each with a level (`warning` or `problem`), a message, and a fix (a Setup action, a command, or a docs page);
 - **watch**: whether the acquire watch is running and the time of its last cycle, or null when no watch has run on this lake.
 
@@ -120,6 +126,10 @@ The owlet and disk checks SHALL run at most once a minute, and SHALL NOT downloa
 #### Scenario: Finished import
 - **WHEN** an ingest of corpus `2026-gacmp-q7` and its derive and Replay build finish
 - **THEN** the newest recent import has outcome `ok`, the Q7 file count, and match key `2026gacmp_qm7`, and nothing is current
+
+#### Scenario: Failed pull
+- **WHEN** a watch cycle verifies and ingests one file and gives up on another after its third failed copy, with reason `size-mismatch`
+- **THEN** the newest recent import has outcome `problems`, 1 file ingested and 1 failed, and lists the failed file with result `failed` and reason `size-mismatch`
 
 #### Scenario: Owlet missing
 - **WHEN** the owlet cache is empty and the lake holds hoots from corpus `2026-gacmp-q7`

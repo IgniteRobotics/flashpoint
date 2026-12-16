@@ -111,8 +111,8 @@ class _Activity:
         problems = (
             result.errors
             or any(i.outcome == InboxOutcome.QUARANTINED for i in result.inbox)
-            or any(t.status in (TransferStatus.RETRY, TransferStatus.FAILED)
-                   for s in result.sources for t in s.transfers)
+            # A retry is tried again next cycle; only a pull that gave up needs someone.
+            or any(t.status == TransferStatus.FAILED for s in result.sources for t in s.transfers)
             or (result.ingest is not None and result.ingest.returncode not in (0, None))
         )  # fmt: skip
         self.run.end("stopped" if stopped else ("problems" if problems else "ok"))
