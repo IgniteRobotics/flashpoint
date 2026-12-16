@@ -1,5 +1,6 @@
 """Acquisition settings: `<config_root>/acquire.toml` with CLI overrides on top."""
 
+import os
 import tomllib
 from pathlib import Path
 from typing import Annotated, Any, Self
@@ -19,6 +20,8 @@ def robot_pull_label() -> str | None:
 
 
 USB_HOST = "172.22.11.2"
+# The Blue Alliance read key from the environment wins over `tba_key` (import-status).
+TBA_KEY_ENV = "FLASHPOINT_TBA_KEY"
 NonEmptyStr = Annotated[str, StringConstraints(strict=True, min_length=1)]
 
 
@@ -56,6 +59,12 @@ class AcquireConfig(BaseModel):
     # Removable volumes never scanned, by label or volume ID (acquire-volume-exclusions).
     exclude_volumes: list[NonEmptyStr] = []
     backup: BackupConfig = BackupConfig()
+    # Read by derive to fetch the team's qualification schedule; never shown (import-status).
+    tba_key: NonEmptyStr | None = Field(default=None, repr=False)
+
+    def tba_read_key(self) -> str | None:
+        """The Blue Alliance read key: $FLASHPOINT_TBA_KEY, then `tba_key`, else None."""
+        return os.environ.get(TBA_KEY_ENV) or self.tba_key
 
     def robot_hosts(self) -> list[str]:
         """Configured hosts, else the team's addresses, else none (acquire refuses)."""

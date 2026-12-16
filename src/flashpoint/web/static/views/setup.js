@@ -496,6 +496,8 @@
         'Acquire tries: ',
         (team.hosts || []).join(', ') || 'nothing (no team number)',
       ),
+      // only "set" or "not set": the key itself never reaches the page (import-status)
+      h('p', { class: 'meta', id: 'team-tba-key' }, 'The Blue Alliance key: ' + team.tba_key),
       message('team'),
     );
   }

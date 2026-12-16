@@ -36,6 +36,7 @@ overdue_h = 24
 | `low_space_mb` | `100` | Warn when a robot log folder has less free space than this ([Disk space](../../robot-side/disk-space.md)) |
 | `removable_media` | `true` | Scan USB drives plugged into this computer. `--no-usb` turns it off for one run |
 | `exclude_volumes` | `[]` | Drives that are never scanned, such as a backup drive: `["DataPort"]`. Each entry is a volume label or a volume ID. Case doesn't matter, but the whole name must match: `Data` doesn't exclude `DataPort`. To find a volume's ID, look for "Volume UUID" in Disk Utility's info for the drive on macOS, run `lsblk -o NAME,LABEL,UUID` on Linux, or `Get-Volume` in PowerShell on Windows. The drive that holds the lake or the config folder is never scanned anyway, so it doesn't need to be listed |
+| `tba_key` | none (no schedule) | A The Blue Alliance read key. With it and `team`, each `derive` fetches your team's qualification schedule while online and keeps it in the lake, so the Imports view can list matches you played that have no logs. The environment variable `FLASHPOINT_TBA_KEY` overrides it. Setup and `doctor` only say whether it's set, never the key. To get one, sign in at thebluealliance.com, open Account, and add a Read API key |
 | `backup` | none | The `[backup]` table. Without it, nothing is backed up |
 | `remote` | none (no backup) | In `[backup]`: the rclone remote and path, such as `gdrive:flashpoint` ([Back up the lake](../../how-to/back-up-the-lake.md)) |
 | `interval_min` | `15` | In `[backup]`: minutes between backups in `--watch` |

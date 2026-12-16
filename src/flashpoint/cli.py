@@ -455,7 +455,18 @@ def _derive(lake: LakePaths, force: bool, robot_draft: bool = True, run: Run | N
     # Detection is part of every derive; it skips itself when gold and config are unchanged.
     # Its own failure (configuration, lock) is reported but does not fail the derive.
     _detect(lake, force=False)
+    _refresh_schedules(lake, root)
     return 0
+
+
+def _refresh_schedules(lake: LakePaths, root: Path) -> None:
+    """The Blue Alliance schedules for missing matches (import-status); never fails derive."""
+    from flashpoint.meta import schedule
+
+    try:
+        schedule.refresh_for_lake(lake, root)
+    except Exception as exc:  # noqa: BLE001 - an optional fetch must not change derive's exit
+        print(f"schedules not refreshed: {type(exc).__name__}: {exc}")
 
 
 DETECT_LOCK = "detect.lock"
@@ -826,6 +837,11 @@ def _doctor(lake: LakePaths) -> int:  # noqa: C901 - grandfathered (code-quality
     print("acquire")
     for line in _acquire_status(lake):
         print(f"  {line}")
+    try:
+        tba_key = AcquireConfig.load(root).tba_read_key()
+        print(f"  The Blue Alliance key {'set' if tba_key else 'not set'}")
+    except AcquireConfigError:
+        pass  # reported by the checks
     install, problem = advantagescope.find(root)
     for line in advantagescope.doctor_lines(
         install, problem, advantagescope.staging_root(), lake.raw
