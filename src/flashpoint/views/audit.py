@@ -511,8 +511,11 @@ class _Checks:
             lost = lost or (wpilog.get("orphan_records") or 0) > 0
         out = []
         if short:
-            message = f"{', '.join(short)}: the hoot covers only part of the session"
-            out.append(_check("Import", "short-coverage", "warning", message))
+            message = (
+                f"{', '.join(short)}: the log's tail was lost, usually at power-off (it ends well"
+                " before the other logs of this match); everything before it is imported"
+            )
+            out.append(_check("Import", "short-coverage", "info", message))
         if lost:
             out.append(_check("Import", "lost-tail", "info", LOST_TAIL))
         return out
