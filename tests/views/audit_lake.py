@@ -192,4 +192,5 @@ def rows_by_label(event: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def check(row: dict[str, Any], check_id: str) -> dict[str, Any]:
     found = [c for c in row["checks"] if c["id"] == check_id]
     assert len(found) == 1, (check_id, row["checks"])
-    return found[0]
+    result: dict[str, Any] = found[0]
+    return result

@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from flashpoint.views.audit import AuditQueries
 
 from flashpoint import config
+from flashpoint.views.audit import AuditQueries
 from tests.views.audit_lake import CANIVORE, AuditLake, Hoot, check, rows_by_label
 
 GROUPS = ("Logs", "Import", "Timing", "Identity")
@@ -27,7 +27,8 @@ def _audit(build: AuditLake, **filters: Any) -> dict[str, Any]:
 
 def _event(build: AuditLake, event: str = "2026gacmp") -> dict[str, Any]:
     events = {e["event"]: e for e in _audit(build)["events"]}
-    return events[event]
+    found: dict[str, Any] = events[event]
+    return found
 
 
 def _ids(row: dict[str, Any]) -> set[str]:
