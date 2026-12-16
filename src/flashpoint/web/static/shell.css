@@ -159,6 +159,13 @@ body.no-scanlines::after {
   gap: var(--sp-3);
   text-decoration: none;
 }
+/* Narrow screens: the brand may shrink, so the team name clips instead of widening the page. */
+@media (max-width: 600px) {
+  .brand {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
 .brand__mark {
   font-family: var(--font-display);
   font-size: var(--fs-d1);
@@ -2759,7 +2766,6 @@ a.download:hover {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  padding-block: var(--sp-4);
 }
 .imports-audit,
 .imports-activity {
@@ -2769,6 +2775,7 @@ a.download:hover {
   min-width: 0;
 }
 .audit-event {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--sp-3);
@@ -2783,6 +2790,10 @@ a.download:hover {
 .audit-warning {
   margin: var(--sp-2) 0 0;
   overflow-wrap: anywhere;
+}
+/* The header's sr-only labels are absolutely positioned: keep them inside the scrolling wrap. */
+.audit-event .table-wrap {
+  position: relative;
 }
 .table.audit-table td {
   vertical-align: top;

@@ -586,17 +586,21 @@
       h('div', { id: 'imports-bar' }),
       h(
         'div',
-        { class: 'imports', id: 'imports' },
+        { class: 'layout' },
         h(
-          'section',
-          { id: 'imports-audit', class: 'imports-audit', 'aria-label': 'Audit' },
-          h('p', { class: 'meta' }, 'Loading the audit…'),
+          'div',
+          { class: 'main pad imports', id: 'imports' },
+          h(
+            'section',
+            { id: 'imports-audit', class: 'imports-audit', 'aria-label': 'Audit' },
+            h('p', { class: 'meta' }, 'Loading the audit…'),
+          ),
+          h('section', {
+            id: 'imports-activity',
+            class: 'imports-activity',
+            'aria-label': 'Activity',
+          }),
         ),
-        h('section', {
-          id: 'imports-activity',
-          class: 'imports-activity',
-          'aria-label': 'Activity',
-        }),
       ),
     );
     FP.launchAvailability().then((a) => {

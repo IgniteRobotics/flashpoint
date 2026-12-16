@@ -326,7 +326,9 @@ class AuditQueries:
         if settings.team is None:
             return _ScheduleState(None, "no team number in acquire.toml")
         if not settings.tba_read_key():
-            return _ScheduleState(None, "no The Blue Alliance read key (tba_key in acquire.toml)")
+            return _ScheduleState(
+                None, "no The Blue Alliance read key: set tba_key in acquire.toml"
+            )
         return _ScheduleState(settings.team, None)
 
     def match(self, key: str) -> Row | None:
