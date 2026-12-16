@@ -1,6 +1,6 @@
 ## 1. Before starting
 
-- [ ] 1.1 Confirm `live-import-updates` (#23) is merged into `development` (or at least its implementation is on this branch's base), then rebase `feature/19-import-status-view` onto `development`; verify `git log` shows #23's activity journal below this branch and `openspec validate import-status-view --strict` passes
+- [x] 1.1 Confirm `live-import-updates` (#23) is merged into `development` (or at least its implementation is on this branch's base), then rebase `feature/19-import-status-view` onto `development`; verify `git log` shows #23's activity journal below this branch and `openspec validate import-status-view --strict` passes
 - [ ] 1.2 Review the level table in "Audit checks" against the team lake (`~/flashpoint-lake`): run the audit queries from a scratch script and count rows per level per event. If more than a third of GACMP's matches have a `warning`, bring the counts to Josh and adjust the levels before group 3; verify the decision is recorded in design.md D-b
 - [ ] 1.3 File a follow-up issue "Record owlet export size differences (#4 tail loss)" for the Import checks, labelled `enhancement`, linked from #19; verify the issue exists and is linked
 
