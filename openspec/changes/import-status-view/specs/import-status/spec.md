@@ -39,11 +39,11 @@ The activity section SHALL list every import in the activity journal, newest fir
 - **THEN** the activity section says "No imports recorded yet" and the audit lists the lake's matches
 
 ### Requirement: Audit table
-For each event, the audit SHALL show one row per match with a match key, in match order (practice, then qualification, then playoff). Each row SHALL show the match label, the robot, and one status light per check group (**Logs**, **Import**, **Timing**, **Identity**), each light being the worst level of its group's checks: `ok`, `info`, `warning` or `problem`. A row SHALL expand to every check that is not `ok`, each with its level, what it means, and what to do. A row SHALL link to the match in Replay and, where the launch is available (see `match-reports`, "Open in AdvantageScope"), open its logs in AdvantageScope.
+For each event, the audit SHALL show one row per match with a match key, in match order (practice, then qualification, then playoff). When several sessions share a match key, the row SHALL cover all of them: its checks SHALL run on the session with the wpilog (with none, on every session), and each other session SHALL add a Logs `warning` saying that a second set of logs for this match isn't aligned to its wpilog, naming its files. Each row SHALL show the match label, the robot, and one status light per check group (**Logs**, **Import**, **Timing**, **Identity**), each light being the worst level of its group's checks: `ok`, `info`, `warning` or `problem`. A row SHALL expand to every check that is not `ok`, each with its level, what it means, and what to do. A row SHALL link to the match in Replay and, where the launch is available (see `match-reports`, "Open in AdvantageScope"), open its logs in AdvantageScope.
 
 When the event has a cached qualification schedule (see "Qualification schedule from The Blue Alliance"), the audit SHALL add a **missing match** row, with a `warning` Logs light, for each qualification match the team played in it that has no session in the lake. A missing match row SHALL say that the team played that match by the schedule, that no log of it is in the lake, and point at the robot's USB stick and the robot pull. Without a cached schedule the audit SHALL add no missing match rows, and the event's header SHALL say "Missing matches not checked: no schedule" with the reason (no team number, no key, or not fetched yet). Practice and playoff matches SHALL NOT produce missing match rows.
 
-The table header SHALL count the event's matches by their worst level. A light SHALL carry its level as text for screen readers and on hover, not only as a colour.
+The table header SHALL count the event's matches by their worst level. When any match of the event has hoot devices that its robot file doesn't map, the header SHALL show one `warning` per robot, naming the robot and the number of distinct unmapped devices, with a link to the robot file in Setup. A light SHALL carry its level as text for screen readers and on hover, not only as a colour.
 
 #### Scenario: Clean Q7
 - **WHEN** the lake holds corpus `2026-gacmp-q7` with the `2026-comp` robot file
@@ -56,6 +56,10 @@ The table header SHALL count the event's matches by their worst level. A light S
 #### Scenario: No schedule
 - **WHEN** the same lake has no cached schedule
 - **THEN** the audit shows rows Q4 and Q19 only, and the event header says missing matches were not checked and why
+
+#### Scenario: Two sessions for one match
+- **WHEN** the lake holds a session for `2026gacmp_e10` with its wpilog and aligned hoots, and a second session of hoots only with the same match key
+- **THEN** the audit shows one E10 row, whose Logs light is `warning` for the second set of hoots, not `problem` for a missing wpilog
 
 #### Scenario: Keyboard and screen reader
 - **WHEN** a user tabs through the audit table
@@ -81,7 +85,7 @@ The audit SHALL apply these checks to each match. The level in brackets is the c
 - the wpilog's time is anchored by `systemTime` [`warning` when it is anchored by its file name or not at all].
 
 **Identity**
-- every device on the match's hoots maps to a slot in its robot file [`warning`, naming the devices, with a link to the robot file in Setup];
+- every device on the match's hoots maps to a slot in its robot file [`info`, naming the devices, with a link to the robot file in Setup; the event header carries the `warning` once per robot, see "Audit table"];
 - the wpilog has a CAN inventory [`info`: "Devices are identified by CAN id (legacy epochs), not serial number"];
 - every signal the robot file declares was logged [`info`, with the count of missing signals];
 - the match is framed from hoot robot-mode data [`info` when framed from Driver Station data, `warning` when it has no framing: "No auto and teleop bands"].
@@ -118,7 +122,7 @@ A quarantined file, a file that failed to ingest, or a given-up pull SHALL count
 
 #### Scenario: Unmapped devices
 - **WHEN** a match's hoots carry a device that no slot in its robot file maps
-- **THEN** its Identity light is `warning`, naming the device's bus, model and CAN id, with a link to the robot file in Setup
+- **THEN** its Identity light is `info`, naming the device's bus, model and CAN id, with a link to the robot file in Setup, and the event header shows one `warning` for that robot naming 1 unmapped device
 
 #### Scenario: Practice match with a wpilog only
 - **WHEN** the lake holds corpus `2026-gacmp-p2` with the `2026-comp` robot file
