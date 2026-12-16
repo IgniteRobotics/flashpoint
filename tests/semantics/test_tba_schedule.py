@@ -56,7 +56,7 @@ class FakeTba:
         tba = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:  # noqa: N802 - http.server's name
+            def do_GET(self) -> None:
                 tba.requests.append({"path": self.path, "headers": dict(self.headers)})
                 if tba.hang:
                     tba.release.wait(30)
