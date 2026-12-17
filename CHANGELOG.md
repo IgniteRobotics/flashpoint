@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0rc1 - 2026-12-17
+
 ### Added
 
 - One install command that brings its own Python: `uv tool install --python 3.13 flashpoint`. pipx is the alternative. Python 3.14 is now supported (3.11 to 3.14). (#70)
