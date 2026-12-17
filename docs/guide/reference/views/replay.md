@@ -24,7 +24,7 @@ These are the same on every view.
 - The tabs **REPLAY**, **HISTORY**, **ANOMALIES**, **SETUP** and **LIVE CAN**. A static export has only **REPLAY**.
 - The **ANOMALIES** tab carries a count of open anomalies at normal sensitivity, across the whole lake, whatever the filters. It is highlighted when any of them is HIGH.
 - The **SETUP** tab carries a **!** badge while the lake's backup is overdue (`overdue_h` in [acquire.toml](../config/acquire.md)).
-- On the right: the lake folder (served), or a **STATIC EXPORT** pill, and **CRT**, which turns the scanline texture on and off. This browser remembers the CRT setting.
+- On the right: the lake folder (served), or a **STATIC EXPORT** pill.
 
 The filter bar sits under the header on Replay, History and Anomalies:
 

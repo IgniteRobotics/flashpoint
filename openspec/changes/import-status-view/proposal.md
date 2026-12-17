@@ -35,7 +35,8 @@ Follow-up to roadmap phases **P3** and **P4** (docs/rewrite/06-roadmap.md §"Imp
 ### Modified Capabilities
 
 - `acquisition-service`: "Configuration" accepts an optional `tba_key`.
-- `import-notices`: "Import panel" links to the Imports view and to each import in it.
+- `import-notices`: "Import panel" links to the Imports view and to each import in it; "Import indicator" shows short warning labels, with the full message in its tooltip (added 2026-12-16 to make header room).
+- `team-branding`: "Team display name": the header reads FLASHPOINT with "// robot telemetry" under it, and the team name stays visible at laptop width (added 2026-12-16).
 
 ## Impact
 

@@ -69,7 +69,7 @@ table {
   outline-offset: 2px;
 }
 
-/* Scanline overlay. Toggled with body.no-scanlines (persisted by shell.js). */
+/* Scanline overlay: always on, except for reduced motion and forced colours. */
 body::after {
   content: "";
   position: fixed;
@@ -77,9 +77,6 @@ body::after {
   pointer-events: none;
   z-index: 1000;
   background-image: var(--scanlines);
-}
-body.no-scanlines::after {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   body::after {
@@ -149,15 +146,23 @@ body.no-scanlines::after {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3) var(--sp-4);
-  padding: var(--sp-3) var(--sp-6);
+  padding: calc(var(--sp-3) - 3px) var(--sp-6);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sp-3);
   text-decoration: none;
+}
+/* FLASHPOINT with "// robot telemetry" under it, no wider than the mark. The stack is 50px, 6px
+   taller than the tabs, so the header's vertical padding is 3px less: the header keeps its
+   height (69px at most). */
+.brand__stack {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
 }
 /* Narrow screens: the brand may shrink, so the team name clips instead of widening the page. */
 @media (max-width: 600px) {
@@ -176,6 +181,7 @@ body.no-scanlines::after {
 }
 .brand__sub {
   font-size: var(--fs-xs);
+  line-height: 1;
   color: var(--accent-muted);
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -193,11 +199,6 @@ body.no-scanlines::after {
 }
 .app-header__spacer {
   flex: 1 1 16px;
-}
-@media (max-width: 1599px) {
-  .brand__sub {
-    display: none;
-  }
 }
 
 /* ---------- Nav tabs ---------- */
@@ -1790,7 +1791,6 @@ tr.is-retired {
   }
 }
 @media (max-width: 1599px) {
-  .brand__sub,
   .wide-only {
     display: none;
   }
@@ -1993,9 +1993,6 @@ tr.is-retired {
   gap: var(--sp-2) var(--sp-3);
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--line);
-}
-.theme-preview .brand__sub {
-  display: inline;
 }
 .theme-preview .tabs {
   margin-left: auto;
@@ -2587,8 +2584,8 @@ a.download:hover {
   max-width: 44ch;
 }
 /* Wide screens: the header stays on one line. The indicator sizes to its text (up to 44ch) and
-   keeps 22ch, room for "Last import 14:32". The lake path gives way first (Setup shows the lake
-   folder), then the team name and the indicator, with ellipses; the tabs and CRT never shrink.
+   keeps 26ch, room for the longest short warning label ("▲ Last import: problems"). The lake path gives way first (Setup shows the lake
+   folder), then the team name and the indicator, with ellipses; the tabs never shrink.
    Below 1800px the lake path would be a stub ("lak…"), so it's hidden. */
 @media (min-width: 1200px) {
   .app-header {
@@ -2603,7 +2600,7 @@ a.download:hover {
   }
   .import-slot {
     flex: 0 1 auto;
-    min-width: 22ch;
+    min-width: 26ch;
   }
   .lake-path {
     min-width: 0;

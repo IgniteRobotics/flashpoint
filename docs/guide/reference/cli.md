@@ -31,7 +31,7 @@ It prints each file it created, then the next step: `next: import a match's logs
 | `--palette PRESET` | app colours: amber, green, blue, red or white (asked if omitted; amber) | |
 <!-- /generated:cli:init -->
 
-With no team name, the header shows your team number from `--team` ("telemetry // 254"); with neither, it reads just "telemetry". For your own colours instead of a preset, use the Setup view's Appearance section or edit `theme.toml`.
+With no team name, the header shows your team number from `--team` ("254") after FLASHPOINT and "// robot telemetry"; with neither, it shows just those two. For your own colours instead of a preset, use the Setup view's Appearance section or edit `theme.toml`.
 
 ```sh
 flashpoint init --team 254 --team-name "The Cheesy Poofs" --palette blue --lake ~/frc-lake

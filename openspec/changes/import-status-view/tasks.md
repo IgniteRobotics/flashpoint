@@ -52,3 +52,9 @@
 - [x] 8.1 Run the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, `-m browser` with `env -u NODE_OPTIONS`, `-m corpus`, `-m perf`), `ruff check .`, `mypy`, and `openspec validate import-status-view --strict`; verify all pass
 - [x] 8.2 [HUMAN] With a real The Blue Alliance read key, derive the team lake while online and check the GACMP and GADAL schedules: every qualification match 6829 played that has logs shows a row, and any missing match row is one the team really has no logs for. Record the result on #13
 - [ ] 8.3 [HUMAN] Pit check, not before 2026-12-12 (the robot is out the week of 2026-12-05): pull a match from the robot, then open Imports and the match's import details in Replay. Verify the match's row is `ok` or explains itself, and its files show "robot pull" with the robot's address. Record the result on #13 "At the robot"
+
+## 9. Header room (added 2026-12-16, after #169's CI)
+
+- [x] 9.1 Title bar: "// robot telemetry" under FLASHPOINT at every width, no taller than the tabs; remove the CRT toggle; the Setup theme preview matches (`team-branding` delta); verify `test_browser_theme.py`, the browser suite, and the header at 1280 px keeps the team name visible and 69 px tall
+- [x] 9.2 Import indicator: a short `label` per warning from the server, no time on "Import interrupted" (idle keeps "Last import HH:MM"), the full text in its tooltip (`import-notices` delta); verify `test_browser_imports.py` and the activity tests pass unchanged
+- [x] 9.3 Docs: Replay's header (no CRT), team name and colours, the CLI reference's header wording, the import indicator page and troubleshooting's "Import interrupted"; verify the docs tests pass
