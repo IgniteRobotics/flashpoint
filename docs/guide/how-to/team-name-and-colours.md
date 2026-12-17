@@ -40,6 +40,6 @@ A Replay export on a USB stick keeps the name and colours it was written with. R
 
 - After **SAVE**, the section says "Saved theme.toml. Next: every view, on its next page load (reload the page)."
 - The preview says "✓ Readable: every text shade has at least 4.5:1 contrast on every surface, and the warning colour stands apart from the primary."
-- After a reload, the header reads **FLASHPOINT** telemetry // and your name and number, such as "Robo Rams · 1234", and the app uses your colours. With no name set, it shows only your team number.
+- After a reload, the header reads **FLASHPOINT**, with "// robot telemetry" under it, then your name and number, such as "Robo Rams · 1234", and the app uses your colours. With no name set, it shows only your team number.
 
 If the app is back to amber with no name, `theme.toml` doesn't load: `flashpoint doctor` shows a `PROBLEM` on `theme.toml` with the reason. See [A settings file doesn't load](../troubleshooting.md#a-settings-file-doesnt-load) and the [common errors](../reference/config/theme.md#common-errors).

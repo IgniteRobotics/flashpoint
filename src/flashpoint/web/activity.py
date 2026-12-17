@@ -118,7 +118,8 @@ class ActivityService:
             if action
             else {"kind": "docs", "topic": "troubleshooting"}
         )
-        return [{"id": "owlet", "level": level, "message": message, "fix": fix}]
+        return [{"id": "owlet", "level": level, "label": "owlet missing", "message": message,
+                 "fix": fix}]  # fmt: skip
 
     def _disk(self) -> list[dict[str, Any]]:
         path = self.lake.root
@@ -135,6 +136,7 @@ class ActivityService:
             {
                 "id": "lake-disk",
                 "level": level,
+                "label": f"Disk {_size(free)} free",
                 "message": f"Lake disk: {_size(free)} free",
                 "fix": {"kind": "docs", "topic": "troubleshooting"},
             }
@@ -175,6 +177,7 @@ class ActivityService:
         warning = {
             "id": "watch-stopped",
             "level": "warning",
+            "label": "Auto-import stopped",
             "message": f"Auto-import stopped: last check {_clock(last)}",
             "since": finished,
             "fix": {"kind": "docs", "topic": "auto-import"},
@@ -196,6 +199,7 @@ class ActivityService:
                 {
                     "id": "robot-space",
                     "level": "warning",
+                    "label": "Robot disk low",
                     "message": f"Robot {w.get('host', '?')}: {_size(free)} free on"
                     f" {w.get('root', '?')}",
                     "fix": {"kind": "docs", "topic": "auto-import"},
@@ -222,6 +226,7 @@ def _last_import(recent: list[dict[str, Any]]) -> list[dict[str, Any]]:
         {
             "id": "last-import",
             "level": "warning",
+            "label": "Last import: problems",
             "message": "Last import: " + "; ".join(parts),
             "import": newest["id"],
             "fix": {"kind": "docs", "topic": "troubleshooting"},

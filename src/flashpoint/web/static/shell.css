@@ -69,7 +69,7 @@ table {
   outline-offset: 2px;
 }
 
-/* Scanline overlay. Toggled with body.no-scanlines (persisted by shell.js). */
+/* Scanline overlay: always on, except for reduced motion and forced colours. */
 body::after {
   content: "";
   position: fixed;
@@ -77,9 +77,6 @@ body::after {
   pointer-events: none;
   z-index: 1000;
   background-image: var(--scanlines);
-}
-body.no-scanlines::after {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   body::after {
@@ -149,15 +146,30 @@ body.no-scanlines::after {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3) var(--sp-4);
-  padding: var(--sp-3) var(--sp-6);
+  padding: calc(var(--sp-3) - 3px) var(--sp-6);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sp-3);
   text-decoration: none;
+}
+/* FLASHPOINT with "// robot telemetry" under it, no wider than the mark. The stack is 50px, 6px
+   taller than the tabs, so the header's vertical padding is 3px less: the header keeps its
+   height (69px at most). */
+.brand__stack {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+/* Narrow screens: the brand may shrink, so the team name clips instead of widening the page. */
+@media (max-width: 600px) {
+  .brand {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 .brand__mark {
   font-family: var(--font-display);
@@ -169,6 +181,7 @@ body.no-scanlines::after {
 }
 .brand__sub {
   font-size: var(--fs-xs);
+  line-height: 1;
   color: var(--accent-muted);
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -186,11 +199,6 @@ body.no-scanlines::after {
 }
 .app-header__spacer {
   flex: 1 1 16px;
-}
-@media (max-width: 1599px) {
-  .brand__sub {
-    display: none;
-  }
 }
 
 /* ---------- Nav tabs ---------- */
@@ -1783,7 +1791,6 @@ tr.is-retired {
   }
 }
 @media (max-width: 1599px) {
-  .brand__sub,
   .wide-only {
     display: none;
   }
@@ -1986,9 +1993,6 @@ tr.is-retired {
   gap: var(--sp-2) var(--sp-3);
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--line);
-}
-.theme-preview .brand__sub {
-  display: inline;
 }
 .theme-preview .tabs {
   margin-left: auto;
@@ -2580,8 +2584,8 @@ a.download:hover {
   max-width: 44ch;
 }
 /* Wide screens: the header stays on one line. The indicator sizes to its text (up to 44ch) and
-   keeps 22ch, room for "Last import 14:32". The lake path gives way first (Setup shows the lake
-   folder), then the team name and the indicator, with ellipses; the tabs and CRT never shrink.
+   keeps 26ch, room for the longest short warning label ("▲ Last import: problems"). The lake path gives way first (Setup shows the lake
+   folder), then the team name and the indicator, with ellipses; the tabs never shrink.
    Below 1800px the lake path would be a stub ("lak…"), so it's hidden. */
 @media (min-width: 1200px) {
   .app-header {
@@ -2596,7 +2600,7 @@ a.download:hover {
   }
   .import-slot {
     flex: 0 1 auto;
-    min-width: 22ch;
+    min-width: 26ch;
   }
   .lake-path {
     min-width: 0;
@@ -2752,4 +2756,132 @@ a.download:hover {
   .import-slot {
     max-width: 100%;
   }
+}
+
+/* ---------- Imports view (import-status) ---------- */
+.imports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.imports-audit,
+.imports-activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.audit-event {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+}
+.audit-event__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.audit-schedule,
+.audit-warning {
+  margin: var(--sp-2) 0 0;
+  overflow-wrap: anywhere;
+}
+/* The header's sr-only labels are absolutely positioned: keep them inside the scrolling wrap. */
+.audit-event .table-wrap {
+  position: relative;
+}
+.table.audit-table td {
+  vertical-align: top;
+}
+.audit-row--missing .audit-label {
+  color: var(--accent-hi);
+}
+.audit-actions {
+  white-space: nowrap;
+}
+.audit-table .audit-detail td {
+  background: var(--surface-raised);
+}
+.audit-checks,
+.import-steps,
+.import-files {
+  margin: 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+.audit-command {
+  user-select: all;
+}
+.imports-group summary {
+  cursor: pointer;
+}
+.imports-group ul {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+  overflow-wrap: anywhere;
+}
+.imports-activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.imports-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.imports-item[data-outcome="problems"],
+.imports-item[data-outcome="stopped"],
+.imports-item[data-outcome="interrupted"] {
+  border-color: var(--accent-hi);
+}
+.imports-item[data-outcome="failed"] {
+  border-color: var(--warn);
+}
+.imports-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.import-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+.import-details-link {
+  font-size: var(--fs-micro);
+}
+
+/* ---------- Import details in Replay (import-status) ---------- */
+.import-details {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.import-details__files,
+.import-details__checks {
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }

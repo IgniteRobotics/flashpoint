@@ -313,7 +313,7 @@ The [import indicator](reference/views/import-indicator.md) at the top of every 
 
 ### Auto-import stopped (watch stopped)
 
-**What you see:** `Auto-import stopped: last check 14:32`.
+**What you see:** `Auto-import stopped` in the header's import indicator; hover it, or open its panel, for "Auto-import stopped: last check 14:32".
 
 **Why:** the automatic import (`flashpoint acquire --watch`) ran in the last 24 hours, but hasn't checked for logs for over 2 minutes: its terminal was closed, the laptop slept, or it crashed. On macOS it runs in a terminal, not as a service.
 
@@ -321,7 +321,7 @@ The [import indicator](reference/views/import-indicator.md) at the top of every 
 
 ### Import interrupted
 
-**What you see:** `Import interrupted 14:32`.
+**What you see:** `Import interrupted` in the header's import indicator; hover it for the time.
 
 **Why:** an import stopped without finishing and hasn't shown any sign of life for a minute: its terminal was closed or the computer slept.
 

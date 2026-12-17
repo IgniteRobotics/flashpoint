@@ -31,7 +31,7 @@ It prints each file it created, then the next step: `next: import a match's logs
 | `--palette PRESET` | app colours: amber, green, blue, red or white (asked if omitted; amber) | |
 <!-- /generated:cli:init -->
 
-With no team name, the header shows your team number from `--team` ("telemetry // 254"); with neither, it reads just "telemetry". For your own colours instead of a preset, use the Setup view's Appearance section or edit `theme.toml`.
+With no team name, the header shows your team number from `--team` ("254") after FLASHPOINT and "// robot telemetry"; with neither, it shows just those two. For your own colours instead of a preset, use the Setup view's Appearance section or edit `theme.toml`.
 
 ```sh
 flashpoint init --team 254 --team-name "The Cheesy Poofs" --palette blue --lake ~/frc-lake
@@ -96,6 +96,8 @@ flashpoint rebuild --quarantined
 Build the match-level data from what `ingest` read. That means grouping each wpilog with its hoots, aligning their clocks, mapping devices to robot slots and physical units, framing auto and teleop, and computing per-motor match features. Only sessions whose inputs changed are rebuilt. Detection runs at the end.
 
 **The first derive drafts your robot.** When the lake holds logs from a season that has no robot file in your config folder, `derive` first drafts one per robot-code project, from the match with the most CAN devices, and saves it as `robots/<season>-comp.toml` (a second project gets `-practice`). It prints `drafted robot 2026-comp from 2026gacmp_qm7 (22 devices) into ...`, and the file's first line says it was drafted. Name each slot's subsystem and role in Setup > Robots, and keep the drafted slot ids. A season that already has any robot file is never touched. Hoot-only logs have no robot-code project, so they draft nothing: use Setup > Draft robot for them. With no configuration (`flashpoint init`) nothing is drafted, and a read-only config folder is named in a warning. Since `ingest`, `rebuild` and the acquire cycle run `derive`, they draft too.
+
+**With a The Blue Alliance read key, derive fetches your schedule.** When `acquire.toml` has your team number and a `tba_key` (or `FLASHPOINT_TBA_KEY` is set), a successful derive fetches your qualification schedule for each event of the current season and keeps it in the lake, for the [Imports view](views/imports.md#missing-matches)'s missing matches. It fetches again only while an event has unplayed matches, at most once an hour. Offline, it prints `schedule for 2026gacmp not fetched from The Blue Alliance: <reason>` and carries on; derive's exit code doesn't change.
 
 <!-- generated:cli:derive -->
 | Option | What it does | Default |

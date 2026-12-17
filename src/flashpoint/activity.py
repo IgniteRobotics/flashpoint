@@ -443,9 +443,16 @@ class ActivityReader:
     `now`) is interrupted.
     """
 
-    def __init__(self, meta: Path, *, now: Callable[[], datetime] = _utcnow) -> None:
+    def __init__(
+        self,
+        meta: Path,
+        *,
+        now: Callable[[], datetime] = _utcnow,
+        max_imports: int | None = MAX_IMPORTS,
+    ) -> None:
         self.meta = meta
         self._now = now
+        self._max_imports = max_imports  # None: every import (the Imports view's history)
         self._identity: tuple[int, int] | None = None
         self._offset = 0
         self._runs: dict[str, _Run] = {}
@@ -516,7 +523,7 @@ class ActivityReader:
     def _fold(self, events: list[dict[str, Any]]) -> None:
         for event in events:
             self._apply(event)
-        while len(self._roots) > MAX_IMPORTS:
+        while self._max_imports is not None and len(self._roots) > self._max_imports:
             oldest = next(iter(self._roots))
             del self._roots[oldest]
             for run_id in self._members.pop(oldest, []):
@@ -591,6 +598,46 @@ class ActivityReader:
 
     def recent(self, limit: int = 10) -> list[dict[str, Any]]:
         return self.state(limit)["recent"]
+
+    def history(self, offset: int = 0, limit: int = 50, problems: bool = False) -> dict[str, Any]:
+        """Every import, newest first, with its steps and files (import-status, "Activity
+        list"); `problems` keeps the ones whose outcome is not `ok`, in progress excluded."""
+        self.poll()
+        now = self._now()
+        with self._lock:
+            imports = []
+            for root_id in reversed(self._roots):
+                runs = [self._runs[r] for r in self._members.get(root_id, []) if r in self._runs]
+                imports.append(self._detail(self._runs[root_id], runs, now))
+        if problems:
+            imports = [i for i in imports if i["outcome"] not in ("ok", "running")]
+        return {"imports": imports[offset : offset + limit], "total": len(imports),
+                "offset": offset, "limit": limit}  # fmt: skip
+
+    def _detail(self, root: _Run, runs: list[_Run], now: datetime) -> dict[str, Any]:
+        lives = [r.last for r in runs if r.last is not None]
+        silent = not lives or (now - max(lives)).total_seconds() > INTERRUPTED_S
+        running = root.ended is None and not silent
+        summary = self._summary(root, runs, interrupted=root.ended is None and silent)
+        if running:
+            summary["outcome"] = "running"
+        ordered = sorted(runs, key=lambda r: r.started or "")
+        steps = [
+            {"step": r.step, "outcome": r.outcome, "started": r.started, "ended": r.ended,
+             "duration_s": _duration(r.started, r.ended)}
+            for r in ordered
+        ]  # fmt: skip
+        results: list[dict[str, Any]] = []
+        for run in ordered:
+            results += [{**f, "match": None, "pull": True} for f in run.pull_failures]
+            if run.step in ("ingest", "rebuild"):
+                results += [
+                    {"name": f.get("name"), "result": f.get("result"), "reason": f.get("reason"),
+                     "match": f.get("match"), "pull": False}
+                    for f in run.files
+                ]  # fmt: skip
+        return {**summary, "duration_s": _duration(root.started, root.ended), "steps": steps,
+                "file_results": results}  # fmt: skip
 
     def _progress(self, root: _Run, runs: list[_Run], now: datetime) -> dict[str, Any]:
         def live(r: _Run) -> bool:
@@ -686,6 +733,12 @@ def _files(runs: list[_Run]) -> tuple[dict[str, int], list[dict[str, Any]]]:
                     {"name": f.get("name"), "result": result, "reason": f.get("reason")}
                 )
     return files, problems
+
+
+def _duration(started: str | None, ended: str | None) -> float | None:
+    start = parse_at(started) if started else None
+    end = parse_at(ended) if ended else None
+    return (end - start).total_seconds() if start and end else None
 
 
 def _int(value: Any) -> int:

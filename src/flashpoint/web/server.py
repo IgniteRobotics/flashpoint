@@ -56,6 +56,7 @@ from flashpoint.web.advantagescope import Launcher, spawn
 from flashpoint.web.advantagescope import refusal as launch_refusal
 from flashpoint.web.api import Api
 from flashpoint.web.branding import THEME_CSS, load_branding, mode_js
+from flashpoint.web.imports import ImportsApi
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_HOST, DEFAULT_PORT = "127.0.0.1", 8000
@@ -76,6 +77,7 @@ FIX_PREFIX = "/api/setup/fix/"
 FIX_PATH = re.compile(r"^/api/setup/fix/([a-z-]+)$")
 THEME_PREVIEW_PATH = "/api/theme/preview"
 ACTIVITY_PATH = "/api/activity"
+IMPORTS_PREFIX = "/api/imports/"
 LIVE_STREAM_PATH = "/api/live/can/stream"
 LIVE_STATE_PATH = "/api/live/can/state"
 LIVE_KEEPALIVE_S = 15.0  # a comment line, so proxies and the browser keep the stream open
@@ -141,6 +143,7 @@ class FlashpointServer(ThreadingHTTPServer):
         self.config_dir = config_root()
         # The import indicator's state: the activity journal, the watch and machine checks.
         self.activity = ActivityService(lake, self.config_dir)
+        self.imports = ImportsApi(lake, lambda: self.config_dir)  # the Imports view (#19)
         self.check_context: Callable[[], CheckContext] = lambda: CheckContext.default(
             self.config_dir, self.lake
         )
@@ -263,6 +266,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, payload)
             elif url.path == ACTIVITY_PATH:
                 self._send_json(HTTPStatus.OK, self.server.activity.snapshot())
+            elif url.path.startswith(IMPORTS_PREFIX):
+                status, payload = self.server.imports.handle(
+                    unquote(url.path.removeprefix(IMPORTS_PREFIX)),
+                    parse_qs(url.query, keep_blank_values=True),
+                )
+                self._send_json(status, payload)
             elif url.path == LIVE_STREAM_PATH:
                 self._live_stream()
             elif url.path == LIVE_STATE_PATH:

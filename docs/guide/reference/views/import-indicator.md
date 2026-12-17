@@ -1,6 +1,6 @@
 # Import indicator
 
-Every view has an import indicator at the top right of the header. On a screen 1200 px wide or more the header stays on one line: the indicator keeps room for "Last import 14:32", the team name gives way first, and the lake path (also in [Setup](setup.md)) shows only on screens 1800 px wide or more. It shows what imports are doing right now, warns you before an import is going to fail, and opens a panel with the last 10 imports. When an import finishes, a notice pops up in the bottom right corner, and the open view picks up the new data without a reload. It needs `flashpoint serve`: a [static export](../../how-to/replay-on-a-usb-stick.md) has no indicator.
+Every view has an import indicator at the top right of the header. On a screen 1200 px wide or more the header stays on one line: the indicator keeps room for its short text, the team name gives way first (it stays visible, clipped), and the lake path (also in [Setup](setup.md)) shows only on screens 1800 px wide or more. It shows what imports are doing right now, warns you before an import is going to fail, and opens a panel with the last 10 imports. When an import finishes, a notice pops up in the bottom right corner, and the open view picks up the new data without a reload. It needs `flashpoint serve`: a [static export](../../how-to/replay-on-a-usb-stick.md) has no indicator.
 
 Imports run outside the app: `flashpoint ingest`, the [automatic import](../../how-to/auto-import.md) (`flashpoint acquire --watch`), and the rebuild that starts when you save a robot file in Setup. Each of them writes what it does to the lake's activity journal (`meta/activity.jsonl`, see the [CLI reference](../cli.md#the-activity-journal)), and the app reads it every 2 seconds (every 15 seconds while the tab is in the background).
 
@@ -22,20 +22,20 @@ It shows the first of these that applies:
 
     "(robot file saved)" follows the text when the rebuild after a Setup save is running, and "+1 more" when another import is running at the same time.
 
-2. **The most serious warning** (see below): a problem (✕) before a warning (▲), with "(+2)" when there are others.
+2. **The most serious warning** (see below), by its short label: a problem (✕) before a warning (▲), with "(+2)" when there are others. Hover the indicator for the full message, or open the panel.
 3. **Idle**: "Last import 14:32" (local time), or "No imports yet" on a new lake. "· auto-import on" follows while the automatic import is running.
 
-An import whose program was killed (a closed terminal, a laptop that went to sleep) shows "Import interrupted 14:32" as a warning. Run it again: files already in the lake are skipped.
+An import whose program was killed (a closed terminal, a laptop that went to sleep) shows "Import interrupted" as a warning (hover it for the time). Run it again: files already in the lake are skipped.
 
 ## Warnings
 
-| Warning | Level | When | What to do |
+| Warning (its short label) | Level | When | What to do |
 |---|---|---|---|
-| owlet | problem, or warning on a lake with no hoots yet | owlet, the converter hoot files need, isn't downloaded for a hoot format the lake holds. The next hoot import fails without internet | **Fix it in Setup** downloads it. Do it before you leave for a venue with no internet |
-| Lake disk | warning under 5 GB free, problem under 1 GB | The disk the lake is on is filling up. An event is a few GB of logs | Free space, or [move the lake](../../how-to/move-to-another-laptop.md) to a bigger disk |
-| Robot | warning | The automatic import's last check saw the robot's log folder below its free-space limit (`low_space_mb`) | See [disk space on the robot](../../robot-side/disk-space.md) |
-| watch stopped | warning | The automatic import ran in the last 24 hours, but hasn't checked for logs for 2 minutes (or 3 of its polls, if that's longer) | Start it again (`flashpoint acquire --watch`, or the service). On macOS it runs in a terminal, so a closed terminal stops it |
-| Last import | warning | The newest import had a failed or quarantined file, a file the automatic import gave up copying (after three tries), or a failed derive or Replay build. A copy that's simply tried again next cycle doesn't count | Open the panel for the details. It goes away with the next import |
+| owlet ("owlet missing") | problem, or warning on a lake with no hoots yet | owlet, the converter hoot files need, isn't downloaded for a hoot format the lake holds. The next hoot import fails without internet | **Fix it in Setup** downloads it. Do it before you leave for a venue with no internet |
+| Lake disk ("Disk 3.0 GB free") | warning under 5 GB free, problem under 1 GB | The disk the lake is on is filling up. An event is a few GB of logs | Free space, or [move the lake](../../how-to/move-to-another-laptop.md) to a bigger disk |
+| Robot ("Robot disk low") | warning | The automatic import's last check saw the robot's log folder below its free-space limit (`low_space_mb`) | See [disk space on the robot](../../robot-side/disk-space.md) |
+| watch stopped ("Auto-import stopped") | warning | The automatic import ran in the last 24 hours, but hasn't checked for logs for 2 minutes (or 3 of its polls, if that's longer) | Start it again (`flashpoint acquire --watch`, or the service). On macOS it runs in a terminal, so a closed terminal stops it |
+| Last import ("Last import: problems") | warning | The newest import had a failed or quarantined file, a file the automatic import gave up copying (after three tries), or a failed derive or Replay build. A copy that's simply tried again next cycle doesn't count | Open the panel for the details. It goes away with the next import |
 
 ## The panel
 
@@ -44,6 +44,7 @@ Click the indicator (or Tab to it and press Enter) to open the panel. It closes 
 - **Now**: each import that's running, what it's doing and when it started.
 - **Warnings**: each warning, with its fix: a link to the right check in Setup, a command, or a page of this guide.
 - **Recent imports**: the last 10, newest first. Each shows when it ended, what started it (**Manual import**, **Auto-import** or **Robot file saved**), the robot or USB stick it came from, its result (OK, PROBLEMS, FAILED, STOPPED or INTERRUPTED), how many files it imported, each failed or quarantined file with its reason, and a link to each match whose Replay data it built.
+- **All imports and the audit**: opens the [Imports view](imports.md). Each recent import also has **Details in Imports**, which opens that import there.
 - **Desktop notifications** (see below).
 
 ## Notices

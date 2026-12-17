@@ -46,6 +46,7 @@ from flashpoint.acquire.config import BackupConfig
 from flashpoint.acquire.cycle import CycleResult, run_subprocess
 from flashpoint.lake.ledger import BUSY_TIMEOUT_MS, Ledger
 from flashpoint.lake.paths import LakePaths
+from flashpoint.meta.schedule import SCHEDULE_GLOB
 
 if TYPE_CHECKING:
     from flashpoint.acquire.watch import StatusTracker
@@ -189,6 +190,9 @@ def snapshot_meta(lake: LakePaths) -> Path:
     for path in sorted(lake.meta.glob("*.parquet")):
         shutil.copyfile(path, target / path.name)
     _snapshot_journal(lake, target)
+    # The Blue Alliance schedules are lake data too (import-status); `restore` moves them back.
+    for path in sorted(lake.meta.glob(SCHEDULE_GLOB)):
+        shutil.copyfile(path, target / path.name)
     if lake.status.is_file():
         shutil.copyfile(lake.status, target / lake.status.name)
     return target

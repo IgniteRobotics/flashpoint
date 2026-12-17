@@ -496,6 +496,8 @@
         'Acquire tries: ',
         (team.hosts || []).join(', ') || 'nothing (no team number)',
       ),
+      // only "set" or "not set": the key itself never reaches the page (import-status)
+      h('p', { class: 'meta', id: 'team-tba-key' }, 'The Blue Alliance key: ' + team.tba_key),
       message('team'),
     );
   }
@@ -628,8 +630,12 @@
         h(
           'div',
           { class: 'theme-preview__header', 'aria-hidden': 'true' },
-          h('span', { class: 'brand__mark' }, 'FLASHPOINT'),
-          h('span', { class: 'brand__sub' }, 'telemetry'),
+          h(
+            'span',
+            { class: 'brand__stack' },
+            h('span', { class: 'brand__mark' }, 'FLASHPOINT'),
+            h('span', { class: 'brand__sub' }, '// robot telemetry'),
+          ),
           h('span', { class: 'brand__team' }),
           h(
             'span',
@@ -744,7 +750,6 @@
     const el = document.getElementById('theme-preview');
     if (!el) return;
     const label = teamLabel(ui.edits.theme);
-    el.querySelector('.brand__sub').textContent = label ? 'telemetry //' : 'telemetry';
     el.querySelector('.brand__team').textContent = label; // text only, never markup
   }
 

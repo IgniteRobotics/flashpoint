@@ -151,6 +151,7 @@ STEPS: dict[str, str] = {
     "live-can-episode": "wait for the fake robot's shake scenario to make a device sustained",
     "import-finished": "write a finished two-match import to the lake's activity journal",
     "import-busy": "write an import still reading its files to the journal and open the panel",
+    "replay-import-details": "open the first match in Replay and press its IMPORT light",
 }
 
 
@@ -588,6 +589,13 @@ def _triage(page: Any, shot: dict[str, Any], pace: bool = False) -> None:
     page.get_by_role("button", name="MARK RESOLVED").wait_for(timeout=WAIT_MS)
 
 
+def _import_details(page: Any, shot: dict[str, Any], pace: bool = False) -> None:
+    _first_match(page, shot, pace)
+    light = page.locator("#import-light[data-ready='true']")
+    light.wait_for(timeout=WAIT_MS)
+    _press(page, light, pace)
+
+
 def _nothing(_page: Any, _shot: dict[str, Any], _pace: bool = False) -> None:
     return None
 
@@ -673,12 +681,14 @@ STEP_FUNCTIONS: dict[str, Any] = {
     "live-can-episode": _sustained,
     "import-finished": _import_finished,
     "import-busy": _import_busy,
+    "replay-import-details": _import_details,
 }
 # What shows once each step's start view has loaded: a recording starts here, so its first frame
 # is never the app's loading notice. A step not listed starts when its `expect` shows.
 READY: dict[str, tuple[str, ...]] = {
     "replay-first-match": (".match-btn",),
     "replay-hottest-motor": (".match-btn",),
+    "replay-import-details": (".match-btn",),
     "history-pick-motor": ("#rows tr button", "#chart canvas"),
     "anomaly-open-first": ("#queue button.anom",),
     "anomaly-triage": ("#queue button.anom",),

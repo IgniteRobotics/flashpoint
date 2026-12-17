@@ -175,19 +175,21 @@ During an event, logs arrive every few minutes through the `acquire` watch, but 
 A view in the P4 shell that answers three questions about the lake: **are we missing logs, did they all import clean, and do the clocks line up?** Most of the data is already in the ledger. Little of it is visible today outside `flashpoint doctor` and SQL.
 - **Missing logs:**
   - per session: expected buses (from the robot config) against the hoots actually grouped in `session_hoots`, so a session with a wpilog but no CANivore hoot stands out;
-  - per event: gaps in the match sequence (Q1…Qn from FMS info or filenames). The Blue Alliance schedule fills in the expected list when online, which stays optional;
-  - files seen by `acquire` (`pulls`) that never reached `success`.
+  - per event: the qualification matches the team played, by The Blue Alliance's schedule, with no log in the lake. Gaps in the Q sequence were rejected: a team plays about 12 of 80, so they'd flag about 60 matches per event. With a `tba_key` (or `FLASHPOINT_TBA_KEY`), each `derive` fetches the team's schedule while online and caches it in the lake as `meta/schedule-<event>.json`, backed up and restored with it; offline or with no key the check is skipped and says so (`import-status-view` design D-d, D-d2);
+  - pulls the automatic import gave up on (`pulls.status = failed`); pulls still waiting for a retry aren't problems (#23).
 - **Clean import:**
   - `files.stage`, `reason` and `warnings` (quarantined, `incomplete-read`, `short-coverage`);
   - `logs.truncated_bytes` and `orphan_records`, `hoot_logs.read_status` and `integrity`;
   - `unmapped_devices` and logs with no CAN inventory (legacy epochs);
-  - **new:** record when owlet exports of a hoot differed in size ([#4](https://github.com/IgniteRobotics/flashpoint/issues/4) tail loss). Today that is only a log line, so it can't be counted.
+  - owlet exports of a hoot that differed in size ([#4](https://github.com/IgniteRobotics/flashpoint/issues/4) tail loss) are still only a log line: split out as [#168](https://github.com/IgniteRobotics/flashpoint/issues/168), since recording them needs an ingest change.
 - **Timing:**
   - per hoot: `session_hoots.offset_us`, `method`, `confidence`, `spread_us`, `bus_agreement_us`, with low-confidence or disagreeing alignments flagged;
   - per wpilog: `anchor_source` and `utc_offset_us`, flagging logs anchored by fallback instead of `systemTime`;
   - framing: matches whose `match_phases` came from a fallback source.
 - **Shape:** a table per event, one row per match, a status light per check, and drill-through to Replay and AdvantageScope. It is read-only, like the other P4 views. Re-ingest or re-derive stays on the CLI.
 - **Exit:** after an event, a student can see in one screen which matches are missing logs, which imported with warnings, and which have suspect clock alignment, without SQL.
+- **Data problems moved here** from Live import updates (#23): the per-event problem list (missing bus hoots, unmapped devices, suspect alignment, framing). #23 keeps import-run problems only.
+- **Status (2026-12-16):** OpenSpec `import-status-view` implemented on `feature/19-import-status-view`: the Imports view (audit, activity, the groups outside the audit), import details in Replay, and the schedule fetch. Levels were checked against the team lake: lost tails, short coverage, missing CAN inventory and missing declared signals are info; unmapped devices are one warning per robot in the event header.
 
 ### Team setup (L, follow-up to P3 and P4)
 > **Tracking:** [#24](https://github.com/IgniteRobotics/flashpoint/issues/24) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3). **OpenSpec:** `team-setup`.
