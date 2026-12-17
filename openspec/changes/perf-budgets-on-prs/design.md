@@ -26,7 +26,7 @@ See proposal.md for why. Current state:
 
 ## Decisions
 
-**D-a. 500 ms for a 5 MB journal.** The worst CI measurement is 0.35 s, so 500 ms leaves about 40 % headroom, and the browser's 2 s poll still spends at most a quarter of its interval waiting on the server.
+**D-a. 500 ms for a 5 MB journal.** The worst CI measurement is 0.35 s, so 500 ms leaves about 40 % headroom. The budget covers the cold answer only: the first request after `serve` starts, or after the journal rotates. The reader keeps its place in the file and the machine checks are cached, so the browser's later polls cost about 1 ms (measured while applying, 2026-12-17: a cold `snapshot()` spent about half its time parsing the journal and half on the first owlet check; the second call took 1–2 ms).
 - *Alternative: 400 ms.* About 14 % over the worst run: the next noisy runner fails it, and a budget that fails on noise gets ignored.
 - *Alternative: 1 s.* Hides a reader that gets three times slower, which is the regression the budget exists to catch.
 
@@ -45,7 +45,8 @@ See proposal.md for why. Current state:
 ## Risks / Trade-offs
 
 - [The theme budget (20 ms, measured at 20.5 and 21.7 ms) will now show red on most code PRs] → Out of scope by design (proposal Non-goals). If it fails on more than a couple of PRs, file an issue to raise it with its own measurement rather than letting authors learn to ignore the job.
-- [500 ms is still too slow for an event laptop under load] → The spec measures on CI. A field report with a laptop measurement becomes its own issue (reader performance), not a budget bump.
+- [500 ms is still too slow for an event laptop under load] → It's paid once per `serve` start, not per poll (D-a), so a slow laptop delays the import indicator's first state, nothing after. The spec measures on CI. A field report with a laptop measurement becomes its own issue (reader performance), not a budget bump.
+- [Local runs don't show the budget] → On a loaded laptop the same test measured 0.66–1.04 s (load average 11 on 8 cores, 2026-12-17). The CI run on the PR is the check (task 3.3), as D-b says.
 - [The corpus fetch needs `GH_TOKEN` on PRs] → Same-repo PR runs get the workflow token with `contents: read`, which is what `fetch-corpus.py` uses on pushes. Collaborators-only PRs mean no fork runs without the token.
 
 ## Migration Plan
