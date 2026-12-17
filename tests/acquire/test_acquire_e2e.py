@@ -127,17 +127,18 @@ def served(robot_lake: tuple[AcquireConfig, LakePaths]) -> Iterator[str]:
 
 
 @pytest.mark.browser
-def test_running_app_lists_a_new_match_after_a_reload(
+def test_running_app_lists_a_new_match_without_a_reload(
     robot_lake: tuple[AcquireConfig, LakePaths], served: str, page: Any
 ) -> None:
+    """match-reports "New match reaches Replay" (live-import-updates): no page reload."""
     config, lake = robot_lake
+    page.add_init_script("window.__FP_ACTIVITY_POLL__ = [200, 300];")
     page.goto(served + "#view=replay")
     page.wait_for_selector(".app-header")
     assert page.query_selector("nav.rail-l a.match-btn") is None
 
     assert run_acquire(config, lake, watch=False) == 0
-    page.reload()
-    page.wait_for_selector("nav.rail-l a.match-btn")
+    page.wait_for_selector("nav.rail-l a.match-btn", timeout=5_000)
     keys = page.eval_on_selector_all("nav.rail-l a.match-btn", "as => as.map(a => a.dataset.match)")
     assert keys == ["2026gacmp_qm7"]
     page.click("nav.rail-l a.match-btn")

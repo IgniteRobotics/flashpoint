@@ -1,6 +1,7 @@
 """When a backup is overdue (spec: backup-status), from the ledger, the configuration and the
 status file's backup slot. No rclone: the rule only reads recorded state."""
 
+import gc
 import json
 import os
 import sqlite3
@@ -174,12 +175,13 @@ def test_long_error_is_shortened_to_its_last_line(lake: LakePaths, root: Path) -
     assert "the real cause" in message and "line one" not in message
 
 
-def test_not_configured_with_logs_is_a_warning(lake: LakePaths, root: Path) -> None:
+def test_not_configured_with_logs_is_ok_and_optional(lake: LakePaths, root: Path) -> None:
     _logs(lake, timedelta(days=40))
 
     status = backup_status(lake, root, BackupConfig(), NOW)
 
-    assert status.level == "warning" and not status.configured and not status.overdue
+    assert status.level == "ok" and status.optional
+    assert not status.configured and not status.overdue
     assert "only on this machine" in status.message
 
 
@@ -222,10 +224,18 @@ def test_fast_enough_for_every_navigation(lake: LakePaths, root: Path) -> None:
     _logs(lake, *[timedelta(minutes=i) for i in range(3000)])
     _backed_up(lake, timedelta(days=1), root)
 
-    started = time.perf_counter()
-    backup_status(lake, root, CONFIGURED, NOW)
+    # Time the call, not a collection of the whole test session's heap (#97): a full GC there
+    # takes about 70 ms on CI and can land inside the window.
+    gc.collect()
+    gc.disable()
+    try:
+        started = time.perf_counter()
+        backup_status(lake, root, CONFIGURED, NOW)
+        elapsed = time.perf_counter() - started
+    finally:
+        gc.enable()
 
-    assert time.perf_counter() - started < 0.05
+    assert elapsed < 0.05
 
 
 def test_never_writes_the_ledger(lake: LakePaths, root: Path) -> None:

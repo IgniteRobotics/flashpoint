@@ -41,7 +41,7 @@ flowchart LR
     RIO -->|SFTP lvuser| ACQ
     USB -->|acquire: removable volumes, read-only| ACQ
     ACQ --> INBOX --> ING --> LAKE --> DUCK
-    TBA -.optional enrich.-> ING
+    TBA -.optional schedule after derive.-> LAKE
     DUCK --> APP & SITE & NB
     LAKE -->|download .wpilog link| AS
 ```
@@ -81,6 +81,8 @@ lake/
   raw/<sha256>.{wpilog,hoot}                       # immutable originals
   bronze/samples/season=2026/log_id=<sha>/part-0.parquet   # sorted per row group (P1)
   silver/samples/season=2026/session_id=<id>/part-*.parquet          # P2: one per hoot in the session
+                                                                     # device_enable: 1/0 from Phoenix 6
+                                                                     # Enabled/Disabled text, other text dropped
   silver/signals/season=2026/session_id=<id>/part-0.parquet          # declared NT signals (wpilog only)
   gold/match_features/season=2026/session_id=<id>/part-0.parquet      # P2
   gold/can_health/season=2026/session_id=<id>/part-0.parquet         # CAN health per (match, phase, slot, unit)
@@ -96,6 +98,8 @@ config/
                            # signals: (season root, NT entry) → id, subsystem, component, metric
                            # buses: robot-code bus name (e.g. DriveTrain) → hoot bus
 ```
+
+The lake root is `--lake`, else `FLASHPOINT_LAKE`, else `lake` in `acquire.toml`, else `~/flashpoint-lake`. `config.lake_root` turns it into an absolute folder once, for every command and the child processes they start: `~` is expanded, and a relative path from any source is taken from the current folder (`os.path.abspath`, so `..` is normalised and symlinks are kept). Nothing below `lake_root` needs to resolve the root again (#107).
 
 ```mermaid
 erDiagram
@@ -204,6 +208,13 @@ erDiagram
 - **Gold** is small and wide: one row per (match, slot, unit). Lifetime trend queries and anomaly models read only this layer.
 - Partitioning by `season/event` gives DuckDB file and zonemap pruning (DuckDB Foundation, n.d.-b).
 
+**Match identity ranks (note, 2026-11-25, `mvp-outside-team-logs` design §1).** The order stays in-log FMS, then the filename, then TBA. Within it:
+1. **In-log FMS** is the `FMSInfo` fields when they give a match number, else AdvantageKit's `/DriverStation/` fields, as a whole set and never mixed. `logs.fms_origin` records which (`fms-info` | `driver-station`).
+2. **Filenames:** first the wpilog's (`FRC_…` or `akit_…`), then the hoot group label (`EVENT_Q7_…`), which ranks lower because a hoot group can restart mid-session. The hoot label is used only when the wpilog gives nothing. `match_source` gains `hoot-filename`, also used for hoot-only sessions, which were labelled `filename`.
+3. **TBA** is unchanged.
+
+An AdvantageKit wpilog has no `systemTime`, so it is anchored by `/SystemStats/EpochTimeMicros`. This refines the order without reordering it, so there is no ADR.
+
 ### 4a. Device identity: slot vs. unit
 
 **The problem.** Phoenix 6 gives robot code no way to read a serial number. `CommonDevice` exposes `device_id`, `device_hash`, and `network`. The hash is "a number unique for this device's hardware type and ID. This number is not unique across networks" (CTR Electronics, n.d.-g). Hoot logs key signals the same way, as `Phoenix6/TalonFX-11/...`. If a motor is swapped and the replacement keeps CAN ID 11, signals alone cannot tell the two units apart.
@@ -258,7 +269,10 @@ flashpoint/
     cli.py        argparse: acquire | backup | restore | ingest | derive | rebuild | report | serve | doctor
   tests/          unit/, golden/ (real small logs + expected parquet), e2e/
   notebooks/      README + example marimo notebook over views/queries.py (optional)
-  tools/          fetch-corpus.py, update-owlet-manifest.py (owlet binaries are never in git)
+  tools/          fetch-corpus.py, update-owlet-manifest.py (owlet binaries are never in git);
+                  docs tooling: docs-media.py (screenshots and animations), gen-cli-reference.py,
+                  gen-support-matrix.py, docs-version.py (tag to docs version and alias)
+  docs/guide/     the docs site's source (Zensical, mkdocs.yml at the root; ADR-0019)
 ```
 
 ## 6. Key decisions
@@ -271,9 +285,9 @@ flashpoint/
 | D4 | owlet distribution | **Fetch script + checksum manifest, cached under `~/.cache/flashpoint/owlet/`. Select by hoot `--compliancy`** | Commit binaries (today: repo bloat); Git LFS |
 | D5 | Temperature source | **Hoot `DeviceTemp`. P0 confirmed the logs are Pro-licensed. Record `pro_licensed` per log** | Robot-side NT logging (fallback only) |
 | D6 | Per-match UI | **Replay view with a static export** generated from gold/silver (canvas UX, ~1000-bucket envelopes, payload ≤ 2 MB; ADR-0006 amended) | Streamlit (server, cache pitfalls) |
-| D7 | Lifetime UI | **History view in one local app** (`flashpoint serve`, DuckDB API; ADR-0013 supersedes the marimo plan) | marimo (can't render the canvas shell); Grafana + DuckDB plugin (glibc server, unsigned plugin); Streamlit |
+| D7 | Lifetime UI | **History view in one local app** (`flashpoint serve`, DuckDB API; ADR-0013 supersedes the marimo plan). Amended by ADR-0020: a static export also carries History and Anomalies, read-only, answered in the browser from exported rows | marimo (can't render the canvas shell); Grafana + DuckDB plugin (glibc server, unsigned plugin); Streamlit |
 | D8 | Deep dive | **Link to AdvantageScope**: a guarded one-click launch on the machine running `serve` (ADR-0014), otherwise download the raw logs | Rebuild graphs (don't) |
-| D9 | Deploy | **`pipx install` + per-user services** (systemd user unit, Windows scheduled task; container deferred) | Three-service compose (today) |
+| D9 | Deploy | **`uv tool install` (pipx alternative) + per-user services** (systemd user unit, Windows scheduled task; container deferred; amended by ADR-0018) | Three-service compose (today) |
 | D10 | Anomaly v1 (**decided**, P5) | **Rules (SPEC) + robust z-score vs per-unit history (DRIFT, STEP) + sibling comparison, residual as a baseline metric; optional isolation forest off by default** (ADR-0010, accepted with amendments; triage writes ADR-0015) | Jump to ML (not enough data in season 1) |
 | D11 | Device identity (**decided**) | **Serial-number units from the robot-logged CAN inventory, plus config-declared legacy epochs** | CAN-ID only (swaps corrupt baselines); manual maintenance log only |
 

@@ -215,6 +215,9 @@ hoot = "rio"
 [[bus]]
 name = "DriveTrain"
 hoot = "canivore"
+# Signals here update at ~250 Hz, so 2.5 periods is 10 ms: inside normal jitter. Tested on
+# the robot 2026-11-14 (#66); provisional until the roboRIO stalls are fixed.
+dropout_window_ms = 35
 
 # --- sibling groups: slots that do the same job, compared with each other (SIBLING anomalies) ---
 [[siblings]]

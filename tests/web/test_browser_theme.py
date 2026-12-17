@@ -115,7 +115,7 @@ def test_no_name(page: Any, served: Callable[[Path], str], tmp_path: Path) -> No
     watch = _open(page, served(_config(tmp_path, None, team=False)))
     assert _team(page) is None
     sub = page.eval_on_selector(".app-header .brand__sub", "e => e.textContent")
-    assert sub == "telemetry"
+    assert sub == "// robot telemetry"
     assert page.title() == "Replay · Flashpoint"
     assert watch.clean(), watch
 

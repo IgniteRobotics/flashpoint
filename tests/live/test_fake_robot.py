@@ -1,3 +1,5 @@
+import importlib.util
+import random
 import signal
 import socket
 import subprocess
@@ -5,13 +7,16 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from flashpoint.live import contract
+from flashpoint.live.detector import Detector, Event
 from flashpoint.live.fake_robot import (
     IGNITE_2026,
+    SCENARIOS,
     FakeRobot,
     Restart,
     SetBus,
@@ -21,7 +26,10 @@ from flashpoint.live.fake_robot import (
     WrongType,
     run_scenario,
 )
+from flashpoint.live.slots import load_resolver
+from tests.conftest import REPO_CONFIG
 from tests.live.nt_client import TopicReader
+from tests.live.snapshots import Robot
 
 DEVICES = {
     "DriveTrain": ["TalonFX-11", "TalonFX-12", "CANcoder-13"],
@@ -180,3 +188,45 @@ def test_module_stops_cleanly_on_interrupt() -> None:
     assert child.returncode == 0, err
     assert "Traceback" not in err
     assert "stopped after" in out
+
+
+# --- live-can-dropout-episodes: the shake scenario shows every kind (design D-j) -------------
+
+
+def _docs_media() -> Any:
+    script = Path(__file__).resolve().parents[2] / "tools" / "docs-media.py"
+    spec = importlib.util.spec_from_file_location("docs_media", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_shake_scenario_shows_lone_intermittent_and_sustained() -> None:
+    """At the docs capture's period and seed, within 60 s, the seeded `shake` scenario gives at
+    least one lone dropout, one intermittent episode and one sustained episode."""
+    tool = _docs_media()
+    period, seed = tool.LIVE_PERIOD_S, tool.LIVE_SEED
+    robot = Robot(IGNITE_2026)
+    detector = Detector(load_resolver(REPO_CONFIG))
+    detector.update(robot.snapshot(), 0.0)
+    steps = SCENARIOS["shake"](IGNITE_2026, random.Random(seed))
+    events: list[Event] = []
+    for n in range(1, round(60 / period) + 1):
+        step = next(steps)
+        if not step:
+            continue  # nothing changed: NetworkTables sends no update
+        for change in step:
+            match change:
+                case SetDevice(bus=bus, device=device, values=values):
+                    robot.device(bus, device, **values)
+                case SetEnabled(enabled=enabled):
+                    robot.set("Enabled", enabled)
+                case _:
+                    raise AssertionError(f"shake sent {change}")
+        events += detector.update(robot.snapshot(), n * period)
+    found = [e.kind for e in events]
+    assert "dropout" in found
+    # Ended episodes, by the level they reached: one stayed intermittent, one became sustained.
+    ended = {e.level for e in events if e.kind == "episode-end"}
+    assert {"intermittent", "sustained"} <= ended, found

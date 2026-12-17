@@ -26,12 +26,14 @@ from flashpoint.report.names import download_name
 from flashpoint.report.paths import data_dir, file_stem, state_path
 from flashpoint.report.proxy import resolve as resolve_proxy
 from flashpoint.report.settings import ReportConfig, load_report_config
-from flashpoint.semantics import can_health
+from flashpoint.semantics import can_health, temperature
 from flashpoint.semantics.gold import gold_dir
 from flashpoint.semantics.robot_config import RobotConfig, load_robots
 from flashpoint.semantics.silver import silver_dir
 
-REPORT_VERSION = 4  # v4: battery proxy (declared device or median); v3: CAN-health markers
+# v5: temperature reasons per bus and slot; v4: battery proxy (declared device or median);
+# v3: CAN-health markers
+REPORT_VERSION = 5
 BUDGET_BYTES = 2_000_000
 MIN_BUCKETS = 100
 DUCKDB_MEMORY_LIMIT = "256MB"
@@ -96,6 +98,47 @@ class BuildSummary:
     sessions_without_match_key: int = 0
     matches_listed: int = 0
     seconds: float = 0.0
+
+
+def index_counts(sessions: list[dict[str, Any]], files: list[dict[str, Any]]) -> dict[str, int]:
+    """The Replay index's lake counts, so an empty Replay can say which state the lake is in
+    (spec: match-reports, "Empty Replay explains what to do"). From meta only, never logs."""
+    keyed = sum(1 for s in sessions if s.get("match_key"))
+    return {
+        "sessions": len(sessions),
+        "keyed_sessions": keyed,
+        "sessions_without_match_key": len(sessions) - keyed,
+        "quarantined": sum(1 for f in files if f.get("stage") == "quarantined"),
+    }
+
+
+def lake_index_counts(lake: LakePaths) -> dict[str, int]:
+    """`index_counts` read straight from the meta snapshots, for a lake with no Replay build."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    with duckdb.connect() as con:
+        for table, column in (("sessions", "match_key"), ("files", "stage")):
+            path = lake.meta / f"{table}.parquet"
+            if not path.is_file():
+                found[table] = []
+                continue
+            rows = con.execute(f"SELECT {column} FROM read_parquet(?)", [str(path)]).fetchall()  # noqa: S608 - fixed column names
+            found[table] = [{column: r[0]} for r in rows]
+    return index_counts(found["sessions"], found["files"])
+
+
+def _unaligned_reason(session: dict[str, Any], log: dict[str, Any]) -> tuple[str, str]:
+    """Why a match has no aligned samples, by cause (match-reports, "Partial and unmatched")."""
+    raw = " Only the raw logs are available."
+    if not session["wpilog_id"]:
+        return "hoot-only", f"No aligned samples: there is no wpilog to align its hoots to.{raw}"
+    if session["robot"] == "unknown":
+        project = log.get("project") or "(no project name)"
+        return "no-robot", (
+            f"No aligned samples: no robot is configured for robot code {project} in season"
+            f" {session['season']}, so its devices aren't matched to slots. Add one with Draft"
+            f" robot in the Setup view.{raw}"
+        )
+    return "not-aligned", f"No aligned samples: no device data could be aligned to the wpilog.{raw}"
 
 
 class LakeMeta:
@@ -169,11 +212,11 @@ def match_span(
     phases = meta.rows("match_phases", session_id=primary["session_id"])
     enabled = [p for p in phases if p["phase"] in ("auto", "teleop", "test")]
     framed = bool(enabled) and enabled[0]["start_us"] is not None
-    span = con.execute(
-        "SELECT min(t_us), max(t_us) FROM read_parquet(?)", [str(silver / "*.parquet")]
-    ).fetchone()
-    assert span is not None
-    first_us, last_us = int(span[0]), int(span[1])
+    span = con.sql(
+        "SELECT min(t_us), max(t_us) FROM read_parquet(?)", params=[str(silver / "*.parquet")]
+    ).fetchall()
+    assert span
+    first_us, last_us = int(span[0][0]), int(span[0][1])
     if framed:
         match_start = int(enabled[0]["start_us"])
         match_end = max((p["end_us"] for p in enabled if p["end_us"] is not None), default=None)
@@ -326,9 +369,7 @@ class ReportBuilder:
                 {
                     "version": REPORT_VERSION,
                     "lake": str(self.lake.root),
-                    "sessions_without_match_key": sum(
-                        1 for s in self.meta.tables["sessions"] if not s["match_key"]
-                    ),
+                    **index_counts(self.meta.tables["sessions"], self.meta.tables["files"]),
                     "matches": entries,
                 },
             ),
@@ -397,15 +438,43 @@ class ReportBuilder:
     def _silver(self, session: dict[str, Any]) -> Path | None:
         return silver_path(self.lake, session)
 
-    def _temperature_reason(self, sessions: list[dict[str, Any]]) -> str:
-        licensed = [
-            (self.meta.one("hoot_logs", log_id=h["log_id"]) or {}).get("pro_licensed")
+    def _pro_by_bus(self, sessions: list[dict[str, Any]]) -> dict[str, bool | None]:
+        return temperature.pro_by_bus(
+            (h["bus"], (self.meta.one("hoot_logs", log_id=h["log_id"]) or {}).get("pro_licensed"))
             for s in sessions
             for h in self.meta.rows("session_hoots", session_id=s["session_id"])
-        ]
-        if licensed and not any(licensed):
-            return "The hoots are not Pro-licensed, so they carry no temperature."
+        )
+
+    @staticmethod
+    def _missing_by_bus(
+        pro: dict[str, bool | None], robot: RobotConfig | None
+    ) -> list[dict[str, str]]:
+        """Buses whose hoots are not Pro-licensed, so carry no temperature (match-reports)."""
+        out = []
+        for bus in sorted(b for b, licensed in pro.items() if licensed is False):
+            name = (robot.bus_name_for(bus) if robot else None) or (
+                "rio" if bus.lower() == "rio" else f"CANivore {bus[:8]}"
+            )
+            out.append({"bus": bus, "name": name, "reason": temperature.NEEDS_PRO})
+        return out
+
+    @staticmethod
+    def _temperature_reason(missing: list[dict[str, str]]) -> str:
+        if missing:
+            names = ", ".join(b["name"] for b in missing)
+            return (
+                f"The hoots on {names} are not Pro-licensed, so they carry no temperature:"
+                " temperature needs a Phoenix Pro-licensed device on that bus."
+            )
         return "No temperature was logged for this match."
+
+    @staticmethod
+    def _temp_reason(slot: Any, logged: bool, pro: dict[str, bool | None]) -> str | None:
+        """Why a slot has no temperature: needs-pro, not-tracked or missing; None if logged."""
+        if logged:
+            return None
+        licensed = next((p for bus, p in pro.items() if slot and slot.matches_bus(bus)), None)
+        return temperature.temp_status(slot.model if slot else None, licensed, False)
 
     def match_payload(
         self, key: str, sessions: list[dict[str, Any]]
@@ -415,6 +484,7 @@ class ReportBuilder:
         if not aligned:
             primary = sessions[0]
             log = self.meta.one("logs", log_id=primary["wpilog_id"]) or {}
+            cause, reason = _unaligned_reason(primary, log)
             return {
                 "version": REPORT_VERSION,
                 "match_key": key,
@@ -424,8 +494,8 @@ class ReportBuilder:
                 "season": primary["season"],
                 "start_utc": log.get("utc_start"),
                 "status": "no-aligned-samples",
-                "reason": "No aligned samples: this match has no wpilog-aligned device data"
-                " (for example, hoots without a wpilog). Only the raw logs are available.",
+                "reason": reason,
+                "reason_cause": cause,
                 "alignment": "none",
                 "low_alignment": True,
                 "sources": sources,
@@ -460,6 +530,8 @@ class ReportBuilder:
         features = self._features(primary)
         temps_window = envelope.window_for(match_start, match_end, self.buckets)
         temps = envelope.temperature_points(self.con, silver, temps_window)
+        pro = self._pro_by_bus(sessions)
+        missing = self._missing_by_bus(pro, robot)
         can_events = self._can_events(primary)
         proxy_slot = robot.battery_proxy if robot else None
         proxy = resolve_proxy(self.con, silver, temps_window.t0_us, temps_window.end_us, proxy_slot)
@@ -525,6 +597,9 @@ class ReportBuilder:
                             else None,
                             "model": slot_config[slot_id].model if slot_id in slot_config else None,
                             "features": features.get(slot_id, {}),
+                            "temp_reason": self._temp_reason(
+                                slot_config.get(slot_id), slot_id in temps, pro
+                            ),
                         }
                         for slot_id, unit_ids in units
                     ],
@@ -550,8 +625,9 @@ class ReportBuilder:
                 if slow
                 else []
             )
+            payload["temperature"]["missing_by_bus"] = missing
             if not payload["temperature"]["available"]:
-                payload["temperature"]["reason"] = self._temperature_reason(sessions)
+                payload["temperature"]["reason"] = self._temperature_reason(missing)
             size = len(to_script("FP.register", payload).encode())
             if size <= self.budget_bytes or buckets <= MIN_BUCKETS:
                 payload["bytes"] = size

@@ -33,8 +33,8 @@ EVERY_STEP: list[list[Step]] = [
     [SetEnabled(True)],
     [SetDevice("rio", "TalonFX-2", Resets=1, Faults=0b10)],
     [
-        SetDevice("DriveTrain", "TalonFX-12", Dropouts=1),
-        SetDevice("DriveTrain", "CANcoder-13", Dropouts=1),
+        SetDevice("DriveTrain", "TalonFX-12", Dropouts=1, MaxAgeMs=48.0),
+        SetDevice("DriveTrain", "CANcoder-13", Dropouts=1, MaxAgeMs=48.0),
     ],  # 2 of 3: bus-wide
     [SetBus("rio", BusOffCount=1, ReceiveErrorCount=9)],
     [SetDevice("rio", "TalonFX-8", Connected=False)],

@@ -23,7 +23,7 @@ from flashpoint.acquire.cycle import (
     run_cycle,
 )
 from flashpoint.acquire.pulls import PullLedger, PullStatus
-from flashpoint.acquire.removable import RemovableMedia
+from flashpoint.acquire.removable import RemovableMedia, SkippedVolume, SkipReason
 from flashpoint.acquire.robot import AuthErrorThrottle, RobotClient
 from flashpoint.acquire.transfer import PART_SUFFIX, TransferStatus
 from flashpoint.acquire.volumes import Volume
@@ -31,6 +31,7 @@ from flashpoint.lake.ledger import INCOMPLETE_READ, Ledger, Stage
 from flashpoint.lake.paths import LakePaths
 from flashpoint.lake.raw import file_sha256
 from tests.acquire.fake_robot import FakeRobot
+from tests.acquire.helpers import fake_devices
 from tests.wpilog_builder import WpilogBuilder
 
 ROOT = "/home/lvuser/logs"
@@ -985,3 +986,61 @@ def test_hoot_quarantined_on_third_failure_is_cleared(
     ]  # fmt: skip
     assert _stage(lake, _sha(data))[:2] == (Stage.QUARANTINED, "owlet-failed")
     assert _inbox_files(lake) == []
+
+
+# --- skipped volumes -----------------------------------------------------------------------
+
+
+def test_skipped_volumes_are_on_the_cycle_result_with_one_reason_each(
+    config: AcquireConfig, lake: LakePaths, pulls: PullLedger, tmp_path: Path
+) -> None:
+    volumes = tmp_path / "Volumes"
+    vault = Volume("VAULT-ID", "DataVault", volumes / "DataVault")  # lake, config, excluded
+    pitkit = Volume("PITKIT-ID", "PITKIT", volumes / "PITKIT")  # config, excluded
+    dataport = Volume("DP-ID", "DataPort", volumes / "DataPort")  # excluded
+    for volume in (vault, pitkit, dataport):
+        _put(volume.mount, "logs/a.wpilog", _wpilog(1.0), 500)
+    (vault.mount / "lake").mkdir()
+    (pitkit.mount / "config").mkdir()
+    media = RemovableMedia(
+        pulls,
+        lake.inbox,
+        enabled=True,
+        settle_s=5,
+        sleep=_no_sleep,
+        detect=Detector(vault, pitkit, dataport),
+        lake_root=vault.mount / "lake",
+        # Both folders count: the lake's drive must win over the configuration's.
+        config_root=vault.mount / "lake",
+        exclude_volumes=["datavault", "pitkit", "DATAPORT"],
+        dev_of=fake_devices((vault.mount, 2), (pitkit.mount, 3), (dataport.mount, 4)),
+    )
+    result = _run(config, lake, pulls, media, _no_robot)
+    assert result.skipped_volumes == [
+        SkippedVolume(vault, SkipReason.LAKE),
+        SkippedVolume(pitkit, SkipReason.EXCLUDED),
+        SkippedVolume(dataport, SkipReason.EXCLUDED),
+    ]
+    assert [s.kind for s in result.sources] == ["robot"]  # not sources, never errors
+    assert result.inbox == []  # nothing was copied from any of them
+
+    media = RemovableMedia(
+        pulls,
+        lake.inbox,
+        enabled=True,
+        settle_s=5,
+        sleep=_no_sleep,
+        detect=Detector(pitkit),
+        lake_root=tmp_path / "internal-lake",
+        config_root=pitkit.mount / "config",
+        exclude_volumes=["PITKIT"],
+        dev_of=fake_devices((pitkit.mount, 3)),
+    )
+    result = _run(config, lake, pulls, media, _no_robot)
+    assert result.skipped_volumes == [SkippedVolume(pitkit, SkipReason.CONFIG)]
+    assert result.as_dict()["skipped_volumes"] == [
+        {
+            "volume": {"id": "PITKIT-ID", "label": "PITKIT", "mount": str(pitkit.mount)},
+            "reason": "config",
+        }
+    ]

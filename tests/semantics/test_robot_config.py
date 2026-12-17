@@ -3,7 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from flashpoint.semantics.robot_config import ConfigError, load_robot, load_robots, select_robot
+from flashpoint.semantics.robot_config import (
+    DEFAULT_EPISODE_WINDOW_S,
+    DEFAULT_INTERMITTENT_DROPOUTS,
+    DEFAULT_SUSTAINED_PERCENT,
+    ConfigError,
+    load_robot,
+    load_robots,
+    select_robot,
+)
 
 REPO_CONFIG = Path(__file__).resolve().parents[2] / "config" / "robots"
 CANIVORE = "6E9415C3394C485320202050101C18FF"
@@ -181,3 +189,106 @@ def test_no_sibling_groups(tmp_path: Path) -> None:
 def test_bad_sibling_groups(tmp_path: Path, groups: str, pattern: str) -> None:
     with pytest.raises(ConfigError, match=pattern):
         load_robot(_write(tmp_path, TWO_SLOTS + groups))
+
+
+# --- can-dropout-window: per-bus dropout window ----------------------------------------------
+
+
+def test_repo_2026_dropout_windows() -> None:
+    """Spec robot-config, "Window declared"."""
+    robot = load_robot(REPO_CONFIG / "2026-comp.toml")
+    windows = {b.name: b.dropout_window_ms for b in robot.buses}
+    assert windows == {"rio": None, "DriveTrain": 35.0}
+
+
+def test_dropout_window_is_optional(tmp_path: Path) -> None:
+    robot = load_robot(_write(tmp_path, BASE + '[[bus]]\nname = "rio"\nhoot = "rio"\n'))
+    assert robot.buses[0].dropout_window_ms is None
+    text = BASE + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = 20\n'
+    assert load_robot(_write(tmp_path, text)).buses[0].dropout_window_ms == 20.0
+
+
+@pytest.mark.parametrize("value", ["0", "-5", '"35"', "true", "nan", "inf"])
+def test_bad_dropout_window_rejected(tmp_path: Path, value: str) -> None:
+    """Spec robot-config, "Bad window": the error names the file and the bus."""
+    text = BASE + f'[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = {value}\n'
+    with pytest.raises(ConfigError, match=r"(?s)r\.toml.*DriveTrain.*dropout_window_ms"):
+        load_robot(_write(tmp_path, text))
+
+
+def test_dropout_window_for_a_hoot_bus(tmp_path: Path) -> None:
+    """Derive finds a hoot bus's window through the same mapping as its name."""
+    text = (
+        BASE
+        + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\ndropout_window_ms = 35\n'
+        + '[[bus]]\nname = "rio"\nhoot = "rio"\n'
+    )
+    robot = load_robot(_write(tmp_path, text))
+    assert robot.dropout_window_ms_for(CANIVORE) == 35.0
+    assert robot.dropout_window_ms_for("rio") is None
+    assert load_robot(_write(tmp_path, BASE)).dropout_window_ms_for(CANIVORE) is None
+
+
+# --- live-can-dropout-episodes: per-bus episode thresholds ----------------------------------
+
+
+def test_repo_2026_episode_threshold_defaults() -> None:
+    """Spec robot-config, "Defaults"."""
+    robot = load_robot(REPO_CONFIG / "2026-comp.toml")
+    rio = next(b for b in robot.buses if b.name == "rio")
+    assert (rio.episode_window_s, rio.intermittent_dropouts, rio.sustained_percent) == (
+        DEFAULT_EPISODE_WINDOW_S,
+        DEFAULT_INTERMITTENT_DROPOUTS,
+        DEFAULT_SUSTAINED_PERCENT,
+    )
+    assert (DEFAULT_EPISODE_WINDOW_S, DEFAULT_INTERMITTENT_DROPOUTS, DEFAULT_SUSTAINED_PERCENT) == (
+        5.0,
+        3,
+        20.0,
+    )
+
+
+def test_one_episode_threshold_set(tmp_path: Path) -> None:
+    """Spec robot-config, "One threshold set"."""
+    text = BASE + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\nintermittent_dropouts = 5\n'
+    (bus,) = load_robot(_write(tmp_path, text)).buses
+    assert (bus.episode_window_s, bus.intermittent_dropouts, bus.sustained_percent) == (
+        5.0,
+        5,
+        20.0,
+    )
+
+
+def test_episode_thresholds_all_set(tmp_path: Path) -> None:
+    text = (
+        BASE
+        + '[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\n'
+        + "episode_window_s = 2.5\nintermittent_dropouts = 2\nsustained_percent = 100\n"
+    )
+    (bus,) = load_robot(_write(tmp_path, text)).buses
+    assert (bus.episode_window_s, bus.intermittent_dropouts, bus.sustained_percent) == (
+        2.5,
+        2,
+        100.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("sustained_percent", "150"),
+        ("sustained_percent", "0"),
+        ("sustained_percent", '"20"'),
+        ("episode_window_s", "0"),
+        ("episode_window_s", "61"),
+        ("episode_window_s", "true"),
+        ("intermittent_dropouts", "1"),
+        ("intermittent_dropouts", "1.5"),
+        ("intermittent_dropouts", '"3"'),
+    ],
+)
+def test_bad_episode_threshold_rejected(tmp_path: Path, key: str, value: str) -> None:
+    """Spec robot-config, "Bad threshold": the error names the file, the bus and the key."""
+    text = BASE + f'[[bus]]\nname = "DriveTrain"\nhoot = "canivore"\n{key} = {value}\n'
+    with pytest.raises(ConfigError, match=rf"(?s)r\.toml.*DriveTrain.*{key}"):
+        load_robot(_write(tmp_path, text))

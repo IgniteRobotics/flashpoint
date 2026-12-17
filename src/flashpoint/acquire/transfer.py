@@ -352,8 +352,10 @@ def pull_robot(
     selection: RobotSelection,
     *,
     stop: threading.Event,
+    on_result: Callable[[TransferResult], None] | None = None,
 ) -> list[TransferResult]:
-    """Pull the selected files into `inbox/<host>/<relpath>`, one result per attempted file.
+    """Pull the selected files into `inbox/<host>/<relpath>`, one result per attempted file;
+    `on_result` hears each one as it finishes.
 
     Stops early on the stop flag or when the robot stops answering (the rest wait for the next
     cycle, without counting an attempt). Never writes to the robot.
@@ -381,6 +383,8 @@ def pull_robot(
         )
         result = verified_copy(job, ledger, stop)
         results.append(result)
+        if on_result is not None:
+            on_result(result)
         if result.status == TransferStatus.STOPPED or result.source_lost:
             break
     return results

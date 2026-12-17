@@ -29,6 +29,8 @@ flowchart LR
     P4 --> P4g
     P4g --> P4h[Team branding]
     P4 --> P4d[Replay UX]
+    P4h --> MVP[MVP public<br>release]
+    P5 --> MVP
     P5 --> P6[P6 Prediction<br>& fleet]
 ```
 
@@ -64,6 +66,7 @@ flowchart LR
   - `(phoenix_api_version, os, arch) → binary`, with checksums and lazy download.
   - Pick the version by probing the hoot. Fail loudly on version mismatch (CTR Electronics, n.d.-c).
   - Build a multi-arch container (fixes the x86-only Linux binaries).
+  - The download trusts the OS certificate store, so Pythons with no CA bundle of their own (MacPorts, python.org on macOS) can fetch owlet (`owlet-system-trust-store`, #160).
 - **Ledger:** content hash with `received` → `bronze` → `silver` → `gold` → `success` states plus `pipeline_version`, and quarantine on error. This ports the idea from `legacy-2025:ingest_system_log.py`.
 - **Metadata extraction:** FMSInfo (WPILib Developers, 2026a), git metadata, and `systemTime` anchoring (WPILib, n.d.-a).
 - **CLI:** `flashpoint ingest PATH...` and `flashpoint doctor` (environment, owlet, and Pro checks).
@@ -110,6 +113,7 @@ P2 mapped CAN devices (slots and units) into robot config, and deliberately left
   - copies to the inbox, verifies size and hash, and **never deletes on the robot by default**;
   - is aware of rotation: warn when robot free space is under 100 MB, since WPILib and Phoenix prune at 50 MB (WPILib Developers, 2026b; CTR Electronics, n.d.-a).
 - **Removable media:** USB sticks (macOS, Linux, Windows) are a pull source next to the robot, read-only and hash-verified. Manual inbox drops still work.
+  - *Follow-up, change `acquire-volume-exclusions` (#150, 2026-12-11):* the drive that holds the lake or the configuration folder is never scanned, and neither are drives listed in `exclude_volumes` in `acquire.toml`. Skipped drives show in the dry run, the acquire status and `doctor`.
 - **Watcher:** `flashpoint acquire --watch` cycles robot, volumes, ingest, derive, the Replay build and backup.
 - **Packaging:** a systemd user unit with a correct `ExecStart` (#7) and a Windows scheduled task. Windows is supported. The container is deferred out of P3.
 - **Backup:** `rclone` copy of `lake/raw` (immutable) and a `lake/meta` snapshot [Background]. Replaces `drive-backup.py`.
@@ -153,15 +157,17 @@ Split out of Live & Pit views so the pit crew gets live feedback during shake te
 - **Robot side:** robot code publishes running totals per CTRE device over NetworkTables under `/Flashpoint/Live/CANHealth/` (dropouts, worst signal age, resets, fault bits, lowest supply voltage), plus bus status and `Enabled`. Totals, so a 40 ms dropout still counts over a link that updates about every 100 ms. This repo carries the contract, a guide and a suggested Java sample; the robot change is a Robot-2026 PR.
 - **Laptop side:** one NetworkTables connection in `serve`, events from what changed between updates, the `can-health` sibling rule (isolated vs bus-wide), and a Live CAN view with marks.
 - **Live only:** nothing written to the lake. The Pit board can use its results later.
+- **Dropout episodes** (`live-can-dropout-episodes`, [#125](https://github.com/IgniteRobotics/flashpoint/issues/125)): repeated dropouts on a device or bus over a rolling window read INTERMITTENT, and SUSTAINED once it is silent for a set share of the window (silent time from `MaxAgeMs`, no frame counts). Thresholds are per `[[bus]]` in the robot file, and Live CAN reads robot files each time its connection opens, so an edit needs no `serve` restart.
 
 ### Live import updates (M, follow-up to P3 and P4)
-> **Tracking:** [#23](https://github.com/IgniteRobotics/flashpoint/issues/23) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).
+> **Tracking:** [#23](https://github.com/IgniteRobotics/flashpoint/issues/23) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3). **OpenSpec:** `live-import-updates`.
 
-During an event, logs arrive every few minutes through the `acquire` watch, but the app only shows them after a restart or `flashpoint report` (#65), and import problems stay in `doctor` output and log lines.
-- **Views update as imports happen:** `serve` notices lake changes made by other processes and pushes them to open browsers. Replay's match list gains new matches, an open match reloads in place, History and Anomalies refresh. Fixes [#15](https://github.com/IgniteRobotics/flashpoint/issues/15).
-- **Import activity in the shell:** a header indicator (idle / pulling / importing / building Replay) and a feed of pulled, imported, warned and quarantined files.
-- **Problems as they happen,** linked to their match: import problems (quarantine, `incomplete-read`, `short-coverage`, truncation, failed pulls, low robot space) and data problems (missing bus hoot, missing declared signals, unmapped devices, no CAN inventory, suspect clock alignment, no match key).
-- **One problem list:** this change defines it; the Import status view builds its per-event table on it. Read-only; retries stay on the CLI ([#14](https://github.com/IgniteRobotics/flashpoint/issues/14)).
+During an event, logs arrive every few minutes through the `acquire` watch, but the app only showed them after a reload, and import problems stayed in `doctor` output and log lines.
+- **An activity journal in the lake:** every import step (ingest, rebuild, derive, the Replay build, the acquire cycle's pulls) appends JSON lines to `meta/activity.jsonl`, linked parent to child through the environment, so one import reads as one story. It is lake data: backup and restore carry it. A journal that can't be written never fails an import.
+- **Polling, not an event stream:** the app polls `GET /api/activity` every 2 s (15 s hidden). An event stream per tab would hold one of the browser's 6 connections per host, on top of Live CAN's.
+- **Import indicator and notices:** a header indicator (busy, else the most serious warning, else idle), a panel with the last 10 imports, a notice when an import finishes, and opt-in desktop notifications. Warnings: owlet not downloaded, low space on the lake's disk and on the robot, a watch that stopped.
+- **Views update as imports happen:** Replay lists new matches (NEW) and reloads an open rebuilt match in place; History, Anomalies, badges and Setup refresh after a derive. Fixes [#15](https://github.com/IgniteRobotics/flashpoint/issues/15) for good.
+- **Data problems moved:** the per-event problem list (missing bus hoots, unmapped devices, suspect alignment, framing) is the Import status view's (#19). This change keeps import-run problems only. Read-only; retries stay on the CLI.
 
 ### Import status view (S–M, follow-up to P3 and P4)
 > **Tracking:** [#19](https://github.com/IgniteRobotics/flashpoint/issues/19) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).
@@ -169,19 +175,21 @@ During an event, logs arrive every few minutes through the `acquire` watch, but 
 A view in the P4 shell that answers three questions about the lake: **are we missing logs, did they all import clean, and do the clocks line up?** Most of the data is already in the ledger. Little of it is visible today outside `flashpoint doctor` and SQL.
 - **Missing logs:**
   - per session: expected buses (from the robot config) against the hoots actually grouped in `session_hoots`, so a session with a wpilog but no CANivore hoot stands out;
-  - per event: gaps in the match sequence (Q1…Qn from FMS info or filenames). The Blue Alliance schedule fills in the expected list when online, which stays optional;
-  - files seen by `acquire` (`pulls`) that never reached `success`.
+  - per event: the qualification matches the team played, by The Blue Alliance's schedule, with no log in the lake. Gaps in the Q sequence were rejected: a team plays about 12 of 80, so they'd flag about 60 matches per event. With a `tba_key` (or `FLASHPOINT_TBA_KEY`), each `derive` fetches the team's schedule while online and caches it in the lake as `meta/schedule-<event>.json`, backed up and restored with it; offline or with no key the check is skipped and says so (`import-status-view` design D-d, D-d2);
+  - pulls the automatic import gave up on (`pulls.status = failed`); pulls still waiting for a retry aren't problems (#23).
 - **Clean import:**
   - `files.stage`, `reason` and `warnings` (quarantined, `incomplete-read`, `short-coverage`);
   - `logs.truncated_bytes` and `orphan_records`, `hoot_logs.read_status` and `integrity`;
   - `unmapped_devices` and logs with no CAN inventory (legacy epochs);
-  - **new:** record when owlet exports of a hoot differed in size ([#4](https://github.com/IgniteRobotics/flashpoint/issues/4) tail loss). Today that is only a log line, so it can't be counted.
+  - owlet exports of a hoot that differed in size ([#4](https://github.com/IgniteRobotics/flashpoint/issues/4) tail loss) are still only a log line: split out as [#168](https://github.com/IgniteRobotics/flashpoint/issues/168), since recording them needs an ingest change.
 - **Timing:**
   - per hoot: `session_hoots.offset_us`, `method`, `confidence`, `spread_us`, `bus_agreement_us`, with low-confidence or disagreeing alignments flagged;
   - per wpilog: `anchor_source` and `utc_offset_us`, flagging logs anchored by fallback instead of `systemTime`;
   - framing: matches whose `match_phases` came from a fallback source.
 - **Shape:** a table per event, one row per match, a status light per check, and drill-through to Replay and AdvantageScope. It is read-only, like the other P4 views. Re-ingest or re-derive stays on the CLI.
 - **Exit:** after an event, a student can see in one screen which matches are missing logs, which imported with warnings, and which have suspect clock alignment, without SQL.
+- **Data problems moved here** from Live import updates (#23): the per-event problem list (missing bus hoots, unmapped devices, suspect alignment, framing). #23 keeps import-run problems only.
+- **Status (2026-12-16):** OpenSpec `import-status-view` implemented on `feature/19-import-status-view`: the Imports view (audit, activity, the groups outside the audit), import details in Replay, and the schedule fetch. Levels were checked against the team lake: lost tails, short coverage, missing CAN inventory and missing declared signals are info; unmapped devices are one warning per robot in the event header.
 
 ### Team setup (L, follow-up to P3 and P4)
 > **Tracking:** [#24](https://github.com/IgniteRobotics/flashpoint/issues/24) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3). **OpenSpec:** `team-setup`.
@@ -201,6 +209,20 @@ Each team sees its own name and colours instead of Ignite's:
 - **Palette:** presets (`amber`, today's look, stays the default) or a custom primary, background and warning colour, with every shade derived from them.
 - **Readable by rule:** text keeps 4.5:1 contrast on every surface and warnings stay distinct from the primary colour; a failing palette is refused with a suggested fix.
 - Applies to every view, the charts and static exports. Colour tokens are renamed from amber to roles (`--accent*`, `--warn`).
+
+### MVP public release (L, follow-up to Team setup and P5)
+> **Tracking:** [#68](https://github.com/IgniteRobotics/flashpoint/issues/68) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3). **OpenSpec:** `mvp-public-release` (umbrella), `mvp-install-and-first-run`, `mvp-outside-team-logs`, `mvp-documentation`.
+
+Announce Flashpoint to other FRC teams on Chief Delphi before the 2027 kickoff. A team that isn't 6829 installs from PyPI and gets useful, honest results from stock `.wpilog` and `.hoot` logs, unaided. macOS, Linux and Windows are all required; Windows ships last and may be rough, but must work end to end.
+- **Milestones:**
+  - **M0** stop the bleeding, 2026-11-21: 0.2.0 on PyPI, 0.1.0 yanked, tracker cleaned up, outreach for outside logs started.
+  - **M1** installs anywhere, first run makes sense, 12-05: one install command that brings its own Python (`uv tool install`, ADR-0018), a cross-OS smoke that gates releases, first-run copy, a robot drafted from the first import so Replay shows data at once, the 2027 season (`mvp-install-and-first-run`).
+  - **M2** honest results on other teams' logs, 12-12: non-Pro hoots, AdvantageKit identity, anomalies first impression, outside logs by 11-28 (`mvp-outside-team-logs`).
+  - **M3** Windows, beta, release candidate, 12-19: Windows walkthrough, an outside-mentor beta by 12-14, support files, 0.3.0 on PyPI.
+  - **M4** announce, 2027-01-04 (kickoff 01-09), then a kickoff-week 0.3.1 for 2027 owlet and pyntcore.
+- **Docs throughout** (`mvp-documentation`): a docs site with Why Flashpoint, how-tos, screenshots and animations from the release UI, a hosted demo, a robot-side "what to log" guide, and a hardware and log matrix with known limits.
+- **Cutline:** the proposal of `mvp-public-release` lists MVP-blocking, nice-to-have and post-MVP issues. Robot-side code (#6, #7, #9), REV, Systemcore and full AdvantageKit alignment are out.
+- **Fallback:** label before fixing. Robot auto-pull "beta", Live CAN "experimental", Anomalies "beta", untested matrix rows "not tested", hoot-only sessions warned.
 
 ### Replay UX (S, follow-up to P4)
 > **Tracking:** [flashpoint-private#73](https://github.com/IgniteRobotics/flashpoint-private/issues/73) on the [Flashpoint project](https://github.com/orgs/IgniteRobotics/projects/3).
@@ -304,7 +326,7 @@ gitGraph
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| ~~Logs are not Pro, so no hoot temperature~~ | Retired | — | P0 confirmed the logs are Pro-licensed (ADR-0005). `doctor` flags any log that isn't |
+| Outside teams' logs are not Pro, so no hoot temperature | High (outside teams) | Medium | Ignite's own logs are Pro (P0, ADR-0005). Many outside teams' aren't: temperature reads NEEDS PRO or "not logged (needs Phoenix Pro)" per bus, and detection skips it. `doctor` reports Pro coverage as information, never a warning, because only buying Pro clears it (`mvp-outside-team-logs`, 2026-11-25; this row said `doctor` flagged it, which it didn't) |
 | owlet / Phoenix format changes mid-season | Medium | High | Registry plus `doctor`. Pin the robot's Phoenix version during events |
 | Logs rotate out before they're pulled | Medium | High | P3 free-space alerts. A USB drive on the robot |
 | Student turnover leaves the code unmaintained | High | Medium | Small core, typed, tested, ADRs, marimo notebooks as the on-ramp |

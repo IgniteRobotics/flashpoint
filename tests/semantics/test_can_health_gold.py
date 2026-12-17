@@ -295,3 +295,41 @@ def test_hoot_without_reset_count(tmp_path: Path) -> None:
     )  # fmt: skip
     assert result.slots and all(r["reset_count_logged"] is False for r in result.slots)
     assert _row(result, "motor-2", "teleop")["reboots"] == 1
+
+
+# --- nominal frame rate (mvp-outside-team-logs 4.1) ----------------------------------------
+
+
+def test_frame_rate_is_the_inverse_of_the_nominal_period(tmp_path: Path) -> None:
+    devices = [b.Device(f"TalonFX-{i}", period_ms=4.0) for i in range(1, 11)]
+    hoot = b.Hoot(devices, duration_s=30.0, enabled=[(10.0, 28.0)])
+    result = _run(tmp_path, hoot, _framing((10, 13), (13, 28)))
+    assert result.slots
+    assert all(r["frame_rate_hz"] == pytest.approx(250.0) for r in result.slots)
+
+
+def test_no_frames_while_enabled_has_no_frame_rate(tmp_path: Path) -> None:
+    devices = [b.Device(f"TalonFX-{i}") for i in range(1, 11)]
+    devices[0].stop_s = 5.0  # only frames while disabled
+    hoot = b.Hoot(devices, duration_s=30.0, enabled=[(10.0, 28.0)])
+    result = _run(tmp_path, hoot, _framing((10, 13), (13, 28)))
+    assert _row(result, "motor-1", "match")["frame_rate_hz"] is None
+    assert _row(result, "motor-2", "match")["frame_rate_hz"] == pytest.approx(125.0)
+
+
+# --- can-dropout-window: the robot file's window reaches derive ------------------------------
+
+
+def test_bus_window_from_the_robot_file(tmp_path: Path) -> None:
+    """A 30 ms silence on a 4 ms rio clock is a gap, unless rio's robot-file window is 35 ms."""
+    devices = [b.Device(f"TalonFX-{i}", 4.0) for i in range(1, 11)]
+    devices[0].silences = [(20.0, 0.030)]
+    hoot = b.Hoot(devices, duration_s=30.0, enabled=[(10.0, 28.0)])
+    framing = _framing((10, 13), (13, 28))
+    plain = _run(tmp_path / "plain", hoot, framing)
+    assert _row(plain, "motor-1", "match")["isolated_gaps"] == 1
+    data = ROBOT.model_dump(by_alias=True)
+    data["bus"] = [{"name": "rio", "hoot": "rio", "dropout_window_ms": 35.0}]
+    windowed = RobotConfig.model_validate(data)
+    result = _run(tmp_path / "windowed", hoot, framing, robot=windowed)
+    assert _row(result, "motor-1", "match")["isolated_gaps"] == 0

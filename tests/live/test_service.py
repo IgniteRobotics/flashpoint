@@ -1,9 +1,12 @@
+import shutil
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from flashpoint.live.detector import Detector
 from flashpoint.live.fake_robot import FakeRobot, SetDevice, SetVersion
 from flashpoint.live.service import LiveCanService, Subscription
 from flashpoint.live.slots import load_resolver
@@ -205,12 +208,86 @@ def test_slow_subscriber_is_dropped(robot: FakeRobot) -> None:
     try:
         slow, fast = service.subscribe(), service.subscribe()
         next_message(fast, "snapshot", lambda s: s["status"] == "ok")
+        # Reboots, not dropouts: repeated dropouts fold into an episode (live-can-dropout-episodes).
         for step in range(1, 12):
-            robot.apply(SetDevice("rio", "TalonFX-2", Dropouts=step))
-            next_message(fast, "event", lambda e: e["kind"] == "dropout")
+            robot.apply(SetDevice("rio", "TalonFX-2", Resets=step))
+            next_message(fast, "event", lambda e: e["kind"] == "reboot")
         assert wait_until(lambda: slow.overflowed)
         assert not fast.overflowed
         fast.close()
         slow.close()
+    finally:
+        service.close()
+
+
+# --- live-can-dropout-episodes: robot files read per connection (design D-h) -----------------
+
+
+def _config_copy(tmp_path: Path) -> Path:
+    config = tmp_path / "config"
+    shutil.copytree(REPO_CONFIG, config)
+    return config
+
+
+def _set_drivetrain(config: Path, extra: str) -> None:
+    path = config / "robots" / "2026-comp.toml"
+    line = "dropout_window_ms = 35\n"
+    text = path.read_text()
+    assert text.count(line) == 1
+    path.write_text(text.replace(line, line + extra + "\n"))
+
+
+def _detector(service: LiveCanService) -> Detector:
+    connection = service._connection
+    assert connection is not None
+    return connection._detector
+
+
+def _open_and_close(service: LiveCanService) -> Detector:
+    """Open a connection, wait for robot code's project to resolve, then close it fully."""
+    sub = service.subscribe()
+    snap = next_message(sub, "snapshot", lambda s: s["status"] == "ok")
+    detector = _detector(service)
+    sub.close()
+    assert wait_until(lambda: not service.is_open, LINGER_S + 2)
+    assert snap["project"] == "Robot-2026"
+    return detector
+
+
+def test_edit_applies_on_the_next_connection(robot: FakeRobot, tmp_path: Path) -> None:
+    """Spec robot-config, "Edit applies on the next connection"."""
+    config = _config_copy(tmp_path)
+    service = LiveCanService(
+        ["127.0.0.1"], port=robot.port, resolver=load_resolver(config), linger_s=LINGER_S
+    )
+    try:
+        first = _open_and_close(service)
+        assert first.thresholds("DriveTrain").intermittent_dropouts == 3
+        _set_drivetrain(config, "intermittent_dropouts = 5")
+        second = _open_and_close(service)
+        assert second.thresholds("DriveTrain").intermittent_dropouts == 5
+        assert second.thresholds("DriveTrain").dropout_window_ms == 35.0
+    finally:
+        service.close()
+
+
+def test_unreadable_robot_file_on_reconnect_maps_nothing(robot: FakeRobot, tmp_path: Path) -> None:
+    config = _config_copy(tmp_path)
+    service = LiveCanService(
+        ["127.0.0.1"], port=robot.port, resolver=load_resolver(config), linger_s=LINGER_S
+    )
+    try:
+        _open_and_close(service)
+        (config / "robots" / "2026-comp.toml").write_text("robot = [")
+        sub = service.subscribe()
+        snap = next_message(sub, "snapshot", lambda s: s["status"] == "ok")
+        assert snap["project_found"] is False
+        states = {d["state"] for bus in snap["buses"] for d in bus["devices"]}
+        assert states == {"unmapped"}
+        # The service keeps working: events still arrive, with no slot.
+        robot.apply(SetDevice("rio", "TalonFX-2", Resets=1))
+        event = next_message(sub, "event", lambda e: e["kind"] == "reboot")
+        assert "slot" not in event
+        sub.close()
     finally:
         service.close()

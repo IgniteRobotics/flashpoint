@@ -34,7 +34,16 @@
     WARN: ['warn', 'WARN'],
     HOT: ['fault', 'HOT'],
     'NO-DATA': ['retired', 'NO DATA'],
+    'N/A': ['na', 'N/A'],
+    'NEEDS-PRO': ['pro', 'NEEDS PRO'],
   };
+  // Why a unit has no temperature (its health before anomalies), for a temperature metric.
+  const NO_TEMPERATURE = {
+    'NEEDS-PRO': 'not logged (needs Phoenix Pro)',
+    'N/A': 'temperature not tracked',
+  };
+  const noTemperature = (r, trend) =>
+    trend.unit === '\u00b0C' && r.latest == null ? NO_TEMPERATURE[r.temperature] || null : null;
   const KIND = {
     'first-seen': 'First seen',
     moved: 'Moved',
@@ -80,13 +89,15 @@
           'div',
           { class: 'notice' },
           h('h1', { class: 'notice__title' }, 'No matches ingested'),
-          h(
-            'p',
-            { class: 'prose' },
-            'The lake at ',
-            h('code', { class: 'code' }, filters.lake),
-            ' has no match features yet.',
-          ),
+          FP.mode.static
+            ? h('p', { class: 'prose' }, 'The lake had no match features when this was exported.')
+            : h(
+                'p',
+                { class: 'prose' },
+                'The lake at ',
+                h('code', { class: 'code' }, filters.lake),
+                ' has no match features yet.',
+              ),
           h(
             'p',
             { class: 'prose' },
@@ -104,6 +115,7 @@
     const band = h(
       'section',
       { class: 'band', 'aria-label': 'Summary' },
+      FP.snapshotNote(),
       h('div', { class: 'band__spacer' }),
       h('div', { class: 'tiles', id: 'tiles', 'aria-live': 'polite' }),
     );
@@ -532,7 +544,8 @@
       rows.map((r) => {
         const on = r.unit_id === selectedUnit();
         const [level, word] = HEALTH[r.health] || HEALTH['NO-DATA'];
-        const about = describe(r.spark);
+        const why = noTemperature(r, trend);
+        const about = why || describe(r.spark);
         return h(
           'tr',
           { class: on ? 'is-sel' : null },
@@ -555,7 +568,11 @@
           h('td', { class: 'd wrap-anywhere' }, r.serial),
           h('td', { class: 'd nowrap' }, FP.day(r.first_t), ' → ', FP.day(r.last_t)),
           h('td', { class: 'num' }, String(r.matches)),
-          h('td', { class: 'num' }, FP.fmt(r.latest, 1)),
+          h(
+            'td',
+            { class: why ? 'meta' : 'num', dataset: { latest: '' } },
+            why || FP.fmt(r.latest, 1),
+          ),
           h(
             'td',
             { class: 'num' },
@@ -767,10 +784,13 @@
             h('code', { class: 'code' }, info.build_command),
           ),
       info.sources.length ? FP.launchPanel(key) : null,
+      FP.mode.raw === false && info.sources.length
+        ? h('p', { class: 'callout callout--quiet' }, 'Raw logs not included in this export.')
+        : null,
       h(
         'div',
         { class: 'downloads' },
-        info.sources.map((s) =>
+        (FP.mode.raw === false ? [] : info.sources).map((s) =>
           h(
             'a',
             { class: 'download', href: FP.rawHref(s), download: s.download },
@@ -841,9 +861,15 @@
   FP.view({
     id: 'history',
     label: 'History',
-    needsApi: true,
+    needsApi: false, // static exports answer it from exported rows (ADR-0020)
     keep: EXTRA_KEYS, // History's own filters come back when it is opened from the navigation
     mount,
+    /* After an import's derive (spec: import-notices): re-read the data, filters kept. */
+    refresh: (info) => {
+      if (!ui || !info.derived) return;
+      if (ui.trend) refresh();
+      else mount(ui.el, FP.state());
+    },
     unmount: () => {
       if (ui?.chart) ui.chart.destroy();
       ui = null;

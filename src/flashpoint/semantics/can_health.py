@@ -3,7 +3,8 @@ device's (isolated) or the whole bus's (bus-wide, which the logger causes).
 
 Each Phoenix 6 device logs a `Timestamp` signal, one sample per received status frame. A gap
 is an interval of at least GAP_FACTOR times the device's nominal period (its median interval
-while enabled). Siblings are the other devices on the same hoot, mapped to a slot or not.
+while enabled), and at least the bus's dropout window when the robot file sets one. Siblings
+are the other devices on the same hoot, mapped to a slot or not.
 Overlap is decided on time intervals, never on equal timestamps (pitfalls #14, #38).
 """
 
@@ -154,12 +155,16 @@ def _reboots(
     return sorted(reboots, key=lambda r: (r.t_us, r.device)), bool(resets)
 
 
-def analyse_hoot(con: duckdb.DuckDBPyConnection, lake: LakePaths, log_id: str) -> HootHealth:
-    """Reboots and frame gaps of every device in one hoot, on the hoot's own clock."""
+def analyse_hoot(
+    con: duckdb.DuckDBPyConnection, lake: LakePaths, log_id: str, dropout_window_us: int = 0
+) -> HootHealth:
+    """Reboots and frame gaps of every device in one hoot, on the hoot's own clock. A gap must
+    also be at least `dropout_window_us` long (the bus's dropout window; 0: none)."""
     source = _source(lake, log_id)
-    first_us, last_us = con.execute(
+    span = con.sql(
         f"SELECT min(ts_us), max(ts_us) FROM {source}"  # noqa: S608 - internal path
-    ).fetchone() or (None, None)
+    ).fetchall()
+    first_us, last_us = span[0] if span else (None, None)
     if first_us is None or last_us is None:
         return HootHealth([], [], [], {}, [], [], [], False, None, None, None)
     enabled = _enabled(con, source, last_us)
@@ -221,6 +226,9 @@ def analyse_hoot(con: duckdb.DuckDBPyConnection, lake: LakePaths, log_id: str) -
         others = len(np.unique(gap_owner[overlap]))
         device = devices[gap_owner[i]]
         length = int(gap_end[i] - gap_start[i])
+        if length < dropout_window_us:
+            # Under the bus's window: not a gap, though it still made its siblings bus-wide.
+            continue
         gaps.append(
             Gap(
                 device,
@@ -243,6 +251,13 @@ def analyse_hoot(con: duckdb.DuckDBPyConnection, lake: LakePaths, log_id: str) -
         last_us=last_us,
         last_frame_us=last_frame,
     )
+
+
+def frame_rate_hz(health: HootHealth, device: str) -> float | None:
+    """Nominal frames per second: the inverse of the period gaps are judged against. None for a
+    device with no interval while enabled (no nominal period), never zero."""
+    nominal = health.nominal_us.get(device)
+    return US_PER_S / nominal if nominal else None
 
 
 def _merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -273,6 +288,8 @@ SCHEMA: dict[str, pl.DataType] = {
     "isolated_gaps": pl.Int64(),
     "missed_per_min": pl.Float64(),
     "longest_gap_ms": pl.Float64(),
+    "frame_rate_hz": pl.Float64(),
+    "temp_status": pl.String(),  # set by derive from the session's gold and Pro flags
     "reset_count_logged": pl.Boolean(),
     "alignment": pl.String(),
     "source_logs": pl.String(),
@@ -537,6 +554,8 @@ def _slot_rows(
                         "missed_per_min": missed / enabled_min if enabled_min else None,
                         "longest_gap_ms": max((g.end_us - g.start_us for g in gaps), default=0)
                         / 1000,
+                        "frame_rate_hz": frame_rate_hz(health, device),
+                        "temp_status": None,
                         "reset_count_logged": health.reset_count_logged,
                         "alignment": ctx.alignment, "source_logs": ctx.source_logs,
                     }
@@ -560,7 +579,8 @@ def session_can_health(
     ctx = _Context(session, framing, robot, observations, alignment, source_logs)
     result = SessionCanHealth()
     for hoot in sorted(hoots, key=lambda h: h.log_id):
-        health = analyse_hoot(con, lake, hoot.log_id)
+        window_ms = robot.dropout_window_ms_for(hoot.bus) if robot is not None else None
+        health = analyse_hoot(con, lake, hoot.log_id, round((window_ms or 0) * 1000))
         result.events += _events(ctx, hoot, health)
         if hoot.offset_us is None or not ctx.periods:
             continue

@@ -1,10 +1,13 @@
 """Robot configuration: which device fills which role (slot) on which robot, plus the
 NetworkTables signals it publishes, named relative to its season's roots."""
 
+import math
 import re
 import tomllib
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -12,6 +15,11 @@ from flashpoint.config import DEFAULTS_ROOT
 
 CANIVORE_ID = re.compile(r"^[0-9A-Fa-f]{32}$")
 SNAKE_CASE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+# Live CAN dropout episodes, per bus (live-can-dropout-episodes; provisional until a pit check).
+DEFAULT_EPISODE_WINDOW_S = 5.0
+DEFAULT_INTERMITTENT_DROPOUTS = 3
+DEFAULT_SUSTAINED_PERCENT = 20.0
+MAX_EPISODE_WINDOW_S = 60.0
 
 
 class ConfigError(Exception):
@@ -30,6 +38,10 @@ def _check_bus(value: str) -> str:
     if value in ("rio", "canivore") or CANIVORE_ID.match(value):
         return value
     raise ValueError("bus must be 'rio', 'canivore', or a 32-hex CANivore id")
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _bus_matches(declared: str, bus: str) -> bool:
@@ -68,11 +80,59 @@ class Bus(BaseModel):
 
     name: str = Field(min_length=1)
     hoot: str  # "rio", "canivore" (any CANivore), or a specific 32-hex CANivore id
+    # The shortest silence that counts as a dropout or frame gap on this bus; None: plain 2.5x.
+    dropout_window_ms: float | None = None
+    # Live CAN dropout episodes: the rolling window, the dropout updates in it that open an
+    # episode, and the share of it a device must be silent for the episode to be sustained.
+    episode_window_s: float = DEFAULT_EPISODE_WINDOW_S
+    intermittent_dropouts: int = DEFAULT_INTERMITTENT_DROPOUTS
+    sustained_percent: float = DEFAULT_SUSTAINED_PERCENT
 
     @field_validator("hoot")
     @classmethod
     def _hoot(cls, value: str) -> str:
         return _check_bus(value)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _window(cls, data: Any) -> Any:
+        # Checked on the raw value so the error names the bus (and "35" or true are refused).
+        if isinstance(data, dict) and data.get("dropout_window_ms") is not None:
+            value = data["dropout_window_ms"]
+            number = isinstance(value, int | float) and not isinstance(value, bool)
+            if not (number and math.isfinite(value) and value > 0):
+                raise ValueError(
+                    f"bus {data.get('name')!r}: dropout_window_ms must be a number of"
+                    f" milliseconds greater than 0, not {value!r}"
+                )
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _episode_thresholds(cls, data: Any) -> Any:
+        # Raw values again, so the error names the bus and a string or true is refused.
+        if not isinstance(data, dict):
+            return data
+        rules: dict[str, tuple[Callable[[Any], bool], str]] = {
+            "episode_window_s": (
+                lambda v: _number(v) and 0 < v <= MAX_EPISODE_WINDOW_S,
+                f"a number of seconds greater than 0 and at most {MAX_EPISODE_WINDOW_S:g}",
+            ),
+            "intermittent_dropouts": (
+                lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 2,
+                "a whole number of at least 2",
+            ),
+            "sustained_percent": (
+                lambda v: _number(v) and 0 < v <= 100,
+                "a percentage greater than 0 and at most 100",
+            ),
+        }
+        for key, (ok, what) in rules.items():
+            if key in data and not ok(data[key]):
+                raise ValueError(
+                    f"bus {data.get('name')!r}: {key} must be {what}, not {data[key]!r}"
+                )
+        return data
 
 
 class SeasonRoots(BaseModel):
@@ -165,11 +225,21 @@ class RobotConfig(BaseModel):
             raise ValueError(f"duplicate bus names {duplicates}")
         return self
 
-    def bus_name_for(self, hoot_bus: str) -> str | None:
-        """The robot-code name of a hoot's bus; an exact CANivore id beats `canivore`."""
+    def bus_for(self, hoot_bus: str) -> Bus | None:
+        """The `[[bus]]` entry for a hoot's bus; an exact CANivore id beats `canivore`."""
         matches = [b for b in self.buses if _bus_matches(b.hoot, hoot_bus)]
         matches.sort(key=lambda b: b.hoot == "canivore")
-        return matches[0].name if matches else None
+        return matches[0] if matches else None
+
+    def bus_name_for(self, hoot_bus: str) -> str | None:
+        """The robot-code name of a hoot's bus."""
+        bus = self.bus_for(hoot_bus)
+        return bus.name if bus else None
+
+    def dropout_window_ms_for(self, hoot_bus: str) -> float | None:
+        """A hoot bus's dropout window, through the same mapping as its name."""
+        bus = self.bus_for(hoot_bus)
+        return bus.dropout_window_ms if bus else None
 
     @model_validator(mode="after")
     def _unique_signals(self) -> "RobotConfig":

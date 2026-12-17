@@ -61,6 +61,12 @@ def test_e10_restart_after_wpilog_end_is_separate(derived: dict[str, Any]) -> No
     assert restart and all(h["session_id"].startswith("hoot-") for h in restart)
     restart_session = derived["sessions"][restart[0]["session_id"]]
     assert restart_session["match_key"] == "2026gacmp_e10"  # from the hoot filename
+    assert restart_session["match_source"] == "hoot-filename"
+
+
+def test_wpilog_identity_wins_over_the_hoot_label(derived: dict[str, Any]) -> None:
+    q7 = _session_for(derived, "FRC_20260409_215113_GACMP_Q7.wpilog")
+    assert (q7["match_source"], q7["warnings"]) == ("fms", None)
 
 
 def test_practice_and_2025_sessions(derived: dict[str, Any]) -> None:
@@ -136,12 +142,14 @@ def test_q7_silver(corpus_lake: Any) -> None:
         / f"session_id={session_id}"
         / "*.parquet"
     )
-    stats = duckdb.sql(
+    rel = duckdb.sql(
         f"SELECT count(DISTINCT slot_id), count(DISTINCT unit_id), min(t_us), max(t_us),"
         " count(*) FILTER (WHERE phase = 'teleop' AND metric = 'supply_current'"
         " AND slot_id = 'drive-fl')"
         f" FROM read_parquet('{path}')"
-    ).fetchone()
+    )
+    assert rel is not None
+    (stats,) = rel.fetchall()
     assert stats is not None
     slots, units, _t_min, t_max, teleop_rows = stats
     assert slots == 22 and units == 22
@@ -166,40 +174,46 @@ def test_full_derive_gold_and_noop_rerun(corpus_lake: Any) -> None:
     assert second["rebuilt"] == 0
 
     gold = corpus_lake.root / "gold" / "match_features" / "*" / "*" / "*.parquet"
-    q7 = duckdb.sql(
+    rel = duckdb.sql(
         f"SELECT phase, count(*), count(DISTINCT slot_id), min(alignment), max(alignment)"
         f" FROM read_parquet('{gold}', hive_partitioning = true)"
         " WHERE match_key = '2026gacmp_qm7' GROUP BY phase ORDER BY phase"
-    ).fetchall()
+    )
+    assert rel is not None
+    q7 = rel.fetchall()
     assert q7 == [
         ("auto", 17, 17, "high", "high"),
         ("match", 17, 17, "high", "high"),
         ("teleop", 17, 17, "high", "high"),
     ]
 
-    drive = duckdb.sql(
+    rel = duckdb.sql(
         f"SELECT stator_current_p95, supply_energy_wh, temp_max_c, residual_p95_a, flags"
         f" FROM read_parquet('{gold}', hive_partitioning = true)"
         " WHERE match_key = '2026gacmp_qm7' AND phase = 'match' AND slot_id = 'drive-fl'"
-    ).fetchone()
+    )
+    assert rel is not None
+    (drive,) = rel.fetchall()
     assert drive is not None
     p95, energy, temp_max, residual, flags = drive
     assert 10 < p95 < 200 and 0 < energy < 20 and 20 < temp_max < 80
     assert residual is not None and flags == ""
 
     started = time.perf_counter()
-    duckdb.sql(
+    rel = duckdb.sql(
         f"SELECT slot_id, max(temp_max_c) FROM read_parquet('{gold}', hive_partitioning = true)"
         " WHERE season = '2026' AND subsystem = 'drivetrain' GROUP BY slot_id"
-    ).fetchall()
+    )
+    assert rel is not None
+    rel.fetchall()
     assert time.perf_counter() - started < 1.0
 
-    stalls = dict(
-        duckdb.sql(
-            f"SELECT slot_id, stall_s FROM read_parquet('{gold}', hive_partitioning = true)"
-            " WHERE match_key = '2026gacmp_qm7' AND phase = 'match' AND stall_s > 0"
-        ).fetchall()
+    rel = duckdb.sql(
+        f"SELECT slot_id, stall_s FROM read_parquet('{gold}', hive_partitioning = true)"
+        " WHERE match_key = '2026gacmp_qm7' AND phase = 'match' AND stall_s > 0"
     )
+    assert rel is not None
+    stalls = dict(rel.fetchall())
     # P4 spike: the extension holds against its stop and the rollers jam, at the current limit
     # (0.20-0.30 of stall current); nothing else stalls.
     assert set(stalls) == {"intake-extension", "intake-roller", "intake-roller-follower"}
@@ -211,12 +225,33 @@ def test_q7_drive_motor_supply_path_resistance(derived_corpus_lake: Any) -> None
     """Spec: motor-physics / Corpus drive motors (probed at 18-20 mΩ on the season lake)."""
     import duckdb
 
-    rows = duckdb.sql(
+    rel = duckdb.sql(
         "SELECT slot_id, supply_resistance_mohm, supply_resistance_flag FROM read_parquet(?)"
         " WHERE match_key = '2026gacmp_qm7' AND phase = 'match' AND slot_id LIKE 'drive-%'"
         " ORDER BY slot_id",
         params=[str(derived_corpus_lake.root / "gold/match_features/*/*/*.parquet")],
-    ).fetchall()
+    )
+    assert rel is not None
+    rows = rel.fetchall()
     assert [r[0] for r in rows] == ["drive-bl", "drive-br", "drive-fl", "drive-fr"]
     for slot, mohm, flag in rows:
         assert flag is None and 5.0 <= mohm <= 40.0, (slot, mohm, flag)
+
+
+def test_older_corpus_lake_re_reads_only_logs_missing_identity_or_anchor(
+    corpus_lake: Any,
+) -> None:
+    """An earlier version's lake: only wpilogs with no match number or UTC end are read again."""
+    deriver = Deriver(corpus_lake, config.config_root())
+    try:
+        before = deriver.ledger.query("SELECT * FROM logs WHERE kind = 'wpilog' ORDER BY log_id")
+        deriver.ledger.execute("UPDATE logs SET meta_version = NULL")
+        deriver.refresh_metadata()
+        names = {r["log_id"]: r["filename"] for r in deriver.ledger.query("SELECT * FROM logs")}
+        after = deriver.ledger.query("SELECT * FROM logs WHERE kind = 'wpilog' ORDER BY log_id")
+    finally:
+        deriver.close()
+    # P2 is an FMS practice match: it has a match number and a UTC end, so it isn't read again.
+    assert sorted(names[i] for i in deriver.reread) == ["FRC_20250404_221544.wpilog"]
+    assert deriver.warnings == []
+    assert after == before  # the re-read finds what ingest found

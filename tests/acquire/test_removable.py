@@ -17,6 +17,8 @@ from flashpoint.acquire.pulls import PullKey, PullLedger, PullStatus
 from flashpoint.acquire.removable import (
     MAX_SCAN_DEPTH,
     RemovableMedia,
+    SkippedVolume,
+    SkipReason,
     VolumeFile,
     scan_volume,
     volume_key,
@@ -24,6 +26,7 @@ from flashpoint.acquire.removable import (
 )
 from flashpoint.acquire.transfer import CHUNK_BYTES, PART_SUFFIX, TransferStatus
 from flashpoint.acquire.volumes import Volume
+from tests.acquire.helpers import fake_devices
 
 LOGGER = "flashpoint.acquire.removable"
 S = 10**9
@@ -386,7 +389,7 @@ def test_settle_waits_once_per_volume_and_skips_changing_files(
             _put(stick.mount, HOOT, _payload(6000, seed=2), 1001)
 
     media = _media(pull_ledger, inbox, Detector(stick, second), sleep=sleep)
-    selections = media.select()
+    selections, _skipped = media.select()
     assert waits == [5, 5]
     by_label = {s.volume.label: s for s in selections}
     assert [f.relpath for f in by_label["ROBOTLOGS"].pull] == [WPILOG]
@@ -399,7 +402,7 @@ def test_settle_waits_once_per_volume_and_skips_changing_files(
 
 
 def test_select_is_a_dry_run(stick: Volume, pull_ledger: PullLedger, inbox: Path) -> None:
-    selections = _media(pull_ledger, inbox, Detector(stick)).select()
+    selections, _skipped = _media(pull_ledger, inbox, Detector(stick)).select()
     assert [(s.volume, sorted(f.relpath for f in s.pull)) for s in selections] == [
         (stick, sorted([WPILOG, HOOT]))
     ]
@@ -439,7 +442,7 @@ def test_disabled_never_detects_or_scans(
 ) -> None:
     detector = Detector(stick)
     media = _media(pull_ledger, inbox, detector, enabled=False)
-    assert media.select() == []
+    assert media.select() == ([], [])
     assert media.cycle(stop=threading.Event()) == []
     assert detector.calls == 0
     assert not inbox.exists()
@@ -541,7 +544,7 @@ def test_unreadable_directory_is_recorded_and_withholds_safe_to_eject(
     _unreadable(hidden, monkeypatch)
     media = _media(pull_ledger, inbox, Detector(stick))
     with caplog.at_level(logging.INFO, logger=LOGGER):
-        (selection,) = media.select()
+        (selection,), _skipped = media.select()
         assert len(selection.scan_errors) == 1 and "more-logs" in selection.scan_errors[0]
         media.pull([selection], stop=threading.Event())
         media.cycle(stop=threading.Event())
@@ -555,3 +558,250 @@ def test_unreadable_directory_is_recorded_and_withholds_safe_to_eject(
     with caplog.at_level(logging.INFO, logger=LOGGER):
         media.cycle(stop=threading.Event())
     assert len(_notices(caplog)) == 1
+
+
+# --- volumes that are never scanned ---------------------------------------------------------
+
+LAKE_DEV = 2
+STICK_DEV = 3
+
+
+def _guarded(
+    ledger: PullLedger,
+    inbox: Path,
+    detect: Callable[[], list[Volume]],
+    dev_of: Callable[[Path], int],
+    *,
+    lake_root: Path | None = None,
+    config_root: Path | None = None,
+    exclude: list[str] | None = None,
+) -> RemovableMedia:
+    return RemovableMedia(
+        ledger,
+        inbox,
+        enabled=True,
+        settle_s=5,
+        sleep=_no_sleep,
+        detect=detect,
+        lake_root=lake_root,
+        config_root=config_root,
+        exclude_volumes=exclude or [],
+        dev_of=dev_of,
+    )
+
+
+def _not_scanned(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if "not scanned" in r.getMessage()]
+
+
+@pytest.fixture
+def data_vault(tmp_path: Path) -> Volume:
+    """An external drive holding the lake, with logs inside and outside the lake folder."""
+    mount = tmp_path / "Volumes" / "DataVault"
+    _put(mount, "flashpoint-lake/raw/aa/FRC_20260314_102233_GACMP_Q7.wpilog", b"in raw")
+    _put(mount, "flashpoint-lake/inbox/rio/FRC_20260314_110000_GACMP_Q9.wpilog", b"inbox")
+    _put(mount, "frclogs/FRC_20260301_090000_GAALB_Q1.wpilog", b"other folder")
+    return Volume(id="9F0E5D2C-0000-4000-8000-00000000D001", label="DataVault", mount=mount)
+
+
+@pytest.fixture
+def internal(tmp_path: Path) -> Path:
+    """A folder on the (fake) internal disk."""
+    folder = tmp_path / "internal"
+    folder.mkdir()
+    return folder
+
+
+def test_lake_on_a_usb_drive_is_not_scanned(
+    data_vault: Volume, pull_ledger: PullLedger, inbox: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    devices = fake_devices((data_vault.mount, LAKE_DEV))
+    lake_root = data_vault.mount / "flashpoint-lake"
+    media = _guarded(pull_ledger, inbox, Detector(data_vault), devices, lake_root=lake_root)
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        selections, skipped = media.select()
+        assert selections == []
+        assert skipped == [SkippedVolume(data_vault, SkipReason.LAKE)]
+        assert media.cycle(stop=threading.Event()) == []
+    assert _inbox_files(inbox) == []
+    assert pull_ledger.query("SELECT * FROM pulls") == []
+    (line,) = _not_scanned(caplog)
+    assert "DataVault" in line and "holds the lake" in line
+    assert not any("DataVault" in n for n in _notices(caplog))
+
+
+def test_robot_stick_next_to_the_lakes_drive_is_still_copied(
+    data_vault: Volume,
+    stick: Volume,
+    pull_ledger: PullLedger,
+    inbox: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    devices = fake_devices((data_vault.mount, LAKE_DEV), (stick.mount, STICK_DEV))
+    lake_root = data_vault.mount / "flashpoint-lake"
+    media = _guarded(pull_ledger, inbox, Detector(data_vault, stick), devices, lake_root=lake_root)
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        results = media.cycle(stop=threading.Event())
+    assert sorted(r.status for r in results) == [TransferStatus.VERIFIED] * 2
+    assert {p.relative_to(inbox).parts[0] for p in _inbox_files(inbox)} == {"usb-ROBOTLOGS"}
+    assert len(_inbox_files(inbox)) == 2
+    (notice,) = _notices(caplog)
+    assert "ROBOTLOGS" in notice
+    assert {r["source_id"] for r in pull_ledger.query("SELECT * FROM pulls")} == {stick.id}
+
+
+def test_lake_reached_through_a_symlink_is_followed(
+    data_vault: Volume, internal: Path, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    link = internal / "lake-link"
+    try:
+        link.symlink_to(data_vault.mount / "flashpoint-lake", target_is_directory=True)
+    except OSError as exc:  # Windows without the symlink privilege
+        pytest.skip(f"cannot create a symlink: {exc}")
+    devices = fake_devices((data_vault.mount, LAKE_DEV))
+    media = _guarded(pull_ledger, inbox, Detector(data_vault), devices, lake_root=link)
+    assert media.select() == ([], [SkippedVolume(data_vault, SkipReason.LAKE)])
+
+
+def test_configuration_folder_on_a_usb_drive_is_not_scanned(
+    tmp_path: Path,
+    internal: Path,
+    pull_ledger: PullLedger,
+    inbox: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mount = tmp_path / "Volumes" / "PITKIT"
+    _put(mount, "flashpoint-config/acquire.toml", b"team = 6829\n")
+    _put(mount, "logs/FRC_20260314_102233_GACMP_Q7.wpilog", b"a log")
+    pitkit = Volume(id="PITKIT-ID", label="PITKIT", mount=mount)
+    devices = fake_devices((mount, STICK_DEV))
+    media = _guarded(
+        pull_ledger,
+        inbox,
+        Detector(pitkit),
+        devices,
+        lake_root=internal / "lake",
+        config_root=mount / "flashpoint-config",
+    )
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        assert media.select() == ([], [SkippedVolume(pitkit, SkipReason.CONFIG)])
+    (line,) = _not_scanned(caplog)
+    assert "PITKIT" in line and "holds the configuration" in line
+
+
+def test_lake_not_created_yet_uses_its_nearest_existing_parent(
+    data_vault: Volume, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    lake_root = data_vault.mount / "new-season" / "flashpoint-lake"
+    assert not lake_root.parent.exists()
+    devices = fake_devices((data_vault.mount, LAKE_DEV))
+    media = _guarded(pull_ledger, inbox, Detector(data_vault), devices, lake_root=lake_root)
+    assert media.select() == ([], [SkippedVolume(data_vault, SkipReason.LAKE)])
+
+
+def test_lake_on_the_internal_disk_scans_the_stick_as_before(
+    stick: Volume, internal: Path, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    devices = fake_devices((stick.mount, STICK_DEV))
+    media = _guarded(
+        pull_ledger,
+        inbox,
+        Detector(stick),
+        devices,
+        lake_root=internal / "lake",
+        config_root=internal / "config",
+    )
+    selections, skipped = media.select()
+    assert skipped == []
+    assert [(s.volume, sorted(f.relpath for f in s.pull)) for s in selections] == [
+        (stick, sorted([WPILOG, HOOT]))
+    ]
+
+
+def test_not_scanned_is_logged_once_per_insertion(
+    data_vault: Volume, pull_ledger: PullLedger, inbox: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    detector = Detector(data_vault)
+    devices = fake_devices((data_vault.mount, LAKE_DEV))
+    lake_root = data_vault.mount / "flashpoint-lake"
+    media = _guarded(pull_ledger, inbox, detector, devices, lake_root=lake_root)
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        for _ in range(10):
+            media.select()
+        assert len(_not_scanned(caplog)) == 1
+
+        detector.plugged = []  # removed
+        media.select()
+        detector.plugged = [data_vault]  # plugged back in: a new mount time
+        os.utime(data_vault.mount, ns=(5000 * S, 5000 * S))
+        media.select()
+        media.select()
+    assert len(_not_scanned(caplog)) == 2
+
+
+# --- exclude_volumes -----------------------------------------------------------------------
+
+
+def _volume(tmp_path: Path, name: str, label: str, volume_id: str) -> Volume:
+    mount = tmp_path / "Volumes" / name
+    _put(mount, "logs/FRC_20260314_102233_GACMP_Q7.wpilog", name.encode())
+    return Volume(id=volume_id, label=label, mount=mount)
+
+
+def test_excluded_by_label_ignoring_case(
+    tmp_path: Path, pull_ledger: PullLedger, inbox: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    dataport = _volume(tmp_path, "DATAPORT", "DATAPORT", "DP-1")
+    media = _guarded(pull_ledger, inbox, Detector(dataport), fake_devices(), exclude=["DataPort"])
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        assert media.select() == ([], [SkippedVolume(dataport, SkipReason.EXCLUDED)])
+        assert media.cycle(stop=threading.Event()) == []
+    assert _inbox_files(inbox) == []
+    assert _notices(caplog) == []
+    (line,) = _not_scanned(caplog)
+    assert "DATAPORT" in line and "exclude_volumes" in line
+
+
+def test_excluded_by_volume_id_leaves_a_same_label_volume_alone(
+    tmp_path: Path, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    excluded = _volume(tmp_path, "UNTITLED", "UNTITLED", "7C1E2A90-1D3B-4F5A-9E2C-0A1B2C3D4E5F")
+    other = _volume(tmp_path, "UNTITLED 1", "UNTITLED", "0B9D8C7E-6F5A-4B3C-8D2E-1F0A9B8C7D6E")
+    media = _guarded(
+        pull_ledger,
+        inbox,
+        Detector(excluded, other),
+        fake_devices(),
+        exclude=["7c1e2a90-1d3b-4f5a-9e2c-0a1b2c3d4e5f"],
+    )
+    selections, skipped = media.select()
+    assert skipped == [SkippedVolume(excluded, SkipReason.EXCLUDED)]
+    assert [s.volume for s in selections] == [other]
+
+
+def test_partial_label_does_not_exclude(
+    tmp_path: Path, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    dataport = _volume(tmp_path, "DataPort", "DataPort", "DP-1")
+    media = _guarded(pull_ledger, inbox, Detector(dataport), fake_devices(), exclude=["Data"])
+    selections, skipped = media.select()
+    assert skipped == []
+    assert [s.volume for s in selections] == [dataport]
+
+
+def test_disabled_with_an_exclusion_reports_nothing(
+    tmp_path: Path, pull_ledger: PullLedger, inbox: Path
+) -> None:
+    dataport = _volume(tmp_path, "DataPort", "DataPort", "DP-1")
+    detector = Detector(dataport)
+    media = RemovableMedia(
+        pull_ledger,
+        inbox,
+        enabled=False,
+        settle_s=5,
+        sleep=_no_sleep,
+        detect=detector,
+        exclude_volumes=["DataPort"],
+    )
+    assert media.select() == ([], [])
+    assert detector.calls == 0

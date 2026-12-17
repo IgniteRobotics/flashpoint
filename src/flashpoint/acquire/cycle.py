@@ -19,17 +19,23 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from flashpoint import config as flashpoint_config
 from flashpoint.acquire.config import AcquireConfig
 from flashpoint.acquire.pulls import PullLedger, PullStatus
-from flashpoint.acquire.removable import RemovableMedia, VolumeSelection, volume_source
+from flashpoint.acquire.removable import (
+    RemovableMedia,
+    SkippedVolume,
+    VolumeSelection,
+    volume_source,
+)
 from flashpoint.acquire.robot import (
     LowSpaceWarning,
     RobotClient,
@@ -44,12 +50,73 @@ from flashpoint.acquire.transfer import (
     select_robot_files,
     settle,
 )
+from flashpoint.activity import Run
 from flashpoint.anomaly.restarts import restart_pending
 from flashpoint.lake.ledger import INCOMPLETE_READ, Ledger, Stage
 from flashpoint.lake.paths import LakePaths
 from flashpoint.lake.raw import file_sha256
 
 log = logging.getLogger(__name__)
+
+_PULL_RESULT = {
+    TransferStatus.VERIFIED: "verified",
+    TransferStatus.SIZE_VERIFIED: "verified",
+    TransferStatus.RETRY: "retry",
+    TransferStatus.FAILED: "failed",
+}
+
+
+class _Activity:
+    """The cycle's run in the lake's activity journal (import-activity). It starts on the first
+    sign of work, so an idle cycle or a dry run writes nothing, and it is the parent of the
+    ingest, derive and Replay build the cycle starts."""
+
+    def __init__(self, lake: LakePaths, enabled: bool) -> None:
+        self._meta = lake.meta
+        self._enabled = enabled
+        self.run: Run | None = None
+
+    def ensure(self) -> None:
+        if self._enabled and self.run is None:
+            self.run = Run(self._meta, "acquire", trigger="acquire", environ={}, signals=False)
+            self.run.start()
+
+    def env(self) -> dict[str, str] | None:
+        return None if self.run is None else self.run.child_env()
+
+    def pull_start(self, source: str, label: str, files: int) -> None:
+        self.ensure()
+        if self.run is not None:
+            self.run.event("pull-start", source=source, label=label, files=files)
+
+    def pull_file(self, label: str, result: TransferResult) -> None:
+        status = _PULL_RESULT.get(result.status)
+        if self.run is not None and status is not None:
+            name = PurePosixPath(result.source_path).name
+            self.run.event("pull-file", label=label, name=name, result=status,
+                           reason=result.reason)  # fmt: skip
+
+    def pull_end(self, label: str, results: Sequence[TransferResult]) -> None:
+        if self.run is not None:
+            counts = Counter(_PULL_RESULT[r.status] for r in results if r.status in _PULL_RESULT)
+            self.run.event("pull-end", label=label, counts=dict(counts))
+
+    def eject(self, label: str) -> None:
+        if self.run is not None:
+            self.run.event("eject-ok", label=label)
+
+    def end(self, result: "CycleResult", stopped: bool) -> None:
+        if self.run is None:
+            return
+        problems = (
+            result.errors
+            or any(i.outcome == InboxOutcome.QUARANTINED for i in result.inbox)
+            # A retry is tried again next cycle; only a pull that gave up needs someone.
+            or any(t.status == TransferStatus.FAILED for s in result.sources for t in s.transfers)
+            or (result.ingest is not None and result.ingest.returncode not in (0, None))
+        )  # fmt: skip
+        self.run.end("stopped" if stopped else ("problems" if problems else "ok"))
+
 
 LOG_SUFFIXES = (".wpilog", ".hoot")  # what `flashpoint ingest` picks up (`.part` never matches)
 INGEST_BATCH = 200  # explicit paths per ingest run
@@ -129,6 +196,8 @@ class CycleResult:
     dry_run: bool = False
     stopped: bool = False
     sources: list[SourceOutcome] = field(default_factory=list)
+    # Detected but not scanned (the lake's or configuration's drive, exclude_volumes).
+    skipped_volumes: list[SkippedVolume] = field(default_factory=list)
     low_space: list[LowSpaceWarning] = field(default_factory=list)
     space_readings: list[SpaceReading] = field(default_factory=list)  # roots whose df was read
     size_verified_hosts: list[str] = field(default_factory=list)
@@ -203,7 +272,7 @@ def _connect(config: AcquireConfig) -> RobotClient | None:
     return RobotClient.connect(config)
 
 
-def run_cycle(  # noqa: C901 - grandfathered (code-quality-gates)
+def run_cycle(
     config: AcquireConfig,
     lake: LakePaths,
     pulls: PullLedger,
@@ -241,37 +310,52 @@ def run_cycle(  # noqa: C901 - grandfathered (code-quality-gates)
         derive_pending=derive_pending,
         report_pending=report_pending,
     )
+    activity = _Activity(lake, enabled=not dry_run)
+    try:
+        return _cycle(
+            config, lake, pulls, media, result, activity, stop=stop,
+            include_active=include_active, dry_run=dry_run, sleep=sleep, connect=connect,
+            ingest_command=ingest_command, derive_command=derive_command, backup=backup,
+            detect_command=detect_command, report_command=report_command,
+        )  # fmt: skip
+    finally:
+        if activity.run is not None and not activity.run.ended:
+            activity.end(result, stopped=True)
+
+
+def _cycle(
+    config: AcquireConfig,
+    lake: LakePaths,
+    pulls: PullLedger,
+    media: RemovableMedia,
+    result: CycleResult,
+    activity: _Activity,
+    *,
+    stop: threading.Event,
+    include_active: bool,
+    dry_run: bool,
+    sleep: Callable[[float], None],
+    connect: Connect,
+    ingest_command: IngestCommand,
+    derive_command: DeriveCommand,
+    backup: Callable[["CycleResult"], None] | None,
+    detect_command: DeriveCommand,
+    report_command: DeriveCommand,
+) -> CycleResult:
     result.sources.append(
-        _robot_step(config, pulls, lake, result, stop, include_active, dry_run, sleep, connect)
+        _robot_step(
+            config, pulls, lake, result, stop, include_active, dry_run, sleep, connect, activity
+        )
     )
     if not stop.is_set():
-        result.sources += _volume_step(media, stop, dry_run)
-    if not dry_run and not stop.is_set():
-        try:
-            _inbox_step(config, lake, pulls, result, stop, sleep, ingest_command)
-        except Exception as exc:  # the cycle must still report
-            log.exception("inbox ingest failed")
-            result.errors.append(f"inbox: {_describe(exc)}")
-    if not dry_run and result.derive_pending and not stop.is_set():
-        try:
-            _derive_step(lake, result, stop, derive_command)
-        except Exception as exc:
-            log.exception("derive step failed")
-            result.errors.append(f"derive: {_describe(exc)}")
-    if not dry_run and not stop.is_set():
-        try:
-            if restart_pending(lake):
-                _detect_step(lake, result, stop, detect_command)
-        except Exception as exc:
-            log.exception("detect step failed")
-            result.errors.append(f"detect: {_describe(exc)}")
-    derive_failed = result.derive is not None and result.derive.returncode != 0
-    if not dry_run and result.report_pending and not derive_failed and not stop.is_set():
-        try:
-            _report_step(lake, result, stop, report_command)
-        except Exception as exc:
-            log.exception("Replay build step failed")
-            result.errors.append(f"report: {_describe(exc)}")
+        result.sources += _volume_step(media, result, stop, dry_run, activity)
+    if not dry_run:
+        _lake_steps(
+            config, lake, pulls, result, activity, stop=stop, sleep=sleep,
+            ingest_command=ingest_command, derive_command=derive_command,
+            detect_command=detect_command, report_command=report_command,
+        )  # fmt: skip
+    activity.end(result, stopped=stop.is_set())
     if not dry_run:
         result.failed_pulls = pulls.failed()
         result.ledger_changed = result.ledger_changed or any(
@@ -288,6 +372,51 @@ def run_cycle(  # noqa: C901 - grandfathered (code-quality-gates)
     return result
 
 
+def _lake_steps(
+    config: AcquireConfig,
+    lake: LakePaths,
+    pulls: PullLedger,
+    result: CycleResult,
+    activity: _Activity,
+    *,
+    stop: threading.Event,
+    sleep: Callable[[float], None],
+    ingest_command: IngestCommand,
+    derive_command: DeriveCommand,
+    detect_command: DeriveCommand,
+    report_command: DeriveCommand,
+) -> None:
+    """Inbox ingest, derive, detection and the Replay build: each step's failure is recorded
+    in the result and never stops the steps after it."""
+    if not stop.is_set():
+        try:
+            _inbox_step(config, lake, pulls, result, stop, sleep, ingest_command, activity)
+        except Exception as exc:  # the cycle must still report
+            log.exception("inbox ingest failed")
+            result.errors.append(f"inbox: {_describe(exc)}")
+    if result.derive_pending and not stop.is_set():
+        activity.ensure()
+        try:
+            _derive_step(lake, result, stop, derive_command, activity.env())
+        except Exception as exc:
+            log.exception("derive step failed")
+            result.errors.append(f"derive: {_describe(exc)}")
+    if not stop.is_set():
+        try:
+            if restart_pending(lake):
+                _detect_step(lake, result, stop, detect_command, activity.env())
+        except Exception as exc:
+            log.exception("detect step failed")
+            result.errors.append(f"detect: {_describe(exc)}")
+    derive_failed = result.derive is not None and result.derive.returncode != 0
+    if result.report_pending and not derive_failed and not stop.is_set():
+        try:
+            _report_step(lake, result, stop, report_command, activity)
+        except Exception as exc:
+            log.exception("Replay build step failed")
+            result.errors.append(f"report: {_describe(exc)}")
+
+
 # --- sources -------------------------------------------------------------------------------
 
 
@@ -301,6 +430,7 @@ def _robot_step(
     dry_run: bool,
     sleep: Callable[[float], None],
     connect: Connect,
+    activity: _Activity,
 ) -> SourceOutcome:
     outcome = SourceOutcome("robot", "", "")
     try:
@@ -331,7 +461,17 @@ def _robot_step(
                     PlannedFile(client.host, f.remote_path, f.size) for f in selection.pull
                 ]
                 return outcome
-            outcome.transfers = pull_robot(client, pulls, lake.inbox, selection, stop=stop)
+            host = client.host
+            if selection.pull:
+                activity.pull_start("robot", host, len(selection.pull))
+            try:
+                outcome.transfers = pull_robot(
+                    client, pulls, lake.inbox, selection, stop=stop,
+                    on_result=lambda r: activity.pull_file(host, r),
+                )  # fmt: skip
+            finally:
+                if selection.pull:
+                    activity.pull_end(host, outcome.transfers)
         if any(t.status == TransferStatus.SIZE_VERIFIED for t in outcome.transfers):
             result.size_verified_hosts.append(outcome.id)
         if stop.is_set():
@@ -347,23 +487,31 @@ def _unexpected(exc: BaseException) -> bool:
 
 
 def _volume_step(
-    media: RemovableMedia, stop: threading.Event, dry_run: bool
+    media: RemovableMedia,
+    result: CycleResult,
+    stop: threading.Event,
+    dry_run: bool,
+    activity: _Activity,
 ) -> list[SourceOutcome]:
     try:
-        selections = media.select()
+        selections, result.skipped_volumes = media.select()
     except Exception as exc:
         log.exception("removable volume detection failed")
         return [SourceOutcome("volume", "", "", SourceStatus.ERROR, _describe(exc))]
     outcomes: list[SourceOutcome] = []
     for selection in selections:
-        outcomes.append(_volume_outcome(media, selection, stop, dry_run))
+        outcomes.append(_volume_outcome(media, selection, stop, dry_run, activity))
         if stop.is_set():
             break
     return outcomes
 
 
 def _volume_outcome(
-    media: RemovableMedia, selection: VolumeSelection, stop: threading.Event, dry_run: bool
+    media: RemovableMedia,
+    selection: VolumeSelection,
+    stop: threading.Event,
+    dry_run: bool,
+    activity: _Activity,
 ) -> SourceOutcome:
     volume = selection.volume
     outcome = SourceOutcome("volume", volume.id, volume.label, unstable=len(selection.unstable))
@@ -371,8 +519,16 @@ def _volume_outcome(
         source = volume_source(volume)
         outcome.planned = [PlannedFile(source, f.relpath, f.size) for f in selection.pull]
         return outcome
+    label = volume.label
+    if selection.pull:
+        activity.pull_start("volume", label, len(selection.pull))
     try:
-        outcome.transfers = media.pull([selection], stop=stop)
+        outcome.transfers = media.pull(
+            [selection], stop=stop, on_result=lambda r: activity.pull_file(label, r),
+            on_eject=lambda v: activity.eject(v.label),
+        )  # fmt: skip
+        if selection.pull:
+            activity.pull_end(label, outcome.transfers)
         if stop.is_set():
             outcome.status = SourceStatus.STOPPED
     except Exception as exc:
@@ -423,6 +579,7 @@ def _inbox_step(
     stop: threading.Event,
     sleep: Callable[[float], None],
     ingest_command: IngestCommand,
+    activity: _Activity,
 ) -> None:
     pulled = {t.dest: t.sha256 for s in result.sources for t in s.transfers if t.sha256 is not None}
     files = _inbox_logs(lake.inbox)
@@ -451,7 +608,9 @@ def _inbox_step(
         targets = [r.path for r in ready if not r.was_done]
         crashed = False
         if targets:
-            result.ingest = _run_ingest(targets, lake, ledger, stop, ingest_command)
+            activity.ensure()
+            result.ingest = _run_ingest(targets, lake, ledger, stop, ingest_command,
+                                        activity.env())  # fmt: skip
             changed = result.ingest.ledger_changed
             result.ledger_changed |= changed
             result.raw_changed |= changed and result.ingest.stopped  # stored before the stop
@@ -533,13 +692,14 @@ def _run_ingest(
     ledger: Ledger,
     stop: threading.Event,
     ingest_command: IngestCommand,
+    env: dict[str, str] | None = None,
 ) -> IngestOutcome:
     before = _data_version(ledger)
     returncode: int | None = 0
     output: list[str] = []
     stopped = False
     for batch in _path_batches(targets, lake):
-        code, text = run_subprocess(ingest_command(batch, lake), stop)
+        code, text = run_subprocess(ingest_command(batch, lake), stop, env)
         output.append(text)
         if code is None:
             stopped = stop.is_set()
@@ -575,9 +735,13 @@ def _path_batches(targets: Sequence[Path], lake: LakePaths) -> Iterator[list[Pat
 
 
 def _derive_step(
-    lake: LakePaths, result: CycleResult, stop: threading.Event, derive_command: DeriveCommand
+    lake: LakePaths,
+    result: CycleResult,
+    stop: threading.Event,
+    derive_command: DeriveCommand,
+    env: dict[str, str] | None = None,
 ) -> None:
-    code, text = run_subprocess(derive_command(lake), stop)
+    code, text = run_subprocess(derive_command(lake), stop, env)
     tail = text[-OUTPUT_TAIL_CHARS:]
     result.derive = DeriveOutcome(code, tail)
     if code is not None:
@@ -591,9 +755,13 @@ def _derive_step(
 
 
 def _detect_step(
-    lake: LakePaths, result: CycleResult, stop: threading.Event, detect_command: DeriveCommand
+    lake: LakePaths,
+    result: CycleResult,
+    stop: threading.Event,
+    detect_command: DeriveCommand,
+    env: dict[str, str] | None = None,
 ) -> None:
-    code, text = run_subprocess(detect_command(lake), stop)
+    code, text = run_subprocess(detect_command(lake), stop, env)
     result.detect = DeriveOutcome(code, text[-OUTPUT_TAIL_CHARS:])
     # Exit 3: another detect holds the lock; the restart stays pending for the next cycle.
     if code not in (0, None, DETECT_LOCKED) and not stop.is_set():
@@ -602,12 +770,17 @@ def _detect_step(
 
 
 def _report_step(
-    lake: LakePaths, result: CycleResult, stop: threading.Event, report_command: DeriveCommand
+    lake: LakePaths,
+    result: CycleResult,
+    stop: threading.Event,
+    report_command: DeriveCommand,
+    activity: _Activity,
 ) -> None:
     if not (lake.meta / "sessions.parquet").is_file():
         result.report_pending = False  # nothing derived yet: nothing to build
         return
-    code, text = run_subprocess(report_command(lake), stop)
+    activity.ensure()
+    code, text = run_subprocess(report_command(lake), stop, activity.env())
     tail = text[-OUTPUT_TAIL_CHARS:]
     result.report = DeriveOutcome(code, tail)
     if code == 0:
@@ -646,14 +819,18 @@ def _end_process_group(proc: "subprocess.Popen[str]") -> None:
     proc.wait()
 
 
-def run_subprocess(argv: list[str], stop: threading.Event) -> tuple[int | None, str]:
+def run_subprocess(
+    argv: list[str], stop: threading.Event, env: dict[str, str] | None = None
+) -> tuple[int | None, str]:
     """Run a child (ingest, derive, rclone) in its own process group; (exit code, output).
+    `env` (default: this process's) links the child's activity run to the cycle's.
 
     None: it could not start, or the stop flag ended it (with everything it started).
     """
     try:
         proc = subprocess.Popen(  # noqa: S603 - argv is our own interpreter and paths
             argv,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

@@ -192,6 +192,7 @@
         values,
         points,
         missing: !points,
+        missingText: points ? null : tempMissingText(d, slot),
         refs: [{ value: limits.temp_warn_c, label: 'WARN ' + limits.temp_warn_c }],
       };
     }
@@ -225,6 +226,16 @@
     });
   }
 
+  /* Why a slot has no temperature (match-reports, "Temperature on non-Pro hoots"). */
+  const TEMP_REASON = {
+    'needs-pro': 'not logged (needs Phoenix Pro)',
+    'not-tracked': 'temperature not tracked',
+  };
+  const tempReasonOf = (d, slot) => (d.slots || []).find((s) => s.id === slot)?.temp_reason;
+  const tempMissingText = (d, slot) => TEMP_REASON[tempReasonOf(d, slot)] || 'not logged';
+  // A slot with a reason has no temperature, even when not_logged doesn't list it (a sensor).
+  const tempLogged = (d, slot) => !notLogged(d, slot, 'temp_c') && !tempReasonOf(d, slot);
+
   function defaultTracks(d) {
     const maxima = Object.entries(d.maxima || {});
     const hottest = maxima
@@ -234,12 +245,36 @@
       .filter(([, m]) => m.supply_current_max != null)
       .sort((a, b) => b[1].supply_current_max - a[1].supply_current_max)[0];
     const first = slotIds(d)[0];
+    // With no temperature anywhere, show a slot that could have one (not a gyro or encoder).
+    const capable = (d.slots || []).find((s) => s.temp_reason && s.temp_reason !== 'not-tracked');
     return [
       'battery',
       'total',
-      'temp_c:' + (hottest ? hottest[0] : first),
+      'temp_c:' + (hottest ? hottest[0] : capable ? capable.id : first),
       'supply_current:' + (busiest ? busiest[0] : first),
     ];
+  }
+
+  /* The header names each bus without temperature; nothing when every bus has it. */
+  function temperatureNote(d) {
+    const t = d.temperature;
+    if (!t) return null;
+    const buses = (t.missing_by_bus || []).map((b) => b.name);
+    if (buses.length)
+      return h(
+        'p',
+        { class: 'callout', id: 'temperature-note' },
+        'Temperature not logged on ' +
+          buses.join(', ') +
+          ': the hoots are not Pro-licensed, and temperature needs a Phoenix Pro-licensed device on that bus.',
+      );
+    return t.available
+      ? null
+      : h(
+          'p',
+          { class: 'callout', id: 'temperature-note' },
+          'Temperature not logged. ' + (t.reason || ''),
+        );
   }
 
   /* ---------- rendering ---------- */
@@ -304,6 +339,16 @@
                   { class: 'match-btn__row' },
                   h('b', null, e.label),
                   matchGlyph(e.key),
+                  FP.newMatches?.has(e.key) && e.key !== selected
+                    ? h(
+                        'span',
+                        {
+                          class: 'badge badge--new match-new',
+                          title: 'New since you opened the app',
+                        },
+                        'NEW',
+                      )
+                    : null,
                   status,
                 ),
                 h('span', { class: 'meta' }, e.robot, ' · ', FP.when(e.start_utc)),
@@ -472,32 +517,146 @@
     return h('div', { class: 'notice' }, h('h1', { class: 'notice__title' }, title), body);
   }
 
-  async function mount(el, state) {
-    ui = { el, state, tracks: [], data: null, overlay: null };
+  /* ---------- Empty Replay: which of three states the lake is in (spec: match-reports,
+     "Empty Replay explains what to do"). Counts come from the index; an older index without
+     them reads as no sessions until the next build rewrites it. ---------- */
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const ingestCommand = (lake) => 'flashpoint ingest --lake "' + lake + '" <folder>';
+
+  function emptyState(index) {
+    const sessions = index.sessions || 0;
+    const keyed = index.keyed_sessions || 0;
+    const quarantined = index.quarantined || 0;
+    const served = !FP.mode.static;
+    let state;
+    let body;
+    if (!sessions) {
+      state = 'no-sessions';
+      body = [
+        h(
+          'p',
+          { class: 'prose' },
+          index.lake
+            ? 'The lake holds no imported logs yet: '
+            : 'The lake holds no imported logs yet.',
+          index.lake ? h('code', { class: 'code' }, index.lake) : null,
+        ),
+        h('p', { class: 'prose' }, "Import one match's .wpilog and .hoot files:"),
+        h(
+          'p',
+          { class: 'prose' },
+          h('code', { class: 'code' }, ingestCommand(index.lake || '<lake>')),
+        ),
+        h(
+          'p',
+          { class: 'meta mt-3' },
+          'See the ',
+          FP.docLink('import-logs', 'User guide, \u201cImport logs by hand\u201d', {
+            id: 'replay-empty-guide',
+          }),
+          '.',
+        ),
+        quarantined
+          ? h(
+              'p',
+              { class: 'meta mt-3', id: 'replay-empty-quarantined' },
+              plural(quarantined, 'file was', 'files were') + ' quarantined. Run ',
+              h('code', { class: 'code' }, 'flashpoint doctor'),
+              ' to see why.',
+            )
+          : null,
+        served ? h('p', { class: 'meta mt-3' }, setupLink()) : null,
+      ];
+    } else if (!keyed) {
+      state = 'no-match-key';
+      body = [
+        h(
+          'p',
+          { class: 'prose' },
+          'Replay lists only competition matches, identified from FMS data in the log or a match-style log file name. The lake\u2019s ' +
+            plural(sessions, 'session is', 'sessions are') +
+            ' practice, pit or other logs that are not a competition match.',
+        ),
+        h(
+          'p',
+          { class: 'prose' },
+          served
+            ? h('a', { href: '#view=history', id: 'replay-empty-history' }, 'History')
+            : 'History',
+          ' counts their motor usage.',
+        ),
+        h(
+          'p',
+          { class: 'meta mt-3' },
+          'See the ',
+          FP.docLink('match-identification', 'User guide, \u201cHow matches are identified\u201d', {
+            id: 'replay-empty-guide',
+          }),
+          '.',
+        ),
+      ];
+    } else {
+      state = 'not-built';
+      body = [
+        h(
+          'p',
+          { class: 'prose' },
+          (keyed === 1 ? '1 match is' : keyed + ' matches are') +
+            ' waiting for Replay data. On the laptop that holds the lake, run:',
+        ),
+        h('p', { class: 'prose' }, h('code', { class: 'code' }, 'flashpoint report')),
+      ];
+    }
+    const box = notice('No Replay data', body);
+    box.id = 'replay-empty';
+    box.dataset.state = state;
+    return box;
+  }
+
+  function setupLink() {
+    const link = h('a', { href: '#view=setup', id: 'replay-empty-setup' }, 'Open Setup');
+    FP.api('setup/checks')
+      .then((body) => {
+        const problems = (body.checks || []).filter((c) => c.status === 'problem').length;
+        link.textContent = problems
+          ? 'Open Setup: ' + plural(problems, 'problem', 'problems') + ' to fix'
+          : 'Open Setup';
+        link.dataset.problems = String(problems);
+      })
+      .catch(() => {});
+    return link;
+  }
+
+  // A match with no robot: Draft robot in Setup (a link when served; a name in a static export).
+  function draftRobotLink() {
+    return h(
+      'p',
+      { class: 'prose' },
+      FP.mode.static
+        ? h(
+            'span',
+            { id: 'replay-draft-robot' },
+            'Draft robot is in the Setup view of flashpoint serve.',
+          )
+        : h(
+            'a',
+            { href: '#view=setup&tab=draft', id: 'replay-draft-robot' },
+            'Open Setup > Draft robot',
+          ),
+    );
+  }
+
+  /* `keep` (an in-place refresh, spec: import-notices): the zoom window to restore and the
+     rebuilt-match notice to show. */
+  async function mount(el, state, keep = {}) {
+    ui = { el, state, tracks: [], data: null, overlay: null, rebuilt: keep.rebuilt || null };
     const index = await FP.loadIndex();
     if (!el.isConnected) return; // the route changed while waiting
     const entries = index ? index.matches : [];
     if (!entries.length && !state.m) {
-      FP.fill(
-        el,
-        notice(
-          'No Replay data',
-          h(
-            'p',
-            { class: 'prose' },
-            'No match has been built yet. On the laptop that holds the lake, run:',
-          ),
-          h('p', { class: 'prose' }, h('code', { class: 'code' }, 'flashpoint report')),
-          index?.sessions_without_match_key
-            ? h(
-                'p',
-                { class: 'meta mt-3' },
-                index.sessions_without_match_key +
-                  ' session(s) without a match key have no Replay entry.',
-              )
-            : null,
-        ),
-      );
+      await FP.docs();
+      if (!el.isConnected) return;
+      FP.fill(el, emptyState(index || {}));
       return;
     }
     ui.entries = entries;
@@ -522,6 +681,7 @@
         entries[0]
       ).key; // state.m may be unbuilt
     const entry = entries.find((e) => e.key === key);
+    FP.newMatches?.delete(key); // opened: no longer new
     const layout = h('div', { class: 'layout' });
     const rail = FP.rail({
       view: 'replay',
@@ -580,6 +740,7 @@
         notice(
           entry.label + ' · no aligned samples',
           h('p', { class: 'prose' }, d.reason),
+          d.reason_cause === 'no-robot' ? draftRobotLink() : null,
           h('p', { class: 'meta mt-3' }, d.match_key, ' · ', d.robot),
         ),
       );
@@ -600,13 +761,66 @@
       from: ui.data.window.t0,
       to: +(ui.data.window.t0 + ui.data.window.n * ui.data.window.width).toFixed(3),
     };
-    ui.view = parseView(state.z);
+    ui.view = keep.view ? { ...keep.view } : parseView(state.z);
     ui.detail = null;
     ui.detailSeq = 0;
     ui.detailError = null;
     ui.cursor = state.t != null && state.t !== '' && !Number.isNaN(+state.t) ? +state.t : null;
     ui.marker = state.ev != null && state.ev !== '' ? +state.ev : null;
     render();
+  }
+
+  /* Shown after the open match was rebuilt in place, until dismissed. */
+  function rebuiltNotice() {
+    if (!ui.rebuilt) return null;
+    const mine = ui;
+    return h(
+      'div',
+      { id: 'replay-rebuilt', class: 'callout callout--quiet replay-rebuilt', role: 'status' },
+      h('span', null, ui.rebuilt + ' was rebuilt with new data.'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn--sm btn--ghost',
+          on: {
+            click: () => {
+              mine.rebuilt = null;
+              document.getElementById('replay-rebuilt')?.remove();
+            },
+          },
+        },
+        'DISMISS',
+      ),
+    );
+  }
+
+  /* An import wrote Replay data (spec: import-notices, "Views refresh in place"): re-read the
+     match list, mark new matches, and reload the open match where the user was. */
+  async function refresh(info) {
+    importInfo.clear(); // an import can change any match's files and checks
+    if (!ui || !info.matches?.length) return;
+    const mine = ui;
+    const el = ui.el;
+    const before = new Set((ui.entries || []).map((e) => e.key));
+    const key = ui.key;
+    const keepView = ui.view ? { ...ui.view } : null;
+    const scrollers = Array.from(el.querySelectorAll('.rail__body, nav.rail-l'), (n) => [
+      n.id || n.className,
+      n.scrollTop,
+    ]);
+    const index = await FP.loadIndex();
+    if (ui !== mine || !el.isConnected || !index) return;
+    for (const e of index.matches)
+      if (!before.has(e.key) && e.key !== key) FP.newMatches.add(e.key);
+    const rebuilt = before.has(key) && info.matches.includes(key) ? FP.matchLabel(key) : ui.rebuilt;
+    teardown();
+    await mount(el, FP.state(), { view: keepView, rebuilt });
+    if (!el.isConnected) return;
+    el.querySelectorAll('.rail__body, nav.rail-l').forEach((n) => {
+      const saved = scrollers.find(([id]) => id === (n.id || n.className));
+      if (saved) n.scrollTop = saved[1];
+    });
   }
 
   function parseTracks(state, d) {
@@ -622,17 +836,166 @@
     return out;
   }
 
+  /* ---------- Import details (spec: import-status, "Import details in Replay") ----------
+     Served: a light with the match's worst audit level, opening its files (how each arrived)
+     and its checks. A static export shows the files only. */
+  const IMPORT_LEVELS = {
+    ok: ['ok', 'OK'],
+    info: ['na', 'INFO'],
+    warning: ['warn', 'WARN'],
+    problem: ['fault', 'PROBLEM'],
+  };
+  const importInfo = new Map(); // match key -> promise of /api/imports/match/<key>
+  const arrivalText = (a) =>
+    a ? a.how + (a.source ? ' · ' + a.source : '') : 'arrival not recorded';
+  const sizeText = (n) =>
+    n == null
+      ? ''
+      : n >= 1048576
+        ? (n / 1048576).toFixed(1) + ' MB'
+        : n >= 1024
+          ? Math.round(n / 1024) + ' KB'
+          : n + ' B';
+
+  function setImportOpen(open, focus) {
+    const light = document.getElementById('import-light');
+    const panel = document.getElementById('import-details');
+    if (!light || !panel) return;
+    light.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+    if (!open && focus) light.focus();
+  }
+  document.addEventListener('keydown', (event) => {
+    const panel = document.getElementById('import-details');
+    if (event.key === 'Escape' && panel && !panel.hidden) setImportOpen(false, true);
+  });
+
+  function importFiles(files) {
+    return h(
+      'ul',
+      { class: 'import-details__files' },
+      files.map((f) =>
+        h(
+          'li',
+          { dataset: { file: f.name } },
+          h('b', null, f.name),
+          f.served
+            ? h(
+                'span',
+                { class: 'meta' },
+                ' · ',
+                [f.kind, f.bus, sizeText(f.size)].filter(Boolean).join(' · '),
+                ' · ',
+                arrivalText(f.arrival),
+                f.first_seen ? ' · first in the lake ' + FP.when(f.first_seen) : '',
+                ' · ',
+                f.result + (f.reason ? ' (' + f.reason + ')' : ''),
+                f.warnings?.length ? ' · ' + f.warnings.join(', ') : '',
+              )
+            : h(
+                'span',
+                { class: 'meta' },
+                ' · ',
+                f.part === 'wpilog' ? 'wpilog' : 'hoot · ' + f.part,
+              ),
+        ),
+      ),
+    );
+  }
+
+  function importLight(d) {
+    const light = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn--sm import-light',
+        id: 'import-light',
+        'aria-expanded': 'false',
+        'aria-controls': 'import-details',
+        dataset: { ready: 'false' },
+        on: { click: () => setImportOpen(light.getAttribute('aria-expanded') !== 'true', false) },
+      },
+      'IMPORT …',
+    );
+    const panel = h('section', {
+      class: 'import-details',
+      id: 'import-details',
+      hidden: true,
+      'aria-label': 'Import details',
+    });
+    if (FP.mode.static) {
+      FP.fill(light, 'FILES');
+      light.setAttribute('aria-label', 'Files of this match');
+      FP.fill(panel, h('h2', { class: 'label' }, 'FILES'), importFiles(d.sources || []));
+      light.dataset.ready = 'true';
+      return [light, panel];
+    }
+    const key = d.match_key;
+    if (!importInfo.has(key)) {
+      importInfo.set(
+        key,
+        FP.api('imports/match/' + encodeURIComponent(key)).catch(() => null),
+      );
+    }
+    importInfo.get(key).then((info) => {
+      if (!light.isConnected && ui?.data?.match_key !== key) return;
+      if (!info) {
+        FP.fill(light, 'IMPORT ?');
+        light.setAttribute('aria-label', 'Import status: not known');
+        FP.fill(panel, h('p', { class: 'meta' }, 'No import details for this match.'));
+      } else {
+        const [cls, word] = IMPORT_LEVELS[info.level] || ['warn', String(info.level).toUpperCase()];
+        FP.fill(light, 'IMPORT ', FP.status(cls, word));
+        light.dataset.level = info.level;
+        light.setAttribute('aria-label', 'Import status: ' + info.level);
+        FP.fill(
+          panel,
+          h('h2', { class: 'label' }, 'IMPORT DETAILS'),
+          importFiles(info.files.map((f) => ({ ...f, served: true }))),
+          info.checks.length
+            ? h(
+                'ul',
+                { class: 'import-details__checks' },
+                info.checks.map((c) => {
+                  const [ccls, cword] = IMPORT_LEVELS[c.level] || ['warn', c.level];
+                  return h(
+                    'li',
+                    { dataset: { check: c.id } },
+                    FP.status(ccls, cword),
+                    ' ',
+                    h('span', { class: 'label' }, c.group.toUpperCase()),
+                    ' ',
+                    c.message,
+                    c.command ? [' ', h('code', null, c.command)] : null,
+                  );
+                }),
+              )
+            : h('p', { class: 'meta' }, 'Every check passed.'),
+          h(
+            'a',
+            { href: info.imports_link, dataset: { importsRow: key } },
+            'This match in Imports',
+          ),
+        );
+      }
+      light.dataset.ready = 'true';
+    });
+    return [light, panel];
+  }
+
   function render() {
     const d = ui.data;
     const o = ui.overlay;
     const main = ui.main;
     const entries = ui.entries.filter((e) => e.status === 'ok' && e.key !== d.match_key);
+    const importPieces = importLight(d);
     const header = h(
       'div',
       { class: 'title-row' },
       h('h1', { class: 'title-d3' }, d.label),
       h('span', { class: 'meta' }, d.match_key),
       h('button', { type: 'button', class: 'btn btn--sm', on: { click: copyLink } }, 'COPY LINK'),
+      importPieces[0],
     );
     const meta = h(
       'div',
@@ -666,9 +1029,7 @@
               '): hoot and wpilog times may disagree. Check events against AdvantageScope.',
           )
         : null,
-      d.temperature && !d.temperature.available
-        ? h('p', { class: 'callout' }, 'Temperature not logged. ' + (d.temperature.reason || ''))
-        : null,
+      temperatureNote(d),
       (d.notes || []).map((n) => h('p', { class: 'callout callout--quiet' }, n)),
     );
     const markers = h('section', {
@@ -785,7 +1146,7 @@
       tracks,
       scrubRow,
     );
-    FP.fill(main, header, meta, notes, timeline, compare);
+    FP.fill(main, rebuiltNotice(), header, importPieces[1], meta, notes, timeline, compare);
     renderMarkers(markers);
     if (ui.resize) ui.resize.disconnect();
     ui.resize = new ResizeObserver(placeMarkers);
@@ -929,8 +1290,9 @@
       container.appendChild(h('div', { class: 'track' }, label, plot));
       const entry = { spec, td, now, plot, range: label.querySelector('[data-range]') };
       if (td.missing || !td.values) {
-        FP.fill(plot, h('p', { class: 'notlogged notice' }, 'not logged'));
-        entry.range.textContent = 'not logged';
+        const text = td.missingText || 'not logged';
+        FP.fill(plot, h('p', { class: 'notlogged notice' }, text));
+        entry.range.textContent = text;
       } else {
         const series = [
           { label: td.label, values: td.values, stroke: tokens.accent, width: 1.5, band: td.band },
@@ -999,7 +1361,7 @@
                   ? o.maxima[slot]?.supply_current_max
                   : valueAt(o, 'supply_current:' + slot, t),
               temp: t == null ? o.maxima[slot]?.temp_max_c : valueAt(o, 'temp_c:' + slot, t),
-              tempLogged: !notLogged(o, slot, 'temp_c'),
+              tempLogged: tempLogged(o, slot),
             }
           : null;
       }
@@ -1007,14 +1369,21 @@
         slot,
         amps,
         temp,
-        tempLogged: !notLogged(d, slot, 'temp_c'),
+        tempLogged: tempLogged(d, slot),
+        tempText: tempMissingText(d, slot),
         ampsLogged: !notLogged(d, slot, 'supply_current'),
         other,
         present: !o || other != null,
       };
     });
+    // No cursor: slots with temperature first, hottest first; then the rest by current.
     if (t == null)
-      rows.sort((a, b) => (b.temp == null ? -1 : b.temp) - (a.temp == null ? -1 : a.temp));
+      rows.sort(
+        (a, b) =>
+          (b.temp != null) - (a.temp != null) ||
+          (b.temp ?? 0) - (a.temp ?? 0) ||
+          (b.amps ?? -1) - (a.amps ?? -1),
+      );
     return { rows, limits };
   }
 
@@ -1099,8 +1468,8 @@
     );
   }
 
-  function cell(value, digits, logged) {
-    if (!logged) return h('td', { class: 'num notlogged' }, 'not logged');
+  function cell(value, digits, logged, missingText) {
+    if (!logged) return h('td', { class: 'num notlogged' }, missingText || 'not logged');
     return h('td', { class: 'num' }, FP.fmt(value, digits));
   }
 
@@ -1122,7 +1491,9 @@
     const covered = ui.detail && t != null && t >= ui.detail.from && t < ui.detail.to;
     for (const track of ui.tracks) {
       const v = t == null ? null : valueAt(covered ? ui.detail.merged : d, track.spec, t);
-      track.now.textContent = track.td.missing ? 'not logged' : FP.fmt(v, track.td.digits);
+      track.now.textContent = track.td.missing
+        ? track.td.missingText || 'not logged'
+        : FP.fmt(v, track.td.digits);
       if (track.chart) track.chart.redraw();
     }
     const heading = document.getElementById('readout-label');
@@ -1143,7 +1514,7 @@
             { class: level === 'fault' ? 'is-low' : null, dataset: { slot: r.slot } },
             h('td', { class: 'v wrap-anywhere' }, slotLabel(d, r.slot)),
             cell(r.amps, 1, r.ampsLogged),
-            cell(r.temp, 0, r.tempLogged),
+            cell(r.temp, 0, r.tempLogged, r.tempText),
             h('td', null, level ? FP.status(level) : null),
             ui.overlay
               ? r.other
@@ -1392,15 +1763,18 @@
     label: 'Replay',
     needsApi: false,
     mount,
+    refresh,
     unmount: () => {
-      if (ui) {
-        clearTimeout(ui.detailTimer);
-        for (const t of ui.tracks) if (t.chart) t.chart.destroy();
-        if (ui.resize) ui.resize.disconnect();
-      }
+      teardown();
       ui = null;
     },
   });
+  function teardown() {
+    if (!ui) return;
+    clearTimeout(ui.detailTimer);
+    for (const t of ui.tracks) if (t.chart) t.chart.destroy();
+    if (ui.resize) ui.resize.disconnect();
+  }
   FP.replay = {
     // for tests
     trackData,

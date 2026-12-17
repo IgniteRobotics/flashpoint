@@ -69,7 +69,7 @@ table {
   outline-offset: 2px;
 }
 
-/* Scanline overlay. Toggled with body.no-scanlines (persisted by shell.js). */
+/* Scanline overlay: always on, except for reduced motion and forced colours. */
 body::after {
   content: "";
   position: fixed;
@@ -77,9 +77,6 @@ body::after {
   pointer-events: none;
   z-index: 1000;
   background-image: var(--scanlines);
-}
-body.no-scanlines::after {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   body::after {
@@ -149,15 +146,30 @@ body.no-scanlines::after {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3) var(--sp-4);
-  padding: var(--sp-3) var(--sp-6);
+  padding: calc(var(--sp-3) - 3px) var(--sp-6);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sp-3);
   text-decoration: none;
+}
+/* FLASHPOINT with "// robot telemetry" under it, no wider than the mark. The stack is 50px, 6px
+   taller than the tabs, so the header's vertical padding is 3px less: the header keeps its
+   height (69px at most). */
+.brand__stack {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+/* Narrow screens: the brand may shrink, so the team name clips instead of widening the page. */
+@media (max-width: 600px) {
+  .brand {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 .brand__mark {
   font-family: var(--font-display);
@@ -169,8 +181,10 @@ body.no-scanlines::after {
 }
 .brand__sub {
   font-size: var(--fs-xs);
+  line-height: 1;
   color: var(--accent-muted);
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 /* The team's name and number (team-branding): shown at every width, unlike the sub-title. */
 .brand__team {
@@ -185,11 +199,6 @@ body.no-scanlines::after {
 }
 .app-header__spacer {
   flex: 1 1 16px;
-}
-@media (max-width: 1599px) {
-  .brand__sub {
-    display: none;
-  }
 }
 
 /* ---------- Nav tabs ---------- */
@@ -337,6 +346,29 @@ body.no-scanlines::after {
 }
 .badge--demo {
   color: var(--warn);
+}
+.badge--beta {
+  color: var(--warn);
+}
+/* One compact line across the top of the Anomalies band, so the band grows as little as it can. */
+.anom-beta {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: calc(-1 * var(--sp-2));
+  font-size: var(--fs-micro);
+  line-height: 1.2;
+}
+.anom-beta .badge {
+  padding: 1px 6px;
+}
+/* Live CAN's one line under its band; the EXPERIMENTAL badge sits by the title. */
+.live-experimental {
+  flex-basis: 100%;
+  margin: calc(-1 * var(--sp-2)) 0 0;
+  font-size: var(--fs-micro);
+  line-height: 1.2;
 }
 .badge--prior {
   border-style: dotted;
@@ -791,8 +823,18 @@ body.no-scanlines::after {
 .status--retired {
   color: var(--accent-muted);
 }
+.status--na,
+.status--pro {
+  color: var(--accent-mid);
+}
 .status--ok::before {
   content: "● ";
+}
+.status--na::before {
+  content: "○ ";
+}
+.status--pro::before {
+  content: "◇ ";
 }
 .status--warn::before {
   content: "▲ ";
@@ -1749,7 +1791,6 @@ tr.is-retired {
   }
 }
 @media (max-width: 1599px) {
-  .brand__sub,
   .wide-only {
     display: none;
   }
@@ -1952,9 +1993,6 @@ tr.is-retired {
   gap: var(--sp-2) var(--sp-3);
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--line);
-}
-.theme-preview .brand__sub {
-  display: inline;
 }
 .theme-preview .tabs {
   margin-left: auto;
@@ -2426,29 +2464,55 @@ a.download:hover {
   gap: var(--sp-2);
 }
 
-/* ---------- Live CAN: buses beside the event log, stacked on narrow screens ---------- */
-.live-layout {
+/* ---------- Live CAN: each bus's cards beside its own event log ---------- */
+.live-bus {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: var(--sp-6);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    "head log"
+    "facts log"
+    "notes log"
+    "mechs log";
+  column-gap: var(--sp-6);
   align-items: start;
 }
-@media (max-width: 960px) {
-  .live-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.live-bus__head {
+  grid-area: head;
 }
-@media (max-width: 960px) {
-  .live-events {
-    order: -1;
-  }
-} /* the log is what a shake test watches */
-#live-log {
+.live-bus__facts {
+  grid-area: facts;
+}
+.live-bus__notes {
+  grid-area: notes;
+}
+.live-bus__mechs {
+  grid-area: mechs;
+}
+.live-bus__log {
+  grid-area: log;
   max-height: 70vh;
   overflow-y: auto;
 }
-#live-log:focus-visible {
+.live-bus__log:focus-visible {
   outline: 1px solid var(--accent);
+}
+/* One column: the bus's log above its cards, the log being what a shake test watches. */
+@media (max-width: 960px) {
+  .live-bus {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "head"
+      "facts"
+      "notes"
+      "log"
+      "mechs";
+  }
+  .live-bus__log {
+    max-height: 40vh;
+    margin-bottom: var(--sp-3);
+  }
 }
 .live-event {
   padding: var(--sp-2) 0;
@@ -2492,4 +2556,332 @@ a.download:hover {
 }
 .mech .mech__can {
   white-space: nowrap;
+}
+/* A device in a dropout episode: a fault outline beyond its state word (dashed, as FAULT is). */
+.mech--episode {
+  outline: 1px dashed var(--warn);
+  outline-offset: -1px;
+}
+.mech__nums b.hot {
+  color: var(--warn);
+}
+.mech__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--accent-dim);
+}
+
+/* ---------- Imports (import-notices): header indicator, panel, finish notices ---------- */
+/* Narrow screens: a 12ch basis that grows (with the lake path) to 44ch, so long text gives way
+   (ellipsis) before the header wraps, as the lake path does. */
+.import-slot {
+  display: flex;
+  justify-content: flex-end;
+  flex: 1 1 12ch;
+  min-width: 12ch;
+  max-width: 44ch;
+}
+/* Wide screens: the header stays on one line. The indicator sizes to its text (up to 44ch) and
+   keeps 26ch, room for the longest short warning label ("▲ Last import: problems"). The lake path gives way first (Setup shows the lake
+   folder), then the team name and the indicator, with ellipses; the tabs never shrink.
+   Below 1800px the lake path would be a stub ("lak…"), so it's hidden. */
+@media (min-width: 1200px) {
+  .app-header {
+    flex-wrap: nowrap;
+  }
+  .app-header > .tabs,
+  .app-header > .btn {
+    flex-shrink: 0;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .import-slot {
+    flex: 0 1 auto;
+    min-width: 26ch;
+  }
+  .lake-path {
+    min-width: 0;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1799px) {
+  .lake-path {
+    display: none;
+  }
+}
+.import-indicator {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--hit-sm);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.import-indicator:hover,
+.import-indicator[aria-expanded="true"] {
+  border-color: var(--line-strong);
+  color: var(--accent);
+}
+.import-indicator:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+.import-indicator[data-state="busy"] {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+.import-indicator[data-state="busy"]::before {
+  content: "◐ ";
+}
+.import-indicator[data-state="warning"] {
+  color: var(--accent-hi);
+  border-color: var(--accent-hi);
+}
+.import-indicator[data-state="warning"]::before {
+  content: "▲ ";
+}
+.import-indicator[data-state="problem"] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.import-indicator[data-state="problem"]::before {
+  content: "✕ ";
+}
+.import-indicator[data-state="idle"]::before {
+  content: "● ";
+}
+.import-panel {
+  position: fixed;
+  top: calc(var(--sp-16) + var(--sp-2));
+  right: var(--sp-4);
+  z-index: 40;
+  width: min(44rem, calc(100vw - 2 * var(--sp-4)));
+  max-height: calc(100vh - var(--sp-16) - var(--sp-8));
+  overflow-y: auto;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--glow-panel);
+  font-size: var(--fs-sm);
+}
+.import-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
+}
+.import-warning,
+.import-item {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.import-warning[data-level="problem"] {
+  border-color: var(--warn);
+}
+.import-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.import-problem {
+  color: var(--accent-hi);
+  overflow-wrap: anywhere;
+}
+.import-notify {
+  margin-top: var(--sp-3);
+}
+.import-notices {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(30rem, calc(100vw - 2 * var(--sp-4)));
+}
+.import-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--glow-panel);
+  font-size: var(--fs-sm);
+}
+.import-notice[data-level="warn"] {
+  border-color: var(--accent-hi);
+}
+.import-notice[data-level="fault"] {
+  border-color: var(--warn);
+}
+.import-notice__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.import-notice__body p {
+  margin: 0;
+}
+.badge--new {
+  color: var(--accent-hi);
+  border-color: var(--accent-hi);
+}
+.replay-rebuilt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+@media (max-width: 900px) {
+  .import-slot {
+    max-width: 100%;
+  }
+}
+
+/* ---------- Imports view (import-status) ---------- */
+.imports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.imports-audit,
+.imports-activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.audit-event {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+}
+.audit-event__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.audit-schedule,
+.audit-warning {
+  margin: var(--sp-2) 0 0;
+  overflow-wrap: anywhere;
+}
+/* The header's sr-only labels are absolutely positioned: keep them inside the scrolling wrap. */
+.audit-event .table-wrap {
+  position: relative;
+}
+.table.audit-table td {
+  vertical-align: top;
+}
+.audit-row--missing .audit-label {
+  color: var(--accent-hi);
+}
+.audit-actions {
+  white-space: nowrap;
+}
+.audit-table .audit-detail td {
+  background: var(--surface-raised);
+}
+.audit-checks,
+.import-steps,
+.import-files {
+  margin: 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+.audit-command {
+  user-select: all;
+}
+.imports-group summary {
+  cursor: pointer;
+}
+.imports-group ul {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+  overflow-wrap: anywhere;
+}
+.imports-activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.imports-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.imports-item[data-outcome="problems"],
+.imports-item[data-outcome="stopped"],
+.imports-item[data-outcome="interrupted"] {
+  border-color: var(--accent-hi);
+}
+.imports-item[data-outcome="failed"] {
+  border-color: var(--warn);
+}
+.imports-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.import-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+.import-details-link {
+  font-size: var(--fs-micro);
+}
+
+/* ---------- Import details in Replay (import-status) ---------- */
+.import-details {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.import-details__files,
+.import-details__checks {
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }

@@ -60,6 +60,35 @@ jobs:
       - run: poetry install --no-interaction
       - run: poetry run pytest tests/test_docs.py
 
+  docs-site:
+    # The docs site builds strictly on every change, whatever paths changed (ADR-0019). Media
+    # are placeholders here; the deploy captures the real ones. The strict build doesn't check
+    # images, so check-site does.
+    name: docs-site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pipx install poetry
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: poetry
+      - run: poetry install --no-interaction --only docs --no-root
+      - name: Placeholder media
+        run: poetry run python tools/docs-media.py placeholders
+      - name: The diagram renderer, by checksum
+        run: poetry run python tools/docs-media.py vendor
+      - name: Strict build
+        run: poetry run zensical build --strict --clean
+      - name: Every image and video a page shows is in the site
+        run: poetry run python tools/docs-media.py check-site site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: site/
+          retention-days: 7
+
   lint-test:
     name: lint-test (py${{ matrix.python }})
     needs: changes
@@ -69,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12"]
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: pipx install poetry
@@ -134,8 +163,9 @@ jobs:
       - run: poetry run pytest -m "not corpus and not browser and not perf"
 
   clean-install:
-    # The built wheel in an empty venv, with no configuration: what `pipx install` gives a team.
-    name: clean install (${{ matrix.os }})
+    # The built wheel in an empty venv, with no configuration: what `uv tool install` gives a
+    # team. Lowest supported, documented default and highest Python on each OS.
+    name: clean install (${{ matrix.os }}, py${{ matrix.python }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
@@ -144,6 +174,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.13", "3.14"]
     defaults:
       run:
         shell: bash
@@ -152,7 +183,7 @@ jobs:
       - run: pipx install poetry
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - run: poetry build -f wheel -o "$RUNNER_TEMP/dist"
       - name: Install into a clean venv
         run: |
@@ -228,7 +259,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: poetry
-      - run: poetry install --no-interaction
+      - run: poetry install --no-interaction --with docs  # docs-media capture tests need Pillow and imageio-ffmpeg
       - run: poetry run playwright install --with-deps chromium
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -243,9 +274,10 @@ jobs:
 
   perf:
     name: perf (budgets, non-blocking)
-    # Not on pull requests: perf is non-blocking, so it only needs to run once a change lands.
+    # On every code change, pull requests included, so a missed budget shows on the PR that caused
+    # it (#173). Still non-blocking: continue-on-error, and ci-ok doesn't need it.
     needs: changes
-    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
@@ -276,7 +308,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, docs, lint-test, corpus, browser, clean-install]
+    needs: [changes, docs, docs-site, lint-test, corpus, browser, clean-install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

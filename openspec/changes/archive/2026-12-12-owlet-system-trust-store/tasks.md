@@ -1,0 +1,25 @@
+## 1. Dependency
+
+- [x] 1.1 Add `truststore (>=0.10,<1)` to `[project] dependencies` in `pyproject.toml` and run `poetry lock` (design §1). Verify that `PYENV_VERSION=flashpoint poetry install` succeeds and that `PYENV_VERSION=flashpoint poetry run python -c "import truststore; print(truststore.__version__)"` prints a 0.10+ version.
+
+## 2. Tests first
+
+- [x] 2.1 In `tests/readers/test_hoot.py`, add a test for "Python with no CA bundle of its own": replace `urllib.request.urlopen` as seen from `flashpoint.readers.hoot` with a fake that records its `context` argument and serves the fake owlet bytes. Assert that `binary_for(19)` succeeds and that the recorded context is a `truststore.SSLContext` (design §4). Verify it fails on the current code with `PYENV_VERSION=flashpoint poetry run pytest tests/readers/test_hoot.py -k trust`.
+- [x] 2.2 In `tests/readers/test_hoot.py`, add a test for "Certificate can't be verified": the fake `urlopen` raises `URLError(ssl.SSLCertVerificationError(1, "certificate verify failed"))` for an `https://redist.example/owlet` URL. Assert a `HootError` with reason `owlet-download-failed`, a message containing `couldn't verify the HTTPS certificate for redist.example`, the troubleshooting `docs_url`, and not `CERTIFICATE_VERIFY_FAILED` or `certificate verify failed`, and no files (no `.part` either) in the cache folder. Add a second case: a plain `URLError("no route")` keeps today's `<url>: <exc>` detail. Verify both fail (the first) or pass unchanged (the second) on the current code.
+- [x] 2.3 In `tests/setup/test_fixes.py`, add a test for "Setup view fix explains a certificate failure": `fix_owlet` with a registry whose `binary_for(..., download=True)` raises the certificate `HootError` raises `FixError` whose text contains `couldn't verify the HTTPS certificate`. Verify with `PYENV_VERSION=flashpoint poetry run pytest tests/setup/test_fixes.py -k certificate` (this may already pass, since `fix_owlet` passes `str(exc)` through; keep it as a guard).
+
+## 3. Download with the OS trust store
+
+- [x] 3.1 In `src/flashpoint/readers/hoot.py` `OwletRegistry._download`, build `truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)` per call and pass it as `context=` to `urlopen` (design §1). Verify the 2.1 test passes and the existing registry tests (`file://` manifest) still pass: `PYENV_VERSION=flashpoint poetry run pytest tests/readers/test_hoot.py`.
+- [x] 3.2 Add `"troubleshooting": Page("troubleshooting", "Troubleshooting")` to `PAGES` in `src/flashpoint/docs_links.py`. In `_download`, when the exception or its `reason` is an `ssl.SSLCertVerificationError`, raise `HootError("owlet-download-failed", ...)` with the plain sentence from design §2, using `urlsplit(url).hostname` and `docs_url("troubleshooting", "python-cant-verify-ctres-https-certificate")`, after removing the `.part` file. Verify the 2.2 and 2.3 tests pass.
+- [x] 3.3 Run `PYENV_VERSION=flashpoint poetry run pytest tests/readers tests/setup tests/test_ingest.py`, `poetry run ruff check .` and `poetry run mypy`. Verify all pass. (`tests/test_docs_links.py` fails until 4.1 adds the heading.)
+
+## 4. Docs
+
+- [x] 4.1 In `docs/guide/troubleshooting.md`, under "Install and first run" after "A proxy or firewall blocks the owlet download", add `### Python can't verify CTRE's HTTPS certificate` in the page's What you see / Message / Why / Fix form. Message: `failed      <file>: owlet-download-failed: couldn't verify the HTTPS certificate for <host>, so owlet wasn't downloaded; see <link> (attempt <n>, will retry)`. Why: Flashpoint checks CTRE's certificate against the computer's trusted certificates, and a network that inspects HTTPS traffic (common on school networks) puts its own certificate in the way. Fix: ingest on another network once (owlet stays cached); install offline; ask IT to add the network's certificate to the computer's trusted certificates. Add a note for MacPorts (`sudo port install curl-ca-bundle`) and python.org (`Install Certificates.command`) Pythons, for other tools on the same machine. Verify with `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs_troubleshooting.py tests/test_docs_links.py tests/test_docs.py`.
+- [x] 4.2 In `docs/rewrite/06-roadmap.md` § P1, add to the "owlet registry" bullet that the download trusts the OS certificate store (`owlet-system-trust-store`, #160). Verify `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs_links.py` passes.
+
+## 5. Check
+
+- [x] 5.1 Run `env -u NODE_OPTIONS openspec validate owlet-system-trust-store --strict` and the full suite (`PYENV_VERSION=flashpoint poetry run pytest`, then `-m browser`). Verify both pass.
+- [ ] 5.2 [HUMAN] On the Mac with MacPorts Python 3.13 and no `curl-ca-bundle` port (the machine from #160), install this branch (`pipx install --force git+https://github.com/IgniteRobotics/flashpoint@feature/160-owlet-system-trust-store`), clear `~/.cache/flashpoint/owlet/`, and ingest a folder with a hoot. Verify owlet downloads and the hoot ends `success`. Then check `doctor` shows owlet as downloaded. Record the result on #160.

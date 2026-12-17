@@ -39,9 +39,11 @@ A report command SHALL compute per-match Replay data from the lake's derived lay
 ### Requirement: Served and static modes
 The app SHALL run in two modes:
 - **served:** one command serves every view from a local lake over HTTP, bound to the local machine by default, with an option to share it on the pit network;
-- **static:** an export command writes the Replay view and its data to a folder that opens by double-clicking its index page, with no server and no network.
+- **static:** an export command writes the Replay, History and Anomalies views and their data to a folder that opens by double-clicking its index page, with no server and no network.
 
-Views that need the lake's query service (such as History) SHALL be absent from the navigation in static mode.
+Views that need a live server or robot (Setup and Live CAN) SHALL be absent from the navigation in static mode.
+
+A static export SHALL NOT contain the lake's folder path or any other absolute path from the machine that made it, in its data files or on any page it shows. Served mode SHALL keep showing the lake's folder path. Exporting again into the same folder SHALL leave no lake path from an earlier export behind.
 
 #### Scenario: Served
 - **WHEN** the serve command is started on a corpus lake
@@ -49,7 +51,15 @@ Views that need the lake's query service (such as History) SHALL be absent from 
 
 #### Scenario: Opened as a file
 - **WHEN** a static export is opened directly from disk with networking disabled
-- **THEN** the match list loads, a match's tracks render, and History is not in the navigation
+- **THEN** the match list loads, a match's tracks render, History and Anomalies are in the navigation, and Setup and Live CAN are not
+
+#### Scenario: Export holds no lake path
+- **WHEN** a static export of a synthetic lake with two matches is written, with and without raw files
+- **THEN** no file in the export contains the lake's folder path (History and Anomalies data included), the export's match index has no lake field, and the match list still loads from disk
+
+#### Scenario: Served mode keeps the lake path
+- **WHEN** the same lake is served after the export
+- **THEN** the header shows the lake's folder path, and the lake's own match index still records it
 
 #### Scenario: Served files stay inside the app
 - **WHEN** the server receives a request for a path outside the app, data, or raw-download locations (such as `/../ledger.sqlite`)
@@ -78,7 +88,7 @@ The Replay view SHALL show:
 - a **scrub cursor**, set by dragging or with the keyboard;
 - a **readout** listing every slot's current, temperature, and status at the cursor. With no cursor placed, it lists each slot's match maximum, hottest first.
 
-Missing data SHALL be shown as "not logged", never as zero. For a match without temperature (non-Pro hoots), the header SHALL say why.
+Missing data SHALL be shown as "not logged", never as zero. For missing temperature, the readout and header SHALL say why, per bus (see "Temperature on non-Pro hoots").
 
 #### Scenario: Hottest motor in two clicks
 - **WHEN** a user opens the app and picks `2026gacmp_qm7` from the match list
@@ -90,7 +100,7 @@ Missing data SHALL be shown as "not logged", never as zero. For a match without 
 
 #### Scenario: Temperature not available
 - **WHEN** a match's hoots are not Pro-licensed
-- **THEN** temperature tracks and readout cells read "not logged", and the header says the hoots carry no temperature
+- **THEN** temperature tracks and readout cells read "not logged (needs Phoenix Pro)", and the header says the hoots are not Pro-licensed
 
 ### Requirement: Rule-based event markers
 The system SHALL place markers on the Replay timeline from fixed, configurable rules, each with a level (WARN or FAULT), a source slot, `power`, or a bus, a time, and a one-line message:
@@ -415,11 +425,11 @@ After a cycle's derive succeeds, the acquire command SHALL build Replay data inc
 
 A build that fails, is stopped, or finds another build running SHALL stay owed: the next cycle SHALL run it, even when nothing new arrived, and it SHALL stay owed across a restart of the watch. A failed build SHALL NOT fail the cycle, block later cycles' pulls, ingest or derive, or be retried more than once per cycle. The watch status SHALL show "Replay build pending" while a build is owed, and the tail of the last failed build's output until a build succeeds.
 
-A running served app SHALL list a match built this way after the page is reloaded, without restarting the server.
+A running served app SHALL list a match built this way within 5 seconds of the build ending, without a page reload or a server restart (see `import-notices`, "Views refresh in place"). After a page reload it SHALL be listed as well.
 
 #### Scenario: New match reaches Replay
 - **WHEN** the watch is running beside `flashpoint serve`, and a cycle ingests and derives a new match
-- **THEN** the same cycle builds that match's Replay data, and after a page reload Replay lists the match and opens it
+- **THEN** the same cycle builds that match's Replay data, and an open Replay lists the match within 5 seconds of the build ending, without a reload, and opens it
 
 #### Scenario: Only changed matches are rebuilt
 - **WHEN** a cycle derives one new match in a lake whose other matches are already built
@@ -488,3 +498,93 @@ When another build holds the lake's Replay lock, the command SHALL print that a 
 #### Scenario: Build already running
 - **WHEN** `flashpoint ingest` ingests a new match while another Replay build holds the lock
 - **THEN** the ingest output says a build is already running and tells the user to run `flashpoint report` after it, and the exit code is the ingest's own
+
+### Requirement: Failed derive after a manual ingest
+When the derive that `flashpoint ingest` or `flashpoint rebuild` runs afterwards fails (it exits non-zero for any reason, including a crash in detection or a configuration error), the command SHALL print, after derive's own output, that derive failed and Replay data was not built. The message SHALL name `flashpoint derive --report` as the command to run once the cause is fixed. The command SHALL then exit non-zero, even when every file in the run was ingested. No Replay build SHALL run after a failed derive.
+
+The ingest summary line and the per-file results SHALL be printed as before, and the files ingested in the run SHALL stay ingested. A failed Replay build after a successful derive SHALL keep the rule in "Replay data rebuilt after a manual ingest": its error is printed and the exit code is the ingest's own.
+
+#### Scenario: Derive fails on a bad robot configuration
+- **WHEN** `flashpoint ingest` ingests a new match while a robot configuration file is invalid, so derive exits with a configuration error
+- **THEN** the output shows the summary with the files ingested, then derive's configuration error, then a line saying derive failed, Replay data was not built, and to run `flashpoint derive --report`; no Replay build runs; and the command exits non-zero
+
+#### Scenario: Retry after the fix
+- **WHEN** the robot configuration from the previous scenario is fixed and `flashpoint derive --report` runs
+- **THEN** derive succeeds, Replay data is built for the match, and the command exits 0
+
+#### Scenario: Ingesting the same files again
+- **WHEN** after the failed derive, `flashpoint ingest` runs again on the same files without fixing anything
+- **THEN** every file is reported as `skipped`, derive does not run, and the command exits 0
+
+#### Scenario: Quarantined file and failed derive together
+- **WHEN** a run quarantines one file, ingests another, and derive then fails
+- **THEN** the output reports both the quarantined file and the failed derive, and the command exits non-zero
+
+#### Scenario: Rebuild reports a failed derive
+- **WHEN** `flashpoint rebuild` re-ingests the lake and derive then fails
+- **THEN** the output says derive failed and Replay data was not built, and the command exits non-zero
+
+#### Scenario: Derive skipped by option
+- **WHEN** `flashpoint ingest --no-derive` ingests new files
+- **THEN** no derive runs, no derive failure is reported, and the exit code is the ingest's own
+
+### Requirement: Temperature on non-Pro hoots
+Replay SHALL decide the reason for missing temperature per bus, from each hoot's Pro flag. On a bus whose hoots are not Pro-licensed, the temperature track and readout cell of every slot that reports temperature SHALL read "not logged (needs Phoenix Pro)". A slot whose device model has no temperature that Flashpoint tracks (such as a CANcoder or a Pigeon 2) SHALL read "temperature not tracked". Neither SHALL be drawn as zero or counted as hottest. The header SHALL name each bus without temperature, and say that temperature needs a Phoenix Pro-licensed device on that bus. When every bus has temperature, the header SHALL say nothing about it. With no cursor placed, the readout SHALL rank slots with temperature first, hottest first, then the rest by current.
+
+#### Scenario: Whole match non-Pro
+- **WHEN** a synthetic match's rio and CANivore hoots are both not Pro-licensed
+- **THEN** every motor slot's temperature reads "not logged (needs Phoenix Pro)", the default hottest-slot track shows the same text and no line, and the header names both buses
+
+#### Scenario: Mixed Pro and non-Pro buses
+- **WHEN** a synthetic match has a Pro-licensed CANivore hoot with temperature and a non-Pro rio hoot without it
+- **THEN** CANivore slots show their temperatures, rio motor slots read "not logged (needs Phoenix Pro)", the hottest-slot track picks the hottest CANivore slot, and the header names only the rio bus
+
+#### Scenario: Sensors without temperature on a Pro match
+- **WHEN** corpus `2026-gacmp-q7` is opened in Replay
+- **THEN** the gyro and CANcoder readout cells read "temperature not tracked", and the header says nothing about missing temperature
+
+#### Scenario: Non-Pro build succeeds
+- **WHEN** Replay data is built for a synthetic lake whose hoots carry no temperature
+- **THEN** the build succeeds within its budget, and no temperature marker is produced
+
+### Requirement: Static History and Anomalies
+A static export SHALL include History and Anomalies for the matches it exports, as a snapshot of the lake when the export ran. Both views SHALL show what served mode shows for the same lake and the same filters: History's trend lines, device table, tiles and competition boundaries, and the Anomalies queue, counts, sensitivity levels, grouping and detail with its evidence. Every History and shared filter SHALL work offline.
+
+These served-mode features SHALL be absent from a static export:
+- triage actions (the view is read-only, as "Guarded triage writes" requires);
+- "Open in AdvantageScope";
+- windowed detail.
+
+Both view headers SHALL say they are a snapshot and give the date the export ran.
+
+The History and Anomalies data in a static export of one season SHALL be at most 5 MB uncompressed. The season used to check this is the synthetic one: 60 matches × 3 phases × 23 slots, with 50 anomalies.
+
+A quarantined or incomplete file SHALL be left out of static History and Anomalies exactly as served mode leaves it out. A lake on which detection has never run SHALL export, and its static Anomalies SHALL say that detection hasn't run.
+
+#### Scenario: Same answer as served
+- **WHEN** a lake built from corpus `2026-gacmp-q7` and `2026-gacmp-e10` is exported static and also served, and the same set of filter combinations is applied in each (every metric; each value of each filter alone; and a season with an event)
+- **THEN** History's trend points, device rows and tiles, and the Anomalies queue and counts at each sensitivity, are equal in the two modes
+
+#### Scenario: Static History offline
+- **WHEN** a static export is opened from disk with networking disabled, and the user picks a unit in History and filters to one event
+- **THEN** the unit's line and right rail show, the table narrows to that event, and no request leaves the page
+
+#### Scenario: Static Anomalies is read-only
+- **WHEN** a static export is opened from disk, and an anomaly is selected
+- **THEN** its detail and evidence show, no triage action is offered, and the header gives the snapshot date
+
+#### Scenario: Static drill-through
+- **WHEN** the user follows an anomaly's evidence link to History, and then a History point to Replay, in a static export
+- **THEN** each view opens at the linked unit and match, from disk
+
+#### Scenario: Season under budget
+- **WHEN** the synthetic season is exported static
+- **THEN** its History and Anomalies data total at most 5 MB uncompressed
+
+#### Scenario: Detection never ran
+- **WHEN** a lake with gold data, on which detection has never run, is exported static
+- **THEN** the export succeeds, History works, and Anomalies says detection hasn't run
+
+#### Scenario: Quarantined file left out
+- **WHEN** a lake holding the corpus's empty hoot (quarantined) and Q7 is exported static
+- **THEN** History and Anomalies show the same units and matches as served mode on that lake, and the quarantined file is in neither

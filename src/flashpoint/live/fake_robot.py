@@ -243,16 +243,38 @@ class _Totals:
         self.bus_errors = dict.fromkeys(self.bus_errors, 0)
 
 
+# The shake scenario's episode devices (live-can-dropout-episodes design D-j).
+SHAKE_INTERMITTENT = ("DriveTrain", "TalonFX-21")
+SHAKE_SUSTAINED = ("DriveTrain", "TalonFX-11")
+
+
 def _shake(devices: Mapping[str, Sequence[str]], rng: random.Random) -> Iterator[list[Step]]:
-    """Disabled; one device at a time drops out, as a loose harness would."""
+    """Disabled; one device at a time drops out, as a loose harness would. Between the lone
+    dropouts, one device drops out three times about two steps apart (an intermittent episode),
+    and another drops out in every step for twelve steps, longer for the second six (an episode
+    that becomes sustained at a 0.5 s period)."""
     totals = _Totals(devices)
+    episodic = {SHAKE_INTERMITTENT, SHAKE_SUSTAINED}
+    others = [(b, d) for b, names in devices.items() for d in names if (b, d) not in episodic]
+
+    def lone(times: int) -> Iterator[list[Step]]:
+        for _ in range(times):
+            bus, device = rng.choice(others)
+            yield [totals.dropout(bus, device, rng.randint(1, 5), rng.uniform(20, 200))]
+            yield []
+            yield []
+
     yield [SetEnabled(False)]
     while True:
-        bus = rng.choice(list(devices))
-        device = rng.choice(list(devices[bus]))
-        yield [totals.dropout(bus, device, rng.randint(1, 5), rng.uniform(20, 200))]
-        yield []
-        yield []
+        yield from lone(4)
+        for i in range(3):
+            if i:
+                yield []
+            yield [totals.dropout(*SHAKE_INTERMITTENT, 1, rng.uniform(50, 120))]
+        yield from lone(4)  # the intermittent episode ends a quiet window later
+        for i in range(12):
+            age = rng.uniform(80, 150) if i < 6 else rng.uniform(300, 500)
+            yield [totals.dropout(*SHAKE_SUSTAINED, 1, age)]
 
 
 def _drive(devices: Mapping[str, Sequence[str]], rng: random.Random) -> Iterator[list[Step]]:

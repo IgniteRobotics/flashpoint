@@ -188,13 +188,16 @@ def test_api_views_in_nav_only_when_served(page: Any, replay_site: dict[str, Any
         "HISTORY",
         "ANOMALIES",
         "0",
+        "IMPORTS",
         "SETUP",
         "LIVE",
         "CAN",
     ]
-    # Spec live-can-health "Static export": no Live CAN in a static export's navigation.
+    # Spec match-reports "Opened as a file": History and Anomalies are in a static export's
+    # navigation; Setup and Live CAN (live-can-health "Static export") are not.
     _open(page, replay_site["static"])
-    assert page.inner_text("nav.tabs").split() == ["REPLAY"]
+    page.wait_for_selector("[data-badge='anomalies']:not([hidden])")
+    assert page.inner_text("nav.tabs").split() == ["REPLAY", "HISTORY", "ANOMALIES", "0"]
 
 
 # --- FP.track: x range, shift-drag select, ctrl+wheel zoom (spec: Timeline zoom) ------------
@@ -991,6 +994,74 @@ def history_site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     server = _serve(season.lake, season.robots)
     yield f"http://127.0.0.1:{server.server_address[1]}/"
     _stop(server)
+
+
+# --- static History (spec: match-reports "Static History and Anomalies") --------------------
+
+
+@pytest.fixture(scope="module")
+def static_history(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The synthetic season (two events, a unit moved between robots) exported static."""
+    from tests.report.test_export import _index_season
+
+    root = tmp_path_factory.mktemp("static-history")
+    season = build_season(root / "lake")
+    _index_season(season.lake, season.match_keys)
+    export_static(season.lake, root / "export", include_raw=False)
+    return (root / "export" / "index.html").as_uri()
+
+
+def test_static_history_offline(page: Any, static_history: str) -> None:
+    page.context.set_offline(True)
+    watch = _open(page, static_history, "#view=history&season=all&event=all&robot=all")
+    page.wait_for_selector("#rows tr")
+    assert page.locator("#snapshot").inner_text().startswith("snapshot · ")
+    requests: list[str] = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.click("button.dev-btn[data-unit='ctre:MOVER']")
+    page.wait_for_selector("#device .lifeline__item")
+    page.select_option("#f-event", "2026gadal")
+    page.wait_for_function(
+        "() => FP.historyChart() && FP.historyChart().matches.length === 30"
+        " && FP.historyChart().matches.every(k => k.startsWith('2026gadal'))"
+    )
+    assert "ctre:MOVER" in page.evaluate("() => FP.historyChart()")["series"]
+    assert "unit=ctre%3AMOVER" in page.url and "event=2026gadal" in page.url
+    assert page.locator("#device .lifeline__item").count() == 3
+    assert all(r.startswith("file:") for r in requests), requests
+    assert watch.clean(), watch
+
+
+def test_static_season_scale_refresh(page: Any, tmp_path: Path) -> None:
+    """lifetime-trends "Static season-scale refresh": under 2 s, the same rows as served."""
+    import time
+
+    from tests.report.test_export import _index_season
+
+    season = build_season(tmp_path / "lake")
+    _index_season(season.lake, season.match_keys)
+    export_static(season.lake, tmp_path / "export", include_raw=False)
+    rows = "() => [...document.querySelectorAll('button.dev-btn')].map(b => b.dataset.unit)"
+    shown = {}
+    server = _serve(season.lake, season.robots)
+    try:
+        for name, url in (("static", (tmp_path / "export" / "index.html").as_uri()),
+                          ("served", f"http://127.0.0.1:{server.server_address[1]}/")):  # fmt: skip
+            watch = _open(page, url, "#view=history&season=all&event=all&robot=all")
+            page.wait_for_selector("#rows tr")
+            started = time.perf_counter()
+            page.select_option("#f-subsystem", "intake")
+            page.wait_for_function("() => location.hash.includes('subsystem=intake')")
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('button.dev-btn')].length < 20"
+            )
+            elapsed = time.perf_counter() - started
+            shown[name] = page.evaluate(rows)
+            assert elapsed < 2.0, (name, elapsed)
+            assert watch.clean(), watch
+    finally:
+        _stop(server)
+    assert shown["static"] == shown["served"] and shown["static"]
 
 
 def test_history_filters_and_tiles(page: Any, history_site: str) -> None:

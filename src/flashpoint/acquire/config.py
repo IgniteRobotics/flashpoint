@@ -1,13 +1,28 @@
 """Acquisition settings: `<config_root>/acquire.toml` with CLI overrides on top."""
 
+import os
 import tomllib
 from pathlib import Path
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 CONFIG_FILE = "acquire.toml"
+# Robot pull and service mode are beta until the live-robot checks (P3 11.1, 11.3) pass
+# (log-acquisition). Set ROBOT_PULL_MATURITY to None to remove the label everywhere.
+ROBOT_PULL_MATURITY: str | None = "beta"
+ROBOT_PULL_LABEL = "beta, tested on one robot"
+
+
+def robot_pull_label() -> str | None:
+    """The maturity label for robot pull and service mode, or None once they are checked."""
+    return ROBOT_PULL_LABEL if ROBOT_PULL_MATURITY == "beta" else None
+
+
 USB_HOST = "172.22.11.2"
+# The Blue Alliance read key from the environment wins over `tba_key` (import-status).
+TBA_KEY_ENV = "FLASHPOINT_TBA_KEY"
+NonEmptyStr = Annotated[str, StringConstraints(strict=True, min_length=1)]
 
 
 def team_hosts(team: int) -> list[str]:
@@ -41,7 +56,15 @@ class AcquireConfig(BaseModel):
     settle_s: int = 5
     low_space_mb: int = 100
     removable_media: bool = True
+    # Removable volumes never scanned, by label or volume ID (acquire-volume-exclusions).
+    exclude_volumes: list[NonEmptyStr] = []
     backup: BackupConfig = BackupConfig()
+    # Read by derive to fetch the team's qualification schedule; never shown (import-status).
+    tba_key: NonEmptyStr | None = Field(default=None, repr=False)
+
+    def tba_read_key(self) -> str | None:
+        """The Blue Alliance read key: $FLASHPOINT_TBA_KEY, then `tba_key`, else None."""
+        return os.environ.get(TBA_KEY_ENV) or self.tba_key
 
     def robot_hosts(self) -> list[str]:
         """Configured hosts, else the team's addresses, else none (acquire refuses)."""

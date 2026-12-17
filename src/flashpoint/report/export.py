@@ -1,9 +1,11 @@
-"""`flashpoint report --static OUT`: Replay as a folder that opens from file:// (no server).
+"""`flashpoint report --static OUT`: Replay, History and Anomalies as a folder that opens from
+file:// (no server; ADR-0006, ADR-0020).
 
-OUT/index.html, OUT/theme.css (the team's palette), OUT/static/ (the shell and Replay, without
-views that need the query API; `mode.js` carries the team's name),
-OUT/data/ (the built match data, plus `anomalies-snapshot.js`: the open anomalies flagged in the
-exported matches, read-only, with the time it was taken), and OUT/raw/ (each match's raw logs,
+OUT/index.html, OUT/theme.css (the team's palette), OUT/static/ (the shell and the views, without
+those that need a live server or robot; `mode.js` carries the team's name),
+OUT/data/ (the built match data; `anomalies-snapshot.js`: the open anomalies flagged in the
+exported matches, for Replay's badges; `history.js` and `anomalies.js`: the History and
+Anomalies snapshot that `static-api.js` answers from), and OUT/raw/ (each match's raw logs,
 hard-linked when on the same filesystem, copied otherwise; left out with --no-raw).
 """
 
@@ -18,13 +20,19 @@ from typing import Any
 from flashpoint.config import config_root
 from flashpoint.lake.paths import LakePaths
 from flashpoint.lake.raw import raw_path
+from flashpoint.report.build import to_script
 from flashpoint.report.paths import data_dir
+from flashpoint.report.settings import ReportConfigError, load_report_config
+from flashpoint.report.static_data import anomalies_data, history_data, today
+from flashpoint.semantics.robot_config import ConfigError, load_robots
 from flashpoint.web.branding import THEME_CSS, load_branding, mode_js
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "web" / "static"
 MARKER = ".flashpoint-export"
 NEEDS_API = "data-needs-api"  # index.html marks the <script> of each view that needs the API
 SNAPSHOT = "anomalies-snapshot.js"
+HISTORY_DATA = "history.js"
+ANOMALIES_DATA = "anomalies.js"
 SNAPSHOT_FIELDS = ("id", "subject", "robot", "slot_id", "method", "metric", "title", "severity",
                    "sensitivity")  # fmt: skip
 
@@ -84,6 +92,33 @@ def _static(out: Path, static_dir: Path, include_raw: bool, config_dir: Path) ->
     (out / "static" / "mode.js").write_text(mode_js(mode), encoding="utf-8")
 
 
+def _static_views(lake: LakePaths, out: Path, keys: set[str], config_dir: Path,
+                  exported_on: str) -> None:  # fmt: skip
+    """`data/history.js` and `data/anomalies.js` (ADR-0020), from the queries served mode uses."""
+    from flashpoint.views.anomalies import AnomalyQueries
+    from flashpoint.views.queries import HistoryQueries
+
+    robots_dir = config_dir / "robots"
+    try:
+        robots = load_robots(robots_dir) if robots_dir.is_dir() else []
+        report = load_report_config(config_dir)
+    except (ConfigError, ReportConfigError) as exc:
+        raise ExportError(f"configuration error: {exc}") from exc
+    anomalies = AnomalyQueries(lake, config_dir)
+    queries = HistoryQueries(lake, robots, report, anomalies)
+    try:
+        queries.materialize()
+        history = history_data(queries, keys, exported_on)
+    finally:
+        queries.close()
+    (out / "data" / HISTORY_DATA).write_text(
+        to_script("FP.staticHistory", history), encoding="utf-8"
+    )
+    (out / "data" / ANOMALIES_DATA).write_text(
+        to_script("FP.staticAnomalies", anomalies_data(anomalies, exported_on)), encoding="utf-8"
+    )
+
+
 def _link_or_copy(source: Path, target: Path) -> bool:
     """Hard link when possible (same filesystem); returns True if linked."""
     try:
@@ -122,7 +157,13 @@ def export_static(
     _static(out, static_dir, include_raw, config_dir)
     shutil.copytree(built, out / "data", ignore=shutil.ignore_patterns(".*"))
     index = _payload(built / "matches.js")
-    snapshot = anomaly_snapshot(lake, {e["key"] for e in index["matches"]}, config_dir)
+    # The lake's folder path stays in the lake's own index (served mode shows it); not exported.
+    exported_on = today()
+    exported = {**{k: v for k, v in index.items() if k != "lake"}, "exported": exported_on}
+    (out / "data" / "matches.js").write_text(to_script("FP.index", exported), encoding="utf-8")
+    keys = {e["key"] for e in index["matches"]}
+    _static_views(lake, out, keys, config_dir, exported_on)
+    snapshot = anomaly_snapshot(lake, keys, config_dir)
     (out / "data" / SNAPSHOT).write_text(
         "FP.anomalySnapshot = " + json.dumps(snapshot).replace("</", "<\\/") + ";\n",
         encoding="utf-8",

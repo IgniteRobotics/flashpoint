@@ -20,18 +20,26 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import Any, Self, TextIO
+from typing import Any, Self, TextIO, TypeVar
 
 from flashpoint.acquire import volumes
 from flashpoint.acquire.backup import BackupSchedule, last_ok
 from flashpoint.acquire.config import AcquireConfig
-from flashpoint.acquire.cycle import REPORT_LOCKED, Connect, CycleResult, SourceStatus, run_cycle
+from flashpoint.acquire.cycle import (
+    REPORT_LOCKED,
+    Connect,
+    CycleResult,
+    InboxOutcome,
+    SourceStatus,
+    run_cycle,
+)
 from flashpoint.acquire.pulls import BUSY_TIMEOUT_MS, PullLedger
-from flashpoint.acquire.removable import RemovableMedia
+from flashpoint.acquire.removable import SKIP_REASON_TEXT, RemovableMedia
 from flashpoint.acquire.robot import RobotClient
-from flashpoint.acquire.transfer import sweep_parts
+from flashpoint.acquire.transfer import TransferStatus, sweep_parts
 from flashpoint.lake.paths import LakePaths
 
 log = logging.getLogger(__name__)
@@ -45,6 +53,7 @@ DERIVE_ERROR_CHARS = 2000
 _WINDOWS_LOCK_OFFSET = 1 << 20  # lock a byte past the holder text so others can still read it
 
 Cycle = Callable[..., CycleResult]
+_Status = TypeVar("_Status", bound=StrEnum)
 
 
 def _connect(config: AcquireConfig) -> RobotClient | None:
@@ -274,6 +283,10 @@ class StatusTracker:
                 }
                 for s in result.sources
             ],
+            "skipped_volumes": [
+                {"id": v.volume.id, "label": v.volume.label, "reason": v.reason.value}
+                for v in result.skipped_volumes
+            ],
             "warnings": self._low_space
             + [{"kind": "size-verified", "host": h} for h in result.size_verified_hosts],
             "failed_files": [
@@ -356,6 +369,12 @@ def _source_name(kind: str, name: str | None) -> str:
     return f"{kind} {name}" if name else kind
 
 
+def _skipped_line(label: str | None, volume_id: str | None, reason: str) -> str:
+    """`volume DataVault: not scanned (holds the lake)`, for the dry run and `doctor`."""
+    text = {r.value: t for r, t in SKIP_REASON_TEXT.items()}.get(reason, reason)
+    return f"{_source_name('volume', label or volume_id)}: not scanned ({text})"
+
+
 class StatusFormatError(ValueError):
     """The status file is from another version or not in the expected shape."""
 
@@ -388,6 +407,10 @@ def describe_status(status: dict[str, Any]) -> list[str]:
         error = f" ({s['error']})" if s.get("error") else ""
         moved = ", ".join(f"{n} {k}" for k, n in sorted(_dict(s.get("transfers")).items()))
         lines.append(f"{name}: {s.get('status', '?')}{error}{f'; {moved}' if moved else ''}")
+    lines += [  # absent before acquire-volume-exclusions
+        _skipped_line(v.get("label"), v.get("id"), str(v.get("reason", "?")))
+        for v in _dicts(status.get("skipped_volumes", []))
+    ]
     for w in _dicts(status.get("warnings", [])):
         if w.get("kind") == "low-space":
             free = w.get("free_bytes", "?")
@@ -446,7 +469,9 @@ def run_acquire(
     stop = stop or threading.Event()
     with stop_on_signals(stop) if own_stop else contextlib.nullcontext():
         if dry_run:
-            return _dry_run(config, lake, stop, include_active, cycle, connect, detect, out)
+            return _dry_run(
+                config, lake, stop, include_active, cycle, connect, detect, out, config_root
+            )
         lock = AcquireLock(lake.meta / LOCK_FILE)
         try:
             lock.acquire()
@@ -477,7 +502,10 @@ def _loop(
 
     sweep_parts(lake.inbox)  # under the lock: no other acquire is writing one
     pulls = PullLedger(lake.ledger)
-    media = RemovableMedia.from_config(config, pulls, lake.inbox, sleep=sleep, detect=detect)
+    media = RemovableMedia.from_config(
+        config, pulls, lake.inbox, sleep=sleep, detect=detect, lake_root=lake.root,
+        config_root=config_root,
+    )  # fmt: skip
     tracker = StatusTracker(lake.status)
     derive_pending, report_pending = tracker.derive_pending, tracker.report_pending
     # Backup belongs to the watch; a one-shot acquire leaves it to `flashpoint backup`.
@@ -515,8 +543,8 @@ def _loop(
 
 
 def _log_summary(result: CycleResult) -> None:
-    moved = _count(t.status.value for s in result.sources for t in s.transfers)
-    inbox = _count(f.outcome.value for f in result.inbox)
+    moved = _counts(TransferStatus, (t.status for s in result.sources for t in s.transfers))
+    inbox = _counts(InboxOutcome, (f.outcome for f in result.inbox))
     sources = ", ".join(
         f"{_source_name(s.kind, s.label or s.id)} {s.status.value}" for s in result.sources
     )
@@ -529,6 +557,12 @@ def _log_summary(result: CycleResult) -> None:
     )
 
 
+def _counts(kinds: type[_Status], values: Iterable[_Status]) -> str:
+    """`<n> <status>` pairs joined by `, `, in the enum's definition order; "" when none."""
+    counts = _count(values)
+    return ", ".join(f"{counts[kind]} {kind}" for kind in kinds if kind in counts)
+
+
 def _dry_run(
     config: AcquireConfig,
     lake: LakePaths,
@@ -538,6 +572,7 @@ def _dry_run(
     connect: Connect,
     detect: Callable[[], list[volumes.Volume]],
     out: TextIO | None,
+    config_root: Path | None,
 ) -> int:
     """List what would be pulled; nothing under the lake is created or modified.
 
@@ -556,8 +591,9 @@ def _dry_run(
         pulls = PullLedger(copy)
         try:
             media = RemovableMedia.from_config(
-                config, pulls, lake.inbox, sleep=sleep, detect=detect
-            )
+                config, pulls, lake.inbox, sleep=sleep, detect=detect, lake_root=lake.root,
+                config_root=config_root,
+            )  # fmt: skip
             result = cycle(
                 config, lake, pulls, media, stop=stop, include_active=include_active,
                 dry_run=True, sleep=sleep, connect=connect,
@@ -572,6 +608,8 @@ def _dry_run(
         for planned in s.planned:
             print(f"  {planned.source}  {planned.path}  {planned.size} bytes", file=out)
             total += planned.size
+    for v in result.skipped_volumes:
+        print(_skipped_line(v.volume.label, v.volume.id, v.reason.value), file=out)
     count = sum(len(s.planned) for s in result.sources)
     print(f"dry run: {count} file(s), {total} bytes would be copied; nothing changed", file=out)
     if result.stopped:

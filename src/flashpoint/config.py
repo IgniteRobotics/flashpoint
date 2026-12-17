@@ -8,7 +8,9 @@ from pathlib import Path
 PIPELINE_VERSION = 2  # v2: health profile adds DriveState/Pose, RotorVelocity, motor constants
 # Bump whenever silver or gold output changes; `flashpoint derive` recomputes every session
 # (bronze is untouched, so no re-ingest).
-DERIVE_VERSION = 5  # v5: supply path resistance; v4: gold/can_*; v3: silver/signals; v2: usage
+# v7: gold temp_status, can_health frame_rate_hz, hoot-filename identity; v6: silver device_enable;
+# v5: supply path resistance; v4: gold/can_*; v3: silver/signals; v2: usage
+DERIVE_VERSION = 7
 # CAN-health gaps shorter than this are counted in gold but not kept as events, so no marker
 # threshold may be lower.
 CAN_EVENT_FLOOR_S = 0.1
@@ -19,7 +21,17 @@ CACHE_ENV = "FLASHPOINT_CACHE"
 
 def lake_root(explicit: Path | None) -> Path:
     """Lake root: explicit argument, then $FLASHPOINT_LAKE, then `lake` in acquire.toml, then
-    ~/flashpoint-lake. An unreadable acquire.toml is skipped here; `doctor` reports it."""
+    ~/flashpoint-lake. An unreadable acquire.toml is skipped here; `doctor` reports it.
+
+    Always absolute: `~` is expanded and a relative path, from any source, is taken from the
+    current folder. Symlinks are kept as given (#107)."""
+    # resolve() rewrites a symlinked lake (an external drive) into a folder the user didn't
+    # type, and absolute() leaves `..` in; abspath does neither.
+    path = _lake_source(explicit).expanduser()
+    return Path(os.path.abspath(path))  # noqa: PTH100 - keep symlinks, normalise `..` (D2)
+
+
+def _lake_source(explicit: Path | None) -> Path:
     if explicit is not None:
         return explicit
     env = os.environ.get(LAKE_ENV)
@@ -31,7 +43,7 @@ def lake_root(explicit: Path | None) -> Path:
         configured = AcquireConfig.load(config_root()).lake
     except AcquireConfigError:
         configured = None
-    return configured.expanduser() if configured else Path.home() / "flashpoint-lake"
+    return configured if configured else Path.home() / "flashpoint-lake"
 
 
 def cache_root() -> Path:

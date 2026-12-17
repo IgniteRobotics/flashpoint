@@ -85,12 +85,26 @@
     } catch (_) {
       combos = []; // the bar still works; every value is named as having no data
     }
+    await FP.docs(); // the beta note's guide address
     if (ui !== mine || !el.isConnected) return; // the route changed while waiting
     ui.combos = combos;
     renderBar();
     const band = h(
       'section',
       { class: 'band', 'aria-label': 'Anomaly summary' },
+      // Always shown, whatever the counts; nothing here hides it (anomaly-review, beta).
+      h(
+        'div',
+        { class: 'anom-beta', id: 'beta' },
+        h('span', { class: 'badge badge--beta', id: 'beta-tag' }, 'BETA'),
+        h(
+          'span',
+          { class: 'meta', id: 'beta-note' },
+          'Detection is tuned on one team\u2019s robots: a finding is a suggestion to check against its evidence. ',
+          FP.docLink('anomalies', 'Anomalies view guide', { id: 'beta-guide' }),
+        ),
+      ),
+      FP.snapshotNote(),
       h(
         'div',
         { class: 'clock' },
@@ -437,13 +451,19 @@
             : null,
           q.detected
             ? null
-            : h(
-                'p',
-                { class: 'mt-2' },
-                'Detection has not run on this lake yet: run ',
-                h('code', { class: 'code' }, 'flashpoint detect'),
-                '.',
-              ),
+            : FP.mode.static
+              ? h(
+                  'p',
+                  { class: 'mt-2', id: 'not-run' },
+                  'Detection had not run on this lake when it was exported.',
+                )
+              : h(
+                  'p',
+                  { class: 'mt-2', id: 'not-run' },
+                  'Detection has not run on this lake yet: run ',
+                  h('code', { class: 'code' }, 'flashpoint detect'),
+                  '.',
+                ),
         ),
       );
       return;
@@ -830,6 +850,12 @@
 
   /* ---------- triage ---------- */
   function actions(a) {
+    if (FP.mode.static)
+      return h(
+        'p',
+        { class: 'meta', id: 'read-only' },
+        'Read-only snapshot: triage needs the app served from the lake (flashpoint serve).',
+      );
     if (!a.writable)
       return h(
         'p',
@@ -1000,8 +1026,14 @@
   FP.view({
     id: 'anomalies',
     label: 'Anomalies',
-    needsApi: true,
+    needsApi: false, // static exports answer it from exported rows (ADR-0020)
     mount,
+    /* After an import's derive (spec: import-notices): re-read the queue, filters kept. */
+    refresh: (info) => {
+      if (!ui || !info.derived) return;
+      if (ui.sens !== undefined) refresh();
+      else mount(ui.el, FP.state());
+    },
     unmount: () => {
       if (ui?.chart) ui.chart.destroy();
       ui = null;

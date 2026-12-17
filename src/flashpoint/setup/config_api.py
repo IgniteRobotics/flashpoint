@@ -3,6 +3,7 @@
 `POST /api/theme/preview` derives and checks a palette without saving it (team-branding D-f)."""
 
 import datetime as dt
+import os
 import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
@@ -52,17 +53,20 @@ def _file(root: Path, rel: str, validate: Callable[[], object]) -> dict[str, Any
 
 
 def config_view(root: Path) -> dict[str, Any]:
-    from flashpoint.acquire.config import CONFIG_FILE, AcquireConfig
+    from flashpoint.acquire.config import CONFIG_FILE, TBA_KEY_ENV, AcquireConfig
     from flashpoint.anomaly.settings import load_anomaly_config
     from flashpoint.report.settings import load_report_config
     from flashpoint.semantics.robot_config import load_config_seasons, load_robot
 
     team = _file(root, CONFIG_FILE, lambda: AcquireConfig.load(root))
     team["values"] = team.pop("data") or {}
+    # The read key never leaves the server; a save leaves keys it isn't sent unchanged.
+    file_key = team["values"].pop("tba_key", None)
     try:
         team["hosts"] = AcquireConfig.load(root).robot_hosts()
     except Exception:  # noqa: BLE001 - the same file's error is in its entry
         team["hosts"] = []
+    team["tba_key"] = "set" if os.environ.get(TBA_KEY_ENV) or file_key else "not set"
     team["affects"] = editor.AFFECTS[CONFIG_FILE]
 
     try:

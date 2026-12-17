@@ -116,7 +116,13 @@ def write_session(
                     ) AS can_id,
                     regexp_extract(signal::VARCHAR, '{DEVICE_SIGNAL}', 3) AS sig,
                     ts_us + {int(hoot.offset_us)} AS t_us,
-                    COALESCE(v_f64, CAST(v_bool AS DOUBLE), CAST(v_i64 AS DOUBLE)) AS value
+                    COALESCE(
+                        v_f64, CAST(v_bool AS DOUBLE), CAST(v_i64 AS DOUBLE),
+                        -- hoots log DeviceEnable as text; any other text is dropped
+                        CASE WHEN sig = 'DeviceEnable' THEN
+                            CASE v_str WHEN 'Enabled' THEN 1.0 WHEN 'Disabled' THEN 0.0 END
+                        END
+                    ) AS value
                 FROM samples
                 WHERE log_id = '{hoot.log_id}' AND signal::VARCHAR LIKE 'Phoenix6/%'
             )
@@ -134,7 +140,7 @@ def write_session(
             WHERE d.value IS NOT NULL
         """  # noqa: S608 - ids and offsets are internal hex/int values
         con.execute(f"COPY ({query}) TO '{target}' (FORMAT parquet, COMPRESSION zstd)")
-        total += con.sql(f"SELECT count(*) FROM read_parquet('{target}')").fetchone()[0]  # type: ignore[index]  # count always returns a row  # noqa: S608 - target is a temp path we built
+        total += con.sql(f"SELECT count(*) FROM read_parquet('{target}')").fetchall()[0][0]  # noqa: S608 - target is a temp path we built
     final = silver_dir(lake) / f"season={season}" / f"session_id={session_id}"
     final.parent.mkdir(parents=True, exist_ok=True)
     for existing in silver_dir(lake).glob(f"season=*/session_id={session_id}"):
