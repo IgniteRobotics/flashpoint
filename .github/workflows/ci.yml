@@ -274,9 +274,10 @@ jobs:
 
   perf:
     name: perf (budgets, non-blocking)
-    # Not on pull requests: perf is non-blocking, so it only needs to run once a change lands.
+    # On every code change, pull requests included, so a missed budget shows on the PR that caused
+    # it (#173). Still non-blocking: continue-on-error, and ci-ok doesn't need it.
     needs: changes
-    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true

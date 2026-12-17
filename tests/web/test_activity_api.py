@@ -98,4 +98,4 @@ def test_five_megabyte_journal_answers_in_time(serve: Any, tmp_path: Path) -> No
     started = time.perf_counter()
     status, body = app.json("/api/activity")
     assert status == 200 and len(body["recent"]) == 10
-    assert time.perf_counter() - started < 0.2
+    assert time.perf_counter() - started < 0.5

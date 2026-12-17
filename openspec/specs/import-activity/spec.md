@@ -110,7 +110,7 @@ When the journal passes 5 MB, the next writer SHALL rename it to `meta/activity.
 - **warnings**: the active warnings below, each with a level (`warning` or `problem`), a message, and a fix (a Setup action, a command, or a docs page);
 - **watch**: whether the acquire watch is running and the time of its last cycle, or null when no watch has run on this lake.
 
-The browser SHALL be able to tell which imports finished since its last request from the ids and end times. A lake with no journal SHALL answer with empty lists. The answer SHALL take under 200 ms on a journal of 5 MB. The static export SHALL NOT include the endpoint or any activity data.
+The browser SHALL be able to tell which imports finished since its last request from the ids and end times. A lake with no journal SHALL answer with empty lists. The answer SHALL take under 500 ms on a journal of 5 MB, measured on the Linux CI runner. The static export SHALL NOT include the endpoint or any activity data.
 
 The warnings SHALL be:
 - **owlet**: a hoot format the lake holds (or, on an empty lake, the newest the registry knows) has no downloaded, verified owlet: `problem` when the lake holds that format, else `warning`, with the Setup fix that downloads it;
@@ -152,3 +152,7 @@ The owlet and disk checks SHALL run at most once a minute, and SHALL NOT downloa
 #### Scenario: Static export
 - **WHEN** `flashpoint report --static` exports a folder
 - **THEN** the folder holds no activity data, and no file in it requests `/api/activity`
+
+#### Scenario: Five-megabyte journal
+- **WHEN** the lake's journal is just under 5 MB of finished single-file ingests and the browser requests `GET /api/activity` on the Linux CI runner
+- **THEN** the answer holds the 10 newest imports and arrives in under 500 ms

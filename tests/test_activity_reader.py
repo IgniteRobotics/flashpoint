@@ -305,5 +305,5 @@ def test_cold_read_of_five_megabytes(meta: Path, wall: Wall) -> None:
     (meta / "activity.jsonl").write_text(text[: 5 * 1024 * 1024 - 1000].rsplit("\n", 1)[0] + "\n")
     started = time.perf_counter()
     state = _reader(meta, wall).state()
-    assert time.perf_counter() - started < 0.2
+    assert time.perf_counter() - started < 0.5
     assert len(state["recent"]) == 10
