@@ -93,6 +93,15 @@ class PullLedger:
         """True if this source file already has a `verified` or `size-verified` pull."""
         return any(s in _DONE for s in self._statuses(key))
 
+    def was_pulled(self, remote_path: str) -> bool:
+        """True if any version of this robot path was pulled (from any address)."""
+        rows = self.query(
+            "SELECT 1 FROM pulls WHERE source_kind = ? AND remote_path = ? AND status IN (?, ?)"
+            " LIMIT 1",
+            (ROBOT_KIND, remote_path, *_DONE),
+        )
+        return bool(rows)
+
     def should_pull(self, key: PullKey) -> bool:
         """False once the file is pulled, or has failed for good (no automatic retries)."""
         return all(s == PullStatus.PENDING for s in self._statuses(key))

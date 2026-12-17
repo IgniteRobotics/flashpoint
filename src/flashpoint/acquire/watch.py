@@ -11,6 +11,7 @@ import contextlib
 import json
 import logging
 import os
+import posixpath
 import signal
 import socket
 import sqlite3
@@ -39,7 +40,7 @@ from flashpoint.acquire.cycle import (
 from flashpoint.acquire.pulls import BUSY_TIMEOUT_MS, PullLedger
 from flashpoint.acquire.removable import SKIP_REASON_TEXT, RemovableMedia
 from flashpoint.acquire.robot import RobotClient
-from flashpoint.acquire.transfer import TransferStatus, sweep_parts
+from flashpoint.acquire.transfer import TBD_ADVICE, TransferStatus, sweep_parts
 from flashpoint.lake.paths import LakePaths
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ EXIT_ERRORS = 1  # a one-shot cycle had a step or source error
 EXIT_LOCKED = 3
 EXIT_INTERRUPTED = 130
 DERIVE_ERROR_CHARS = 2000
+TBD_LOST_MAX = 10  # losses kept in the status, newest first
 _WINDOWS_LOCK_OFFSET = 1 << 20  # lock a byte past the holder text so others can still read it
 
 Cycle = Callable[..., CycleResult]
@@ -192,10 +194,18 @@ class StatusTracker:
     "pending": bool, "last_ok": iso | None, "config_sha": str | None}` (the last attempt, its
     outcome, whether a backup is still owed, and the time and configuration hash of the last
     successful backup).
+
+    It also remembers, for this process only, the robot's open `FRC_TBD_` wpilogs: each is
+    warned about once, and one that vanishes from a later listing without having been pulled
+    (`pulled`, by remote path) or renamed is reported once as deleted by robot code.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, pulled: Callable[[str], bool] | None = None) -> None:
         self.path = path
+        self._pulled = pulled or (lambda _path: False)
+        self._tbd_seen: dict[str, dict[str, Any]] = {}  # path -> host, size, seen
+        self._tbd_lost: list[dict[str, Any]] = []
+        self._last_wpilogs: set[str] = set()
         self._low_space: list[dict[str, Any]] = []
         self.backup: dict[str, Any] = {
             "last_time": None, "result": None, "pending": False, "last_ok": None,
@@ -238,7 +248,42 @@ class StatusTracker:
         self._report_error = None if report_error is None else str(report_error)
         self.report_pending = bool(report.get("pending"))
 
+    def _track_tbd(self, result: CycleResult) -> None:
+        for s in result.sources:
+            if s.kind != "robot" or s.listed_wpilogs is None:  # unreachable: changes nothing
+                continue
+            listed, active = s.listed_wpilogs, set(s.tbd_active)
+            for path, seen in list(self._tbd_seen.items()):
+                if path in active:
+                    seen["size"] = listed.get(path, seen["size"])
+                    continue
+                del self._tbd_seen[path]  # still listed but closed: robot code stopped
+                if path in listed or self._pulled(path) or self._renamed(path, seen, listed):
+                    continue
+                log.warning(
+                    "robot %s: %s was deleted by robot code before it could be pulled", s.id, path
+                )
+                self._tbd_lost.insert(0, {"host": s.id, "path": path, "seen": seen["seen"]})
+            for path in s.tbd_active:
+                if path not in self._tbd_seen:
+                    log.warning("robot %s: %s is still named FRC_TBD_; %s", s.id, path, TBD_ADVICE)
+                    self._tbd_seen[path] = {
+                        "host": s.id, "size": listed.get(path, 0), "seen": result.started,
+                    }  # fmt: skip
+            self._last_wpilogs = set(listed)
+        del self._tbd_lost[TBD_LOST_MAX:]
+
+    def _renamed(self, path: str, seen: dict[str, Any], listed: dict[str, int]) -> bool:
+        """A new wpilog in the same folder, at least as large: the DS connected and WPILib
+        renamed the log (a new path), not a deletion."""
+        folder = posixpath.dirname(path)
+        return any(
+            posixpath.dirname(p) == folder and p not in self._last_wpilogs and size >= seen["size"]
+            for p, size in listed.items()
+        )
+
     def record(self, result: CycleResult) -> dict[str, Any]:
+        self._track_tbd(result)
         # A warning clears only when that root got a fresh reading. One robot answers on several
         # addresses, so it is keyed by root; `host` is the last address that reported it.
         read = {r.root for r in result.space_readings} | {w.root for w in result.low_space}
@@ -288,7 +333,12 @@ class StatusTracker:
                 for v in result.skipped_volumes
             ],
             "warnings": self._low_space
-            + [{"kind": "size-verified", "host": h} for h in result.size_verified_hosts],
+            + [{"kind": "size-verified", "host": h} for h in result.size_verified_hosts]
+            + [
+                {"kind": "tbd-active", "host": seen["host"], "path": path}
+                for path, seen in self._tbd_seen.items()
+            ],
+            "tbd_lost": [dict(lost) for lost in self._tbd_lost],
             "failed_files": [
                 {
                     "source_kind": row["source_kind"],
@@ -393,6 +443,16 @@ def _dict(value: Any) -> dict[str, Any]:
     return value
 
 
+def _warning_line(w: dict[str, Any]) -> str:
+    if w.get("kind") == "low-space":
+        free = w.get("free_bytes", "?")
+        return f"low-space {w.get('host', '?')} {w.get('root', '?')}: {free} bytes free"
+    if w.get("kind") == "tbd-active":
+        where = f"{w.get('host', '?')} {w.get('path', '?')}"
+        return f"tbd-active {where}: still named FRC_TBD_; {TBD_ADVICE}"
+    return f"{w.get('kind', '?')} {w.get('host', '')}".rstrip()
+
+
 def describe_status(status: dict[str, Any]) -> list[str]:
     """Lines for `flashpoint doctor`; `StatusFormatError` for an unknown or malformed file."""
     if status.get("version") != STATUS_VERSION:
@@ -411,15 +471,14 @@ def describe_status(status: dict[str, Any]) -> list[str]:
         _skipped_line(v.get("label"), v.get("id"), str(v.get("reason", "?")))
         for v in _dicts(status.get("skipped_volumes", []))
     ]
-    for w in _dicts(status.get("warnings", [])):
-        if w.get("kind") == "low-space":
-            free = w.get("free_bytes", "?")
-            lines.append(f"low-space {w.get('host', '?')} {w.get('root', '?')}: {free} bytes free")
-        else:
-            lines.append(f"{w.get('kind', '?')} {w.get('host', '')}".rstrip())
+    lines += [_warning_line(w) for w in _dicts(status.get("warnings", []))]
     for f in _dicts(status.get("failed_files", [])):
         where = f"{f.get('source_kind', '?')} {f.get('source', '?')} {f.get('path', '?')}"
         lines.append(f"failed {where}: {f.get('reason')}")
+    for x in _dicts(status.get("tbd_lost", [])):  # absent before acquire-robot-active-logs
+        where = f"{x.get('host', '?')} {x.get('path', '?')}"
+        seen = f" (seen {x['seen']})" if x.get("seen") else ""
+        lines.append(f"lost {where}: deleted by robot code before it could be pulled{seen}")
     derive = _dict(status.get("derive"))
     if derive.get("error"):
         lines.append(f"derive error: {derive['error']}")
@@ -506,7 +565,7 @@ def _loop(
         config, pulls, lake.inbox, sleep=sleep, detect=detect, lake_root=lake.root,
         config_root=config_root,
     )  # fmt: skip
-    tracker = StatusTracker(lake.status)
+    tracker = StatusTracker(lake.status, pulled=pulls.was_pulled)
     derive_pending, report_pending = tracker.derive_pending, tracker.report_pending
     # Backup belongs to the watch; a one-shot acquire leaves it to `flashpoint backup`.
     backup = (
@@ -608,6 +667,8 @@ def _dry_run(
         for planned in s.planned:
             print(f"  {planned.source}  {planned.path}  {planned.size} bytes", file=out)
             total += planned.size
+        for path in s.tbd_active:
+            print(f"  WARNING {path}: still named FRC_TBD_; {TBD_ADVICE}.", file=out)
     for v in result.skipped_volumes:
         print(_skipped_line(v.volume.label, v.volume.id, v.reason.value), file=out)
     count = sum(len(s.planned) for s in result.sources)

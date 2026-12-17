@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from flashpoint.acquire.pulls import PullKey, PullLedger, PullStatus
 from flashpoint.acquire.robot import RemoteFile, RobotClient
 from flashpoint.acquire.transfer import active_files, select_robot_files, settle
 from tests.acquire.fake_robot import FakeRobot
+from tests.acquire.helpers import ClockReset, clock_reset_session
 
 ROOT = "/home/lvuser/logs"
 USB = "/u/logs"
@@ -223,3 +225,140 @@ def test_failed_files_are_not_selected(
         robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
     )
     assert selection.pull == []
+
+
+# --- active means open (acquire-robot-active-logs) -----------------------------------------
+
+LOGGER = "flashpoint.acquire.transfer"
+
+
+def _fallback_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == LOGGER and "newest-file rule" in r.getMessage()
+    ]
+
+
+def _all(session: ClockReset) -> list[str]:
+    return sorted([*session.earlier_boots, *session.open_hoots, session.tbd, session.closed_wpilog])
+
+
+def test_finished_hoots_from_earlier_boots_are_pulled_after_a_clock_reset(
+    fake_robot: FakeRobot,
+    robot_client: RobotClient,
+    pull_ledger: PullLedger,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session = clock_reset_session(fake_robot)
+    caplog.set_level(logging.INFO, logger=LOGGER)
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    assert _names(selection.pull) == sorted([*session.earlier_boots, session.closed_wpilog])
+    assert _names(selection.skipped_active) == sorted(session.open_relpaths)
+    assert _names(selection.tbd_active) == [session.tbd]
+    assert _fallback_lines(caplog) == []
+    listings = [c for c in fake_robot.exec_log if "/proc/[0-9]*/fd/" in c]
+    assert len(listings) == 1  # one listing per connection and cycle
+
+
+def test_closed_newest_wpilog_is_pulled_and_an_open_older_one_is_skipped(
+    fake_robot: FakeRobot, robot_client: RobotClient, pull_ledger: PullLedger
+) -> None:
+    _put(fake_robot, f"{ROOT}/FRC_20261209_231512.wpilog", b"closed", 2000)
+    _put(fake_robot, f"{ROOT}/FRC_TBD_fe4731cded486e3e.wpilog", b"open", 1000)
+    fake_robot.open_files = {f"{ROOT}/FRC_TBD_fe4731cded486e3e.wpilog"}
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    assert _names(selection.pull) == ["FRC_20261209_231512.wpilog"]
+    assert _names(selection.skipped_active) == ["FRC_TBD_fe4731cded486e3e.wpilog"]
+
+
+def test_unavailable_listing_uses_the_newest_file_rule_and_says_so_once(
+    fake_robot: FakeRobot,
+    robot_client: RobotClient,
+    pull_ledger: PullLedger,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session = clock_reset_session(fake_robot)
+    fake_robot.proc_unreadable = True
+    caplog.set_level(logging.INFO, logger=LOGGER)
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    # Every hoot in the newest hoot folder, and the newest wpilog, are active.
+    assert _names(selection.pull) == [session.closed_wpilog]
+    assert _names(selection.skipped_active) == sorted(
+        [*session.earlier_boots, *session.open_hoots, session.tbd]
+    )
+    (line,) = _fallback_lines(caplog)
+    assert "cannot list open files" in line and robot_client.host in line
+
+
+def test_robot_code_stopped_pulls_wpilogs_and_falls_back_for_hoots(
+    fake_robot: FakeRobot,
+    robot_client: RobotClient,
+    pull_ledger: PullLedger,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session = clock_reset_session(fake_robot, held_open=False)
+    caplog.set_level(logging.INFO, logger=LOGGER)
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    # Closed wpilogs, the FRC_TBD_ one too, are pulled before robot code's next start.
+    assert _names(selection.pull) == sorted([session.closed_wpilog, session.tbd])
+    assert _names(selection.skipped_active) == sorted([*session.earlier_boots, *session.open_hoots])
+    assert selection.tbd_active == []
+    (line,) = _fallback_lines(caplog)
+    assert f"no open .hoot seen under {ROOT}" in line and robot_client.host in line
+
+
+def test_hoot_writer_not_visible_falls_back_for_hoots_only(
+    fake_robot: FakeRobot,
+    robot_client: RobotClient,
+    pull_ledger: PullLedger,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session = clock_reset_session(fake_robot, held_open=False)
+    fake_robot.open_files = {session.remote(session.tbd)}  # the wpilog shows; no hoot does
+    _put(fake_robot, session.remote(session.closed_wpilog), b"closed, newest", 70000)
+    caplog.set_level(logging.INFO, logger=LOGGER)
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    assert _names(selection.pull) == [session.closed_wpilog]  # open rule for wpilogs
+    assert _names(selection.skipped_active) == sorted(
+        [*session.earlier_boots, *session.open_hoots, session.tbd]
+    )  # the newest-file rule for hoots
+    (line,) = _fallback_lines(caplog)
+    assert f"no open .hoot seen under {ROOT}" in line
+
+
+def test_open_file_under_a_symlinked_root_is_active(
+    fake_robot: FakeRobot, robot_client: RobotClient, pull_ledger: PullLedger
+) -> None:
+    _put(fake_robot, f"{USB}/FRC_1.wpilog", b"closed", 2000)
+    _put(fake_robot, f"{USB}/FRC_2.wpilog", b"open", 1000)
+    fake_robot.root_links = {USB: "/media/sda1/logs"}
+    fake_robot.open_files = {"/media/sda1/logs/FRC_2.wpilog"}
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=False, settle_s=5, sleep=Sleep()
+    )
+    assert [(f.root, f.relpath) for f in selection.pull] == [(USB, "FRC_1.wpilog")]
+    assert [(f.root, f.relpath) for f in selection.skipped_active] == [(USB, "FRC_2.wpilog")]
+
+
+def test_include_active_takes_the_open_files_too(
+    fake_robot: FakeRobot, robot_client: RobotClient, pull_ledger: PullLedger
+) -> None:
+    session = clock_reset_session(fake_robot)
+    selection = select_robot_files(
+        robot_client, pull_ledger, include_active=True, settle_s=5, sleep=Sleep()
+    )
+    assert _names(selection.pull) == _all(session)
+    assert _names(list(selection.active)) == sorted(session.open_relpaths)
+    assert selection.skipped_active == []
+    assert _names(selection.tbd_active) == [session.tbd]
