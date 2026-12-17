@@ -18,7 +18,7 @@
         <link rel="prev" href="../live-can/">
       
       
-        <link rel="next" href="../../../privacy/">
+        <link rel="next" href="../imports/">
       
       
         
@@ -1303,6 +1303,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../how-to/check-an-event/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check an event's logs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../how-to/open-in-advantagescope/" class="md-nav__link">
         
   
@@ -2515,6 +2542,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  View: Imports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2964,7 +3018,7 @@
 
 
 <h1 id="import-indicator">Import indicator<a class="headerlink" href="#import-indicator" title="Permanent link">&para;</a></h1>
-<p>Every view has an import indicator at the top right of the header. On a screen 1200 px wide or more the header stays on one line: the indicator keeps room for "Last import 14:32", the team name gives way first, and the lake path (also in <a href="../setup/">Setup</a>) shows only on screens 1800 px wide or more. It shows what imports are doing right now, warns you before an import is going to fail, and opens a panel with the last 10 imports. When an import finishes, a notice pops up in the bottom right corner, and the open view picks up the new data without a reload. It needs <code>flashpoint serve</code>: a <a href="../../../how-to/replay-on-a-usb-stick/">static export</a> has no indicator.</p>
+<p>Every view has an import indicator at the top right of the header. On a screen 1200 px wide or more the header stays on one line: the indicator keeps room for its short text, the team name gives way first (it stays visible, clipped), and the lake path (also in <a href="../setup/">Setup</a>) shows only on screens 1800 px wide or more. It shows what imports are doing right now, warns you before an import is going to fail, and opens a panel with the last 10 imports. When an import finishes, a notice pops up in the bottom right corner, and the open view picks up the new data without a reload. It needs <code>flashpoint serve</code>: a <a href="../../../how-to/replay-on-a-usb-stick/">static export</a> has no indicator.</p>
 <p>Imports run outside the app: <code>flashpoint ingest</code>, the <a href="../../../how-to/auto-import/">automatic import</a> (<code>flashpoint acquire --watch</code>), and the rebuild that starts when you save a robot file in Setup. Each of them writes what it does to the lake's activity journal (<code>meta/activity.jsonl</code>, see the <a href="../../cli/#the-activity-journal">CLI reference</a>), and the app reads it every 2 seconds (every 15 seconds while the tab is in the background).</p>
 <h2 id="what-the-indicator-says">What the indicator says<a class="headerlink" href="#what-the-indicator-says" title="Permanent link">&para;</a></h2>
 <p><img alt="The import indicator busy in the header, its panel open on the import in progress: 1 of 3 files read" src="../../../assets/media/import-indicator-busy.png" /></p>
@@ -3005,16 +3059,16 @@
 <p>"(robot file saved)" follows the text when the rebuild after a Setup save is running, and "+1 more" when another import is running at the same time.</p>
 </li>
 <li>
-<p><strong>The most serious warning</strong> (see below): a problem (✕) before a warning (▲), with "(+2)" when there are others.</p>
+<p><strong>The most serious warning</strong> (see below), by its short label: a problem (✕) before a warning (▲), with "(+2)" when there are others. Hover the indicator for the full message, or open the panel.</p>
 </li>
 <li><strong>Idle</strong>: "Last import 14:32" (local time), or "No imports yet" on a new lake. "· auto-import on" follows while the automatic import is running.</li>
 </ol>
-<p>An import whose program was killed (a closed terminal, a laptop that went to sleep) shows "Import interrupted 14:32" as a warning. Run it again: files already in the lake are skipped.</p>
+<p>An import whose program was killed (a closed terminal, a laptop that went to sleep) shows "Import interrupted" as a warning (hover it for the time). Run it again: files already in the lake are skipped.</p>
 <h2 id="warnings">Warnings<a class="headerlink" href="#warnings" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>Warning</th>
+<th>Warning (its short label)</th>
 <th>Level</th>
 <th>When</th>
 <th>What to do</th>
@@ -3022,31 +3076,31 @@
 </thead>
 <tbody>
 <tr>
-<td>owlet</td>
+<td>owlet ("owlet missing")</td>
 <td>problem, or warning on a lake with no hoots yet</td>
 <td>owlet, the converter hoot files need, isn't downloaded for a hoot format the lake holds. The next hoot import fails without internet</td>
 <td><strong>Fix it in Setup</strong> downloads it. Do it before you leave for a venue with no internet</td>
 </tr>
 <tr>
-<td>Lake disk</td>
+<td>Lake disk ("Disk 3.0 GB free")</td>
 <td>warning under 5 GB free, problem under 1 GB</td>
 <td>The disk the lake is on is filling up. An event is a few GB of logs</td>
 <td>Free space, or <a href="../../../how-to/move-to-another-laptop/">move the lake</a> to a bigger disk</td>
 </tr>
 <tr>
-<td>Robot</td>
+<td>Robot ("Robot disk low")</td>
 <td>warning</td>
 <td>The automatic import's last check saw the robot's log folder below its free-space limit (<code>low_space_mb</code>)</td>
 <td>See <a href="../../../robot-side/disk-space/">disk space on the robot</a></td>
 </tr>
 <tr>
-<td>watch stopped</td>
+<td>watch stopped ("Auto-import stopped")</td>
 <td>warning</td>
 <td>The automatic import ran in the last 24 hours, but hasn't checked for logs for 2 minutes (or 3 of its polls, if that's longer)</td>
 <td>Start it again (<code>flashpoint acquire --watch</code>, or the service). On macOS it runs in a terminal, so a closed terminal stops it</td>
 </tr>
 <tr>
-<td>Last import</td>
+<td>Last import ("Last import: problems")</td>
 <td>warning</td>
 <td>The newest import had a failed or quarantined file, a file the automatic import gave up copying (after three tries), or a failed derive or Replay build. A copy that's simply tried again next cycle doesn't count</td>
 <td>Open the panel for the details. It goes away with the next import</td>
@@ -3059,6 +3113,7 @@
 <li><strong>Now</strong>: each import that's running, what it's doing and when it started.</li>
 <li><strong>Warnings</strong>: each warning, with its fix: a link to the right check in Setup, a command, or a page of this guide.</li>
 <li><strong>Recent imports</strong>: the last 10, newest first. Each shows when it ended, what started it (<strong>Manual import</strong>, <strong>Auto-import</strong> or <strong>Robot file saved</strong>), the robot or USB stick it came from, its result (OK, PROBLEMS, FAILED, STOPPED or INTERRUPTED), how many files it imported, each failed or quarantined file with its reason, and a link to each match whose Replay data it built.</li>
+<li><strong>All imports and the audit</strong>: opens the <a href="../imports/">Imports view</a>. Each recent import also has <strong>Details in Imports</strong>, which opens that import there.</li>
 <li><strong>Desktop notifications</strong> (see below).</li>
 </ul>
 <h2 id="notices">Notices<a class="headerlink" href="#notices" title="Permanent link">&para;</a></h2>

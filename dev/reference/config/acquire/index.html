@@ -1303,6 +1303,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../how-to/check-an-event/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check an event's logs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../how-to/open-in-advantagescope/" class="md-nav__link">
         
   
@@ -2460,6 +2487,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../views/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  View: Imports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2936,6 +2990,11 @@
 <td><code>exclude_volumes</code></td>
 <td><code>[]</code></td>
 <td>Drives that are never scanned, such as a backup drive: <code>["DataPort"]</code>. Each entry is a volume label or a volume ID. Case doesn't matter, but the whole name must match: <code>Data</code> doesn't exclude <code>DataPort</code>. To find a volume's ID, look for "Volume UUID" in Disk Utility's info for the drive on macOS, run <code>lsblk -o NAME,LABEL,UUID</code> on Linux, or <code>Get-Volume</code> in PowerShell on Windows. The drive that holds the lake or the config folder is never scanned anyway, so it doesn't need to be listed</td>
+</tr>
+<tr>
+<td><code>tba_key</code></td>
+<td>none (no schedule)</td>
+<td>A The Blue Alliance read key. With it and <code>team</code>, each <code>derive</code> fetches your team's qualification schedule while online and keeps it in the lake, so the <a href="../../views/imports/#missing-matches">Imports view</a> can list matches you played that have no logs (<a href="../../../privacy/#every-connection-flashpoint-makes">what is sent</a>). The environment variable <code>FLASHPOINT_TBA_KEY</code> overrides it. Setup and <code>doctor</code> only say whether it's set, never the key. To get one, sign in at thebluealliance.com, open Account, and add a Read API key</td>
 </tr>
 <tr>
 <td><code>backup</code></td>

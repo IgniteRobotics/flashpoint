@@ -1303,6 +1303,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../how-to/check-an-event/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check an event's logs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../how-to/open-in-advantagescope/" class="md-nav__link">
         
   
@@ -2601,6 +2628,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../views/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  View: Imports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3206,7 +3260,7 @@
 </table>
 <!-- /generated:cli:init -->
 
-<p>With no team name, the header shows your team number from <code>--team</code> ("telemetry // 254"); with neither, it reads just "telemetry". For your own colours instead of a preset, use the Setup view's Appearance section or edit <code>theme.toml</code>.</p>
+<p>With no team name, the header shows your team number from <code>--team</code> ("254") after FLASHPOINT and "// robot telemetry"; with neither, it shows just those two. For your own colours instead of a preset, use the Setup view's Appearance section or edit <code>theme.toml</code>.</p>
 <div class="highlight"><pre><span></span><code>flashpoint<span class="w"> </span>init<span class="w"> </span>--team<span class="w"> </span><span class="m">254</span><span class="w"> </span>--team-name<span class="w"> </span><span class="s2">"The Cheesy Poofs"</span><span class="w"> </span>--palette<span class="w"> </span>blue<span class="w"> </span>--lake<span class="w"> </span>~/frc-lake
 </code></pre></div>
 <h2 id="flashpoint-ingest"><code>flashpoint ingest</code><a class="headerlink" href="#flashpoint-ingest" title="Permanent link">&para;</a></h2>
@@ -3339,6 +3393,7 @@ flashpoint<span class="w"> </span>rebuild<span class="w"> </span>--quarantined
 <h2 id="flashpoint-derive"><code>flashpoint derive</code><a class="headerlink" href="#flashpoint-derive" title="Permanent link">&para;</a></h2>
 <p>Build the match-level data from what <code>ingest</code> read. That means grouping each wpilog with its hoots, aligning their clocks, mapping devices to robot slots and physical units, framing auto and teleop, and computing per-motor match features. Only sessions whose inputs changed are rebuilt. Detection runs at the end.</p>
 <p><strong>The first derive drafts your robot.</strong> When the lake holds logs from a season that has no robot file in your config folder, <code>derive</code> first drafts one per robot-code project, from the match with the most CAN devices, and saves it as <code>robots/&lt;season&gt;-comp.toml</code> (a second project gets <code>-practice</code>). It prints <code>drafted robot 2026-comp from 2026gacmp_qm7 (22 devices) into ...</code>, and the file's first line says it was drafted. Name each slot's subsystem and role in Setup &gt; Robots, and keep the drafted slot ids. A season that already has any robot file is never touched. Hoot-only logs have no robot-code project, so they draft nothing: use Setup &gt; Draft robot for them. With no configuration (<code>flashpoint init</code>) nothing is drafted, and a read-only config folder is named in a warning. Since <code>ingest</code>, <code>rebuild</code> and the acquire cycle run <code>derive</code>, they draft too.</p>
+<p><strong>With a The Blue Alliance read key, derive fetches your schedule.</strong> When <code>acquire.toml</code> has your team number and a <code>tba_key</code> (or <code>FLASHPOINT_TBA_KEY</code> is set), a successful derive fetches your qualification schedule for each event of the current season and keeps it in the lake, for the <a href="../views/imports/#missing-matches">Imports view</a>'s missing matches. It fetches again only while an event has unplayed matches, at most once an hour. Offline, it prints <code>schedule for 2026gacmp not fetched from The Blue Alliance: &lt;reason&gt;</code> and carries on; derive's exit code doesn't change.</p>
 <!-- generated:cli:derive -->
 <table>
 <thead>

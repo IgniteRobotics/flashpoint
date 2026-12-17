@@ -15,7 +15,7 @@
       
       
       
-        <link rel="prev" href="../reference/views/import-indicator/">
+        <link rel="prev" href="../reference/views/imports/">
       
       
         <link rel="next" href="../support-matrix/">
@@ -1303,6 +1303,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../how-to/check-an-event/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check an event's logs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../how-to/open-in-advantagescope/" class="md-nav__link">
         
   
@@ -2400,6 +2427,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/views/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  View: Imports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2919,7 +2973,7 @@
 
 <h1 id="privacy-and-network">Privacy and network<a class="headerlink" href="#privacy-and-network" title="Permanent link">&para;</a></h1>
 <p>Flashpoint runs on your laptop and sends <strong>no telemetry</strong>: no usage statistics, no crash reports, no account, and no server of ours. Everything it works out stays in your lake. This page lists every connection it makes, what your logs contain, and how to share them safely.</p>
-<p>Checked by a test: with owlet already downloaded, ingesting, deriving, building Replay data and serving a match makes no connection beyond the laptop itself.</p>
+<p>Checked by a test: with owlet already downloaded and no The Blue Alliance key set, ingesting, deriving, building Replay data and serving a match makes no connection beyond the laptop itself.</p>
 <h2 id="every-connection-flashpoint-makes">Every connection Flashpoint makes<a class="headerlink" href="#every-connection-flashpoint-makes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2944,6 +2998,11 @@
 <td><a href="../how-to/back-up-the-lake/">Backup</a>, only if you set <code>backup.remote</code></td>
 <td>Wherever your rclone remote points (Google Drive, a NAS, another disk)</td>
 <td>A copy of the lake and your config folder, by rclone</td>
+</tr>
+<tr>
+<td><code>flashpoint derive</code> (and so <code>ingest</code>, <code>rebuild</code> and the automatic import), only if you set a The Blue Alliance read key (<code>tba_key</code> or <code>FLASHPOINT_TBA_KEY</code>)</td>
+<td>The Blue Alliance (<code>www.thebluealliance.com</code>), over HTTPS</td>
+<td>Your team number, an event key such as <code>2026gacmp</code>, your read key, and <code>flashpoint/&lt;version&gt;</code> as the user agent, to fetch your qualification schedule for the <a href="../reference/views/imports/#missing-matches">Imports view</a>. At most once an hour per unfinished event; nothing else from your lake is sent. With no key, nothing is sent</td>
 </tr>
 <tr>
 <td><a href="../how-to/live-can-health/">Live CAN</a>, only while the view is open</td>

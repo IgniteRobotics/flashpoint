@@ -341,6 +341,8 @@
       button.disabled = false;
     }
   }
+  /* Launch one match from any button (the Imports audit's per-row AS button). */
+  FP.launch = launch;
   /* The launch action for one match, or null in a static export (the downloads stay). */
   FP.launchPanel = (key) => {
     if (MODE.static) return null;
@@ -1095,26 +1097,38 @@
     return text + (i.trigger === 'setup' ? ' (robot file saved)' : '');
   }
 
-  /* Busy, else the most serious warning, else idle (spec: "Import indicator"). */
+  /* Busy, else the most serious warning, else idle (spec: "Import indicator"). The header shows
+     short text; `title` holds the whole of it (a warning's full message, or the time). */
   function indicatorView(s) {
     if (s.current.length) {
       const more = s.current.length - 1;
-      return { state: 'busy', text: busyText(s.current[0]) + (more ? ' +' + more + ' more' : '') };
+      const text = busyText(s.current[0]) + (more ? ' +' + more + ' more' : '');
+      return { state: 'busy', text, title: text };
     }
     const warnings = [...s.warnings];
     const newest = s.recent[0];
     if (newest?.outcome === 'interrupted') {
-      warnings.push({ level: 'warning', message: 'Import interrupted ' + clock(newest.started) });
+      warnings.push({
+        level: 'warning',
+        label: 'Import interrupted',
+        message: 'Import interrupted ' + clock(newest.started),
+      });
     }
     warnings.sort((a, b) => (a.level === 'problem' ? 0 : 1) - (b.level === 'problem' ? 0 : 1));
     if (warnings.length) {
       const top = warnings[0];
       const more = warnings.length > 1 ? ' (+' + (warnings.length - 1) + ')' : '';
-      return { state: top.level === 'problem' ? 'problem' : 'warning', text: top.message + more };
+      return {
+        state: top.level === 'problem' ? 'problem' : 'warning',
+        text: (top.label || top.message) + more,
+        title: top.message + more,
+      };
     }
     const watch = s.watch?.running ? ' · auto-import on' : '';
-    if (!newest) return { state: 'idle', text: 'No imports yet' + watch };
-    return { state: 'idle', text: 'Last import ' + clock(newest.ended || newest.started) + watch };
+    if (!newest) return { state: 'idle', text: 'No imports yet' + watch, title: 'No imports yet' };
+    const at = clock(newest.ended || newest.started);
+    const text = 'Last import ' + at + watch;
+    return { state: 'idle', text, title: text };
   }
 
   function renderIndicator() {
@@ -1140,7 +1154,7 @@
     const view = indicatorView(imports.state);
     button.dataset.state = view.state;
     button.textContent = view.text;
-    button.title = view.text + ' (open the import panel)';
+    button.title = view.title + ' (open the import panel)';
   }
 
   /* ---------- the panel ---------- */
@@ -1245,6 +1259,16 @@
       h('div', { class: 'meta' }, filesText(i)),
       i.problems.map((p) => h('div', { class: 'import-problem' }, problemText(p))),
       i.errors.map((e) => h('div', { class: 'import-problem' }, errorText(e))),
+      h(
+        'a',
+        {
+          class: 'import-details-link',
+          href: FP.link({ view: 'imports', import: i.id }),
+          dataset: { importLink: i.id },
+          on: { click: () => closePanel(false) },
+        },
+        'Details in Imports',
+      ),
       i.matches.length
         ? h(
             'div',
@@ -1361,6 +1385,15 @@
         { id: 'import-recent' },
         h('h3', { class: 'label' }, 'RECENT IMPORTS'),
         s.recent.length ? s.recent.map(itemView) : h('p', { class: 'meta' }, 'No imports yet.'),
+        h(
+          'a',
+          {
+            id: 'import-panel-imports',
+            href: FP.link({ view: 'imports' }),
+            on: { click: () => closePanel(false) },
+          },
+          'All imports and the audit',
+        ),
       ),
       notifyView(),
       h('p', { class: 'meta' }, FP.docLink('import-indicator', 'About imports and this panel')),
@@ -1572,26 +1605,18 @@
         ),
       ),
     );
-    const crt = h(
-      'button',
-      {
-        type: 'button',
-        class: 'btn btn--sm btn--ghost',
-        'aria-pressed': 'true',
-        title: 'Toggle scanline texture',
-        on: { click: toggleCrt },
-      },
-      'CRT',
-    );
-    crt.dataset.crt = '';
     return h(
       'header',
       { class: 'app-header' },
       h(
         'a',
         { class: 'brand', href: '#', 'aria-label': 'Flashpoint home' },
-        h('span', { class: 'brand__mark' }, 'FLASHPOINT'),
-        h('span', { class: 'brand__sub' }, TEAM ? 'telemetry //' : 'telemetry'),
+        h(
+          'span',
+          { class: 'brand__stack' },
+          h('span', { class: 'brand__mark' }, 'FLASHPOINT'),
+          h('span', { class: 'brand__sub' }, '// robot telemetry'),
+        ),
         TEAM ? h('span', { class: 'brand__team', title: TEAM }, TEAM) : null,
       ),
       nav,
@@ -1600,26 +1625,7 @@
       MODE.static
         ? h('span', { class: 'pill mode-pill' }, 'STATIC EXPORT')
         : h('span', { class: 'lake-path', id: 'lake-path', title: 'Lake' }),
-      crt,
     );
-  }
-
-  const CRT_KEY = 'ignite.scanlines';
-  let crtOn = true;
-  function setCrt(on) {
-    crtOn = on;
-    document.body.classList.toggle('no-scanlines', !on);
-    document.querySelectorAll('[data-crt]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(on));
-    });
-    try {
-      window.localStorage.setItem(CRT_KEY, on ? '1' : '0');
-    } catch (_) {
-      /* storage unavailable */
-    }
-  }
-  function toggleCrt() {
-    setCrt(!crtOn);
   }
 
   function route() {
@@ -1631,7 +1637,6 @@
     if (current?.unmount) current.unmount();
     current = view;
     FP.fill(root, header(view.id), h('main', { class: 'view', id: 'view' }));
-    setCrt(crtOn);
     if (FP.indexData && !MODE.static) {
       const path = document.getElementById('lake-path');
       if (path) {
@@ -1651,11 +1656,6 @@
   };
 
   function start() {
-    try {
-      crtOn = window.localStorage.getItem(CRT_KEY) !== '0';
-    } catch (_) {
-      crtOn = true;
-    }
     window.addEventListener('hashchange', route);
     FP.loadIndex().finally(route);
     startImports();

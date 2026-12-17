@@ -19,6 +19,9 @@
         <loc>https://igniterobotics.github.io/flashpoint/dev/how-to/back-up-the-lake/</loc>
       </url>
       <url>
+        <loc>https://igniterobotics.github.io/flashpoint/dev/how-to/check-an-event/</loc>
+      </url>
+      <url>
         <loc>https://igniterobotics.github.io/flashpoint/dev/how-to/import-from-usb/</loc>
       </url>
       <url>
@@ -113,6 +116,9 @@
       </url>
       <url>
         <loc>https://igniterobotics.github.io/flashpoint/dev/reference/views/import-indicator/</loc>
+      </url>
+      <url>
+        <loc>https://igniterobotics.github.io/flashpoint/dev/reference/views/imports/</loc>
       </url>
       <url>
         <loc>https://igniterobotics.github.io/flashpoint/dev/reference/views/live-can/</loc>

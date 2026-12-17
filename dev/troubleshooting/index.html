@@ -1303,6 +1303,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../how-to/check-an-event/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check an event's logs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../how-to/open-in-advantagescope/" class="md-nav__link">
         
   
@@ -2377,6 +2404,33 @@
     
   
   Import indicator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/views/imports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  View: Imports
 
     
   </span>
@@ -3770,11 +3824,11 @@
 <p><strong>Why:</strong> the disk the lake is on is filling up. One event is a few GB of logs, plus what Flashpoint builds from them.</p>
 <p><strong>Fix:</strong> free space on that disk, or <a href="../how-to/move-to-another-laptop/">move the lake</a> to a bigger one.</p>
 <h3 id="auto-import-stopped-watch-stopped">Auto-import stopped (watch stopped)<a class="headerlink" href="#auto-import-stopped-watch-stopped" title="Permanent link">&para;</a></h3>
-<p><strong>What you see:</strong> <code>Auto-import stopped: last check 14:32</code>.</p>
+<p><strong>What you see:</strong> <code>Auto-import stopped</code> in the header's import indicator; hover it, or open its panel, for "Auto-import stopped: last check 14:32".</p>
 <p><strong>Why:</strong> the automatic import (<code>flashpoint acquire --watch</code>) ran in the last 24 hours, but hasn't checked for logs for over 2 minutes: its terminal was closed, the laptop slept, or it crashed. On macOS it runs in a terminal, not as a service.</p>
 <p><strong>Fix:</strong> start it again: <code>flashpoint acquire --watch</code>, or the service (<a href="../how-to/auto-import/#run-it-in-the-background">Run it in the background</a>). Logs the robot wrote meanwhile are pulled on its first cycle.</p>
 <h3 id="import-interrupted">Import interrupted<a class="headerlink" href="#import-interrupted" title="Permanent link">&para;</a></h3>
-<p><strong>What you see:</strong> <code>Import interrupted 14:32</code>.</p>
+<p><strong>What you see:</strong> <code>Import interrupted</code> in the header's import indicator; hover it for the time.</p>
 <p><strong>Why:</strong> an import stopped without finishing and hasn't shown any sign of life for a minute: its terminal was closed or the computer slept.</p>
 <p><strong>Fix:</strong> run the import again (<code>flashpoint ingest &lt;folder&gt;</code>, or let the automatic import pick it up). Files already in the lake are skipped, and nothing half-written is used.</p>
 
