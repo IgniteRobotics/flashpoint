@@ -86,19 +86,22 @@
 
 ## 8. Walkthroughs (team-setup 4.3 and 9.4, project-documentation 6.4)
 
+Since 2026-12-18 this group is checked by the M4 gate (10.6), not M3 (design D-k). The dates below are the original plan; the gate date is 2027-01-04.
+
 - [ ] 8.1 [HUMAN] macOS and Linux walkthrough by 2026-12-05: on clean machines, a student new to Flashpoint follows the published `dev` docs (Install, Quickstart, team-setup tutorial) from the one documented install command to a populated Replay, using logs with no `/Flashpoint/CANInventory` (a 2025 corpus log or an outside team's log), drafts a robot, fixes every Setup problem from the view, and imports a match (team-setup 9.4, project-documentation 6.4 user-guide half). Verify the findings are filed as checkable issues under #68
 - [ ] 8.2 [HUMAN] Josh: Windows walkthrough by 2026-12-17: on a clean Windows machine, install with the documented command (uv; then the `py` launcher pipx form), let owlet's `.exe` download and convert a real hoot, ingest, `serve` opening the browser, a lake path with spaces, Ctrl+C on `acquire --watch`; USB stick detection (P3 11.2) if a stick is at hand. Record `mvp-install-and-first-run` 1.4's Windows row in the same session. Verify the findings are filed under #68 and the result is handed to `mvp-documentation` 12.8, so the Windows platform row reads "supported" or "rough" (with its workaround and issue)
-- [ ] 8.3 [HUMAN] team-setup 4.3 on three clean machines (macOS, Linux, Windows) with the 0.3.0 release candidate: install from PyPI, `init`, ingest stock logs. Verify `doctor` shows no problem beyond "no robot configured" and an optional-backup note (per #72), and record it in design.md
+- [ ] 8.3 [HUMAN] team-setup 4.3 on three clean machines (macOS, Linux, Windows) with 0.3.0: install from PyPI, `init`, ingest stock logs. Verify `doctor` shows no problem beyond "no robot configured" and an optional-backup note (per #72), and record it in design.md
 - [ ] 8.4 Triage every walkthrough finding (group 8) by 2026-12-16: each is fixed, labelled per D-d, or moved to post-MVP with a reason; confirm `mvp-outside-team-logs` 8.4 has triaged the beta findings (#78, which that change owns). Verify no finding under #68 is untriaged
 - [ ] 8.5 [HUMAN] First run at outside-team scale by 2026-12-05 (D-j): on a mid-range laptop with a new lake, ingest one full event (about 12 matches with hoots) cold, including the first compile, and record wall time, peak memory and lake size. Verify the figures are in design.md D-j and, if over 15 min or 1 GB, a known-limits line with the real figure is filed for `mvp-documentation` (#84)
 
-## 9. M3: release 0.3.0 (by 2026-12-19)
+## 9. M3: release 0.3.0 (2026-12-18, design D-k)
 
-- [ ] 9.1 Move the `Unreleased` entries into a `0.3.0` section of `CHANGELOG.md` (each sibling adds its entries as it merges), with a "Known limits" pointer to the matrix. Verify the extraction tool from 4.1 prints the section
+- [x] 9.1 Move the `Unreleased` entries into a `0.3.0` section of `CHANGELOG.md` (each sibling adds its entries as it merges), with a "Known limits" pointer to the matrix. Verify the extraction tool from 4.1 prints the section
+  - Done 2026-12-18: the `0.3.0rc1` entries became `## 0.3.0 - 2026-12-18` with a Known limits link to `/0.3/support-matrix/#known-limits`; `0.3.0rc1` keeps a one-line stub. `tools/changelog-section.py v0.3.0` prints the section and reports it final
 - [x] 9.2 Name the 0.3.1 owner and date in the release checklist (D-h: Josh, 2027-01-16). Verify the docs test from 4.6 passes with the line filled in
   - Done early, 2026-11-15, with 4.6 (the line was already known from D-h)
 - [ ] 9.3 [HUMAN] Josh: promote `development` → `main` (the PR references the release issue without a closing keyword), dry-run to TestPyPI with an unused `0.3.0.devN`, tag `v0.3.0`, wait for the smoke on all three OSes, approve `pypi`. Verify PyPI shows 0.3.0, the GitHub Release `v0.3.0` is latest with its changelog section, and the docs site serves 0.3
-- [ ] 9.4 M3 gate: every MVP-blocking issue in the proposal's cutline is closed or carries its D-d label; groups 6 and 8 are done; `mvp-install-and-first-run` and `mvp-outside-team-logs` are archived; `mvp-documentation` 12.8 (final matrix), 14.1 (maturity labels match the shipped labels) and 15.1 (media from the release UI) are done. Close #24 once 4.3 and 9.4 have passed (8.1, 8.3), and close #17 once 11.1 has passed or the "beta" label is shipped (7.3), each with its remaining checks pointed at #13. Verify a comment on #68 lists each blocking issue with its state
+- [ ] 9.4 M3 gate (narrowed 2026-12-18, design D-k): 0.3.0 is released by 9.3 with the code published as `0.3.0rc1`, with the smoke green on the tag on all three OSes and clean installs of the dry-run version on all three. Everything else this gate used to check is in 10.6. Verify a comment on #68 records the release and links the runs
 
 ## 10. M4: announcement (#81, post 2027-01-04)
 
@@ -107,14 +110,14 @@
 - [ ] 10.3 Pick the screenshots and the 60 s or shorter animation (ingest → Replay → History → an anomaly) from `mvp-documentation`'s release-UI captures. Verify each image is from 0.3.0 and loads by absolute URL
 - [ ] 10.4 [HUMAN] A mentor other than the author reviews the post and FAQ. Verify their sign-off is recorded on #81
 - [ ] 10.5 [HUMAN] Josh owns the thread through the first weeks of build season. Verify that #81 says so
-- [ ] 10.6 M4 gate: check design.md D-e release criteria 1–8; `mvp-documentation` is archived or has only its screenshot tasks left. Verify a comment on #68 marks each criterion true
+- [ ] 10.6 M4 gate: check design.md D-e release criteria 1–8; `mvp-documentation` is archived or has only its screenshot tasks left. Also the checks moved from M3 (design D-k): every MVP-blocking issue in the proposal's cutline is closed or carries its D-d label; groups 6 and 8 are done; `mvp-install-and-first-run` and `mvp-outside-team-logs` are archived; `mvp-documentation` 12.8 (final matrix), 14.1 (maturity labels match the shipped labels) and 15.1 (media from the release UI) are done; any fix they needed is in a 0.3.x patch on PyPI. Close #24 once 4.3 and 9.4 have passed (8.1, 8.3), and close #17 once 11.1 has passed or the "beta" label is shipped (7.3), each with its remaining checks pointed at #13. Verify a comment on #68 marks each criterion true and lists each blocking issue with its state
 - [ ] 10.7 [HUMAN] Post on Chief Delphi on 2027-01-04 and link it from #68 and the README. Verify the thread is live and the owner has replied to the first questions within two days
 
-## 11. Kickoff-week 0.3.1 (target 2027-01-16)
+## 11. Kickoff-week patch (target 2027-01-16; 0.3.1 unless a patch before the post took it, design D-h)
 
 - [ ] 11.1 Once CTRE publishes 2027 owlet builds, run `tools/update-owlet-manifest.py`, review the diff, and ingest one 2027 hoot. Verify the corpus and unit tests pass and the 2027 hoot reaches `success`
 - [ ] 11.2 Widen the pyntcore cap for 2027 once its wheels exist on all three OSes. Verify the clean-install and smoke jobs pass on each
-- [ ] 11.3 [HUMAN] Josh: release 0.3.1 through the checklist with the fixes from announce-week reports. Verify PyPI shows 0.3.1 and its GitHub Release is latest; if CTRE shipped nothing, the known-limits page still says "2027 hoots: not yet"
+- [ ] 11.3 [HUMAN] Josh: release the kickoff-week patch through the checklist with the fixes from announce-week reports, and update the release checklist's "Next patch release" line if the number changed. Verify PyPI shows the patch and its GitHub Release is latest; if CTRE shipped nothing, the known-limits page still says "2027 hoots: not yet"
 
 ## 12. Roadmap docs and archive
 
