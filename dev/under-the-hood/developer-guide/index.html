@@ -3576,7 +3576,7 @@ poetry<span class="w"> </span>run<span class="w"> </span>mypy<span class="w"> </
 </tr>
 <tr>
 <td><code>perf (budgets, non-blocking)</code></td>
-<td>Time and memory budgets, on pushes to <code>main</code> and <code>development</code>. Allowed to fail; read it when it does</td>
+<td>Time and memory budgets, on pull requests that change code and on pushes to <code>main</code> and <code>development</code>; docs-only changes skip it. Allowed to fail, so a missed budget never blocks a merge; read it when it does</td>
 <td>No</td>
 </tr>
 <tr>
