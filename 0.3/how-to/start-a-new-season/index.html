@@ -98,8 +98,6 @@
           <div class="md-banner__inner md-grid md-typeset">
             
             
-    <strong>Pre-release:</strong> these pages describe a release candidate, which may change before the final release.
-    <a href="https://igniterobotics.github.io/flashpoint/latest/">Read the docs for the latest release</a>.
 
           </div>
           
@@ -2971,7 +2969,7 @@
 <ul>
 <li>Kickoff has happened, and the new robot code runs and writes logs (a <code>.wpilog</code> and its hoots).</li>
 <li>Internet, for the update and for the first hoot of the season (owlet).</li>
-<li>For 2027: Flashpoint 0.3.1 or later. See <a href="#the-2027-season">The 2027 season</a> below.</li>
+<li>For 2027: the kickoff-week update of Flashpoint (planned 2027-01-16) or later. See <a href="#the-2027-season">The 2027 season</a> below.</li>
 </ul>
 <h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 <p>Do these after kickoff, when the new robot code first runs.</p>
@@ -3038,10 +3036,10 @@
 <h2 id="the-2027-season">The 2027 season<a class="headerlink" href="#the-2027-season" title="Permanent link">&para;</a></h2>
 <p>This version of Flashpoint is ready for January 1, 2027, but not for 2027 hoots:</p>
 <ul>
-<li><strong>2027 hoots need Flashpoint 0.3.1.</strong> It adds the owlet for the 2027 hoot format, and is planned for kickoff week (2027-01-16). Until you update, the new hoots are quarantined and <code>doctor</code> says the lake "has C<em>n</em> hoots, which this Flashpoint can't read" (step 1).</li>
-<li><strong>The 2027 season file ships</strong>, with the 2026 roots and <code>season = 2027</code>. Any WPILib 2027 root changes come in 0.3.1. A configuration made in 2026 reads 2027 from Flashpoint itself, so that fix reaches you when you update, unless you copied <code>seasons/2027.toml</code> into your config folder.</li>
+<li><strong>2027 hoots need the kickoff-week update.</strong> It adds the owlet for the 2027 hoot format, and is planned for 2027-01-16. Until you update, the new hoots are quarantined and <code>doctor</code> says the lake "has C<em>n</em> hoots, which this Flashpoint can't read" (step 1).</li>
+<li><strong>The 2027 season file ships</strong>, with the 2026 roots and <code>season = 2027</code>. Any WPILib 2027 root changes come in that update. A configuration made in 2026 reads 2027 from Flashpoint itself, so that fix reaches you when you update, unless you copied <code>seasons/2027.toml</code> into your config folder.</li>
 <li><strong><code>doctor</code> stays green on January 1.</strong> "Robot for 2027" is a warning while the lake has no 2027 logs. The first 2027 import drafts the robot.</li>
-<li><strong>Live CAN</strong> uses a NetworkTables library held below its 2027 release until 0.3.1 (<a href="../live-can-health/">Live CAN health</a>).</li>
+<li><strong>Live CAN</strong> uses a NetworkTables library held below its 2027 release until that update (<a href="../live-can-health/">Live CAN health</a>).</li>
 <li><strong>Systemcore</strong>, the 2027 control system, is untested (<a href="https://github.com/IgniteRobotics/flashpoint/issues/110">#110</a>).</li>
 </ul>
 <p>The <a href="../../support-matrix/#the-2027-season-and-systemcore">support matrix</a> has the current status, and <a href="https://github.com/IgniteRobotics/flashpoint/issues/73">#73</a> tracks the season.</p>
