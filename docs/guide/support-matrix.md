@@ -60,7 +60,7 @@ What you get from each combination of logs a robot writes. [Robot side](robot-si
 
 ### The 2027 season and Systemcore
 
-This version ships a 2027 season file, so `doctor` stays green after January 1. But 2027 hoots will need a newer owlet than this version knows, and Live CAN's NetworkTables library is held below its 2027 release. Both come in Flashpoint 0.3.1, planned for kickoff week (2027-01-16): update then ([Start a new season](how-to/start-a-new-season.md)). Systemcore, the 2027 control system, is untested ([#110](https://github.com/IgniteRobotics/flashpoint/issues/110)). Season tracking: [#73](https://github.com/IgniteRobotics/flashpoint/issues/73).
+This version ships a 2027 season file, so `doctor` stays green after January 1. But 2027 hoots will need a newer owlet than this version knows, and Live CAN's NetworkTables library is held below its 2027 release. Both come in the Flashpoint update planned for kickoff week (2027-01-16): update then ([Start a new season](how-to/start-a-new-season.md)). Systemcore, the 2027 control system, is untested ([#110](https://github.com/IgniteRobotics/flashpoint/issues/110)). Season tracking: [#73](https://github.com/IgniteRobotics/flashpoint/issues/73).
 
 ### The first hoot needs internet
 

@@ -6,7 +6,7 @@ Flashpoint doesn't need to be reinstalled each year, but a new season needs a fe
 
 - Kickoff has happened, and the new robot code runs and writes logs (a `.wpilog` and its hoots).
 - Internet, for the update and for the first hoot of the season (owlet).
-- For 2027: Flashpoint 0.3.1 or later. See [The 2027 season](#the-2027-season) below.
+- For 2027: the kickoff-week update of Flashpoint (planned 2027-01-16) or later. See [The 2027 season](#the-2027-season) below.
 
 ## Steps
 
@@ -85,10 +85,10 @@ If the owlet check is a problem, see [Hoots this version can't read](../troubles
 
 This version of Flashpoint is ready for January 1, 2027, but not for 2027 hoots:
 
-- **2027 hoots need Flashpoint 0.3.1.** It adds the owlet for the 2027 hoot format, and is planned for kickoff week (2027-01-16). Until you update, the new hoots are quarantined and `doctor` says the lake "has C*n* hoots, which this Flashpoint can't read" (step 1).
-- **The 2027 season file ships**, with the 2026 roots and `season = 2027`. Any WPILib 2027 root changes come in 0.3.1. A configuration made in 2026 reads 2027 from Flashpoint itself, so that fix reaches you when you update, unless you copied `seasons/2027.toml` into your config folder.
+- **2027 hoots need the kickoff-week update.** It adds the owlet for the 2027 hoot format, and is planned for 2027-01-16. Until you update, the new hoots are quarantined and `doctor` says the lake "has C*n* hoots, which this Flashpoint can't read" (step 1).
+- **The 2027 season file ships**, with the 2026 roots and `season = 2027`. Any WPILib 2027 root changes come in that update. A configuration made in 2026 reads 2027 from Flashpoint itself, so that fix reaches you when you update, unless you copied `seasons/2027.toml` into your config folder.
 - **`doctor` stays green on January 1.** "Robot for 2027" is a warning while the lake has no 2027 logs. The first 2027 import drafts the robot.
-- **Live CAN** uses a NetworkTables library held below its 2027 release until 0.3.1 ([Live CAN health](live-can-health.md)).
+- **Live CAN** uses a NetworkTables library held below its 2027 release until that update ([Live CAN health](live-can-health.md)).
 - **Systemcore**, the 2027 control system, is untested ([#110](https://github.com/IgniteRobotics/flashpoint/issues/110)).
 
 The [support matrix](../support-matrix.md#the-2027-season-and-systemcore) has the current status, and [#73](https://github.com/IgniteRobotics/flashpoint/issues/73) tracks the season.
