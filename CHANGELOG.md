@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-## 0.3.0rc1 - 2026-12-17
+## 0.3.0 - 2026-12-18
+
+Known limits (2027 hoots, Systemcore, beta and experimental features, known issues) are listed on the [support matrix](https://igniterobotics.github.io/flashpoint/0.3/support-matrix/#known-limits).
 
 ### Added
 
@@ -43,6 +45,10 @@
 - The `acquire` watch no longer scans the drive the lake or the config folder is on. It used to copy the lake's own files back into its inbox. `doctor` and `--dry-run` list the skipped drives. (#150)
 - The owlet download uses the operating system's certificate store, so it works on Pythons with no CA bundle of their own (MacPorts, python.org on macOS). A certificate failure is explained in plain words. Adds the `truststore` dependency. (#160)
 - A static export no longer contains the lake's folder path from the laptop that made it. (#112)
+
+## 0.3.0rc1 - 2026-12-17
+
+Release candidate for 0.3.0, published as the outside-mentor beta. Its changes are the ones listed under 0.3.0.
 
 ## 0.2.0 - 2026-11-13
 

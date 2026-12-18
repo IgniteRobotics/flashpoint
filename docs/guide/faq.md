@@ -16,7 +16,7 @@ Yes. A hoot without Pro has every motor signal Flashpoint uses except temperatur
 
 ## What about Systemcore and the 2027 season?
 
-This version handles 2027's season file, and Flashpoint 0.3.1, planned for kickoff week (2027-01-16), adds what 2027 hoots and NetworkTables need: update then. Systemcore, the 2027 control system, hasn't been tested ([#110](https://github.com/IgniteRobotics/flashpoint/issues/110)). See [Known limits](support-matrix.md#the-2027-season-and-systemcore).
+This version handles 2027's season file, and the Flashpoint update planned for kickoff week (2027-01-16) adds what 2027 hoots and NetworkTables need: update then. Systemcore, the 2027 control system, hasn't been tested ([#110](https://github.com/IgniteRobotics/flashpoint/issues/110)). See [Known limits](support-matrix.md#the-2027-season-and-systemcore).
 
 ## Does it run on Windows?
 

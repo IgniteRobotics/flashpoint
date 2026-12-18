@@ -11,10 +11,10 @@ It follows the Team setup and Team branding follow-ups in `docs/rewrite/06-roadm
   - `mvp-install-and-first-run` (M1): #70, #71, #72 (with #37, #38, #44), #73, #74, and the #8 warning.
   - `mvp-outside-team-logs` (M2): #75 (with #10), #76, #77, #78.
   - `mvp-documentation` (M1–M4): #82, #83, #84; screenshots and animations captured late from the release UI.
-- **Milestones:** M0 stop the bleeding 2026-11-21; M1 installs anywhere, first run makes sense 12-05; M2 honest results on other teams' logs 12-12; M3 Windows, beta, 0.3.0 12-19; M4 announce 2027-01-04.
+- **Milestones:** M0 stop the bleeding 2026-11-21; M1 installs anywhere, first run makes sense 12-05; M2 honest results on other teams' logs 12-12; M3 beta and 0.3.0 12-18 (moved up from 12-19 and narrowed to the release itself; the human passes moved to M4, design D-k); M4 announce 2027-01-04.
 - **Release process (#80):** a tag creates a GitHub Release with its changelog section beside the PyPI publish. Corpus releases are never "Latest". Prep PRs never use `Closes`. The developer guide gets a release checklist.
 - **Support (#79):** repo issue forms replace the org's robot-code templates; Discussions Q&A, CONTRIBUTING, SECURITY with private reporting, and a code of conduct.
-- **Announcement (#81):** a reviewed post, an FAQ, a thread owner, a kickoff-week 0.3.1.
+- **Announcement (#81):** a reviewed post, an FAQ, a thread owner, a kickoff-week patch.
 - **Hygiene:** close shipped epics, untick false `[HUMAN]` ticks, label Live CAN experimental, delete the `p6-failure-prediction` stub, archive `p3-log-acquisition`.
 
 ## Cutline
