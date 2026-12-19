@@ -1,5 +1,12 @@
 # Flashpoint
 
+> **flashpoint** *(also flash point)*, *noun*
+>
+> 1. *Physical chemistry.* The lowest temperature at which a liquid in a specified apparatus will give off sufficient vapor to ignite momentarily on application of a flame.
+> 2. A critical point or stage at which something or someone suddenly causes or creates some significant action.
+
+The Flashpoint Robot Telemetry Platform is designed to analyze FRC logging and telemetry over the life of a robot to detect anomalies and hopefully predict failures before they happen.
+
 FRC robot telemetry: import WPILib .wpilog and CTRE .hoot logs, and track every motor's health across your robot's life. It runs offline on your team's own device.
 
 ## Where it came from

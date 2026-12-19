@@ -1,6 +1,7 @@
 """README content checks (spec project-documentation, "README is an overview and entry point";
-mvp-documentation task 13.1). The README is also the PyPI page: its images come from the docs
-site's `latest` version, and its quickstart stays one install plus three commands."""
+mvp-documentation task 13.1; docs-home-flashpoint-definition). The README is also the PyPI page:
+its images come from the docs site's `latest` version, its quickstart stays one install plus three
+commands, and it opens with the definition of "flashpoint", the original lead-in, then the pitch."""
 
 import re
 import shlex
@@ -17,6 +18,19 @@ SITE_MEDIA = SITE + "assets/media/"
 PITCH = (
     "FRC robot telemetry: import WPILib .wpilog and CTRE .hoot logs, and track every motor's"
     " health across your robot's life. Runs offline on a pit laptop."
+)
+# The original Flashpoint README's lead-in (archived repo, 2025-02-08), typos fixed.
+LEAD_IN = (
+    "The Flashpoint Robot Telemetry Platform is designed to analyze FRC logging and telemetry over"
+    " the life of a robot to detect anomalies and hopefully predict failures before they happen."
+)
+SENSE_1 = (
+    "The lowest temperature at which a liquid in a specified apparatus will give off sufficient"
+    " vapor to ignite momentarily on application of a flame."
+)
+SENSE_2 = (
+    "A critical point or stage at which something or someone suddenly causes or creates some"
+    " significant action."
 )
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)")
 HTML_IMAGE = re.compile(r"<img\b[^>]*?\ssrc\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
@@ -123,11 +137,53 @@ def test_readme_quickstart_is_short() -> None:
     assert quickstart_problems(commands) == []
 
 
-def test_readme_opens_with_the_pitch() -> None:
-    """The first paragraph after the title is the pitch, and matches the repository description."""
-    paragraphs = [p.strip() for p in README.read_text(encoding="utf-8").split("\n\n")]
+def opening(text: str) -> list[str]:
+    """The paragraphs of a page, from its title on, each with its whitespace collapsed."""
+    return [" ".join(p.split()) for p in text.split("\n\n") if p.strip()]
+
+
+def definition_problems(paragraph: str) -> list[str]:
+    """The definition is one quotation: the bold headword, then both senses as a numbered list,
+    with no heading inside it."""
+    lines = paragraph.strip().splitlines()
+    if not all(line.startswith(">") for line in lines):
+        return ["the definition isn't a quotation"]
+    body = [line[1:].strip() for line in lines]
+    text = " ".join(" ".join(body).split())
+    problems: list[str] = []
+    if not body[0].startswith("**flashpoint**"):
+        problems.append("the definition doesn't open with the bold headword **flashpoint**")
+    problems += [f"heading inside the definition: {line}" for line in body if line.startswith("#")]
+    for number, sense in (("1.", SENSE_1), ("2.", SENSE_2)):
+        if sense not in text or not any(line.startswith(number) for line in body):
+            problems.append(f"sense {number} isn't in the definition as a numbered item")
+    return problems
+
+
+def test_readme_opens_with_definition_lead_in_and_pitch() -> None:
+    """After the title: the definition, the original lead-in, then the pitch, which matches the
+    repository description."""
+    text = README.read_text(encoding="utf-8")
+    raw = [p for p in text.split("\n\n") if p.strip()]
+    paragraphs = opening(text)
     assert paragraphs[0].startswith("# ")
-    assert " ".join(paragraphs[1].split()) == PITCH
+    assert definition_problems(raw[1]) == [], definition_problems(raw[1])
+    assert paragraphs[2] == LEAD_IN
+    assert paragraphs[3] == PITCH
+
+
+def test_fixture_definition_with_headings_is_refused() -> None:
+    archived = (
+        "> ## flashpoint\n> *also flash point.*\n> ### noun\n"
+        f"> 1: Also Physical Chemistry. {SENSE_1}\n>\n> 2: {SENSE_2}"
+    )
+    assert definition_problems(archived) == [
+        "the definition doesn't open with the bold headword **flashpoint**",
+        "heading inside the definition: ## flashpoint",
+        "heading inside the definition: ### noun",
+        "sense 1. isn't in the definition as a numbered item",
+        "sense 2. isn't in the definition as a numbered item",
+    ]
 
 
 def test_readme_works_with_block() -> None:
@@ -159,3 +215,5 @@ def test_readme_has_no_phase_headings() -> None:
         line for _, line in _lines_outside_fences(README.read_text("utf-8")) if line.startswith("#")
     ]
     assert [h for h in headings if PHASE.search(h)] == []
+    words = [h.lstrip("#").strip().lower() for h in headings[1:]]  # after the title
+    assert "flashpoint" not in words and "noun" not in words, headings
