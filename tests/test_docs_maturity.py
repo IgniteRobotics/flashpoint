@@ -1,5 +1,6 @@
 """Maturity labels in the docs (spec project-documentation, "Feature maturity labels";
-mvp-documentation task 14.1). The labels live in docs/guide/maturity.toml."""
+mvp-documentation task 14.1; docs-home-flashpoint-definition). The labels live in
+docs/guide/maturity.toml. The README's lead-in quotes the original README and carries no label."""
 
 import re
 import tomllib
@@ -7,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from flashpoint.acquire.config import ROBOT_PULL_LABEL, robot_pull_label
+from tests.test_docs_readme import LEAD_IN
 
 REPO = Path(__file__).resolve().parents[1]
 GUIDE = REPO / "docs" / "guide"
@@ -25,6 +27,8 @@ def unlabelled_mentions(path: Path, feature: dict[str, Any]) -> list[str]:
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if line.lstrip().startswith(("```", "~~~")):
             in_fence = not in_fence
+            continue
+        if " ".join(line.split()) == LEAD_IN:  # the quoted original lead-in keeps its words
             continue
         lower = IMAGE.sub("", line).lower()
         named = any(mention in lower for mention in feature["mentions"])

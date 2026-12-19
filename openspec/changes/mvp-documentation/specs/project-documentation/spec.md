@@ -1,7 +1,12 @@
 ## MODIFIED Requirements
 
 ### Requirement: README is an overview and entry point
-The repository README is also the PyPI project page. It SHALL open with a one-line pitch written for any FRC team, not a dictionary definition and not a single-team framing. Its first screen SHALL hold:
+The repository README is also the PyPI project page. After its title, it SHALL open with, in this order:
+1. the dictionary definition of "flashpoint" as a quotation, with both senses: the physical-chemistry sense (the lowest temperature at which a liquid gives off enough vapor to ignite momentarily) and "a critical point or stage at which something or someone suddenly causes or creates some significant action";
+2. the lead-in from the original Flashpoint README: "The Flashpoint Robot Telemetry Platform is designed to analyze FRC logging and telemetry over the life of a robot to detect anomalies and hopefully predict failures before they happen.";
+3. a one-line pitch written for any FRC team, not a single-team framing.
+
+The definition SHALL add no heading to the README. Its first screen SHALL hold:
 - two or three screenshots, or one animation, of Replay, History and Anomalies;
 - a "Works with / needs" block naming:
   - CTRE Phoenix 6 devices and `.hoot` logs;
@@ -16,6 +21,14 @@ The README SHALL include:
 - links to the docs site's Why Flashpoint, Quickstart, Install, Robot side, Support matrix and Troubleshooting pages.
 
 Every link and image in the README SHALL be an absolute URL. In the repository, every image SHALL be served from the docs site's `latest` version. In a released package's description, every image SHALL be served from that release's version path (major.minor), so each release's PyPI page keeps that release's screenshots. In a released package's description, no link SHALL point at a moving branch of the repository (`blob/main`, `tree/main`, `blob/development`, `tree/development`); links to repository files SHALL point at that release's tag. The README SHALL NOT be organized by roadmap phase.
+
+#### Scenario: Definition, lead-in, then pitch
+- **WHEN** the README's paragraphs after the title are read in order
+- **THEN** the first is a quotation defining "flashpoint" with both senses, the second is the original lead-in sentence, and the third is the one-line pitch
+
+#### Scenario: Definition adds no heading
+- **WHEN** the README's headings are listed
+- **THEN** apart from the title, none of them is "flashpoint" or "noun", and none comes from inside the definition quotation
 
 #### Scenario: New reader finds the purpose and the guides
 - **WHEN** a reader opens the README
@@ -273,12 +286,20 @@ The how-to guides SHALL include at least:
 - **THEN** each task in the list above has its own page
 
 ### Requirement: Docs home tells Ignite's story
-The docs home page SHALL open with one or two sentences on what Flashpoint is. After them comes a section on where it came from, which SHALL cover, in this order:
+The docs home page SHALL open, after its title, with the same definition of "flashpoint" and the same lead-in as the README, word for word, and with no heading inside the definition. Then come one or two sentences on what Flashpoint is. After them comes a section on where it came from, which SHALL cover, in this order:
 1. Ignite's push to make robot decisions from data instead of memory, told only as it concerns Flashpoint (robot and motor health), with at least one concrete decision named (such as which motor to swap before eliminations);
 2. the original Flashpoint (2024–2025): what it did, and why it didn't hold up, linking the branch survey in `docs/rewrite/`;
 3. the 2026 rewrite: what changed and why, linking the rewrite research in `docs/rewrite/`.
 
 The section SHALL be at most 300 words and SHALL stay about Flashpoint: no other team projects, scouting or strategy work. It SHALL NOT name any student or student GitHub handle. It SHALL call the machine Flashpoint runs on a "device", not a "pit laptop" or "machine". The rest of the home page keeps its existing parts: the view screenshots (under "README and docs home screenshots, one per row"), the hosted demo link, and the "Start here" cards.
+
+#### Scenario: Definition and lead-in match the README
+- **WHEN** the definition quotation and the lead-in on the docs home page are compared with the README's, ignoring line wrapping
+- **THEN** they are identical, and the unit test run fails naming the page if they differ
+
+#### Scenario: Opening after the definition
+- **WHEN** the docs home page is read from its title
+- **THEN** the definition comes first, the lead-in second, then one or two sentences on what Flashpoint is, then the "Where it came from" section
 
 #### Scenario: Story in order
 - **WHEN** the docs home page is read
@@ -647,11 +668,15 @@ The docs SHALL have a privacy page that:
 - **THEN** each of those features is listed
 
 ### Requirement: Feature maturity labels
-When the release labels a feature with a maturity label (such as robot pull "beta", Live CAN "experimental", or Anomalies "beta"), the docs SHALL show the same label at the top of every page about that feature, and in the support matrix. The README and the Why page SHALL NOT mention a labelled feature without its label.
+When the release labels a feature with a maturity label (such as robot pull "beta", Live CAN "experimental", or Anomalies "beta"), the docs SHALL show the same label at the top of every page about that feature, and in the support matrix. The README and the Why page SHALL NOT mention a labelled feature without its label. The one exception is the lead-in quoted from the original Flashpoint README (see "README is an overview and entry point"), which keeps its words and carries no label.
 
 #### Scenario: Anomalies labelled beta
 - **WHEN** the Anomalies view shows a "beta" label
 - **THEN** the Anomalies view reference, the triage how-to, the support matrix and the Why page all show "beta" wherever they mention Anomalies
+
+#### Scenario: Quoted lead-in is exempt
+- **WHEN** the README's maturity labels are checked
+- **THEN** the lead-in's "detect anomalies" passes without "beta", and any other README line that mentions anomalies without "beta" fails the unit test run, naming the line
 
 ### Requirement: Repository listing points to the docs
 The GitHub repository's description SHALL be the README's one-line pitch. Its topics SHALL include `frc`, `wpilib`, `ctre`, `phoenix6`, `telemetry` and `datalog`, and its homepage SHALL be the docs site. The package metadata's Documentation URL SHALL be the docs site.

@@ -1,9 +1,12 @@
 """The docs home story, the Why page's opening, and the FAQ's two answers on who writes the code
 and how AI was used (spec project-documentation: "Docs home tells Ignite's story", "Why
-Flashpoint page", "Troubleshooting and FAQ"; change docs-refresh-full-demo)."""
+Flashpoint page", "Troubleshooting and FAQ"; changes docs-refresh-full-demo and
+docs-home-flashpoint-definition)."""
 
 import re
 from pathlib import Path
+
+from tests.test_docs_readme import LEAD_IN, README, definition_problems, opening
 
 REPO = Path(__file__).resolve().parents[1]
 GUIDE = REPO / "docs" / "guide"
@@ -29,11 +32,22 @@ def _prose(markdown: str) -> str:
 
 
 def test_home_story_after_the_opening() -> None:
+    """After the title: the definition, the lead-in, one or two sentences, then the story."""
     text = (GUIDE / "index.md").read_text(encoding="utf-8")
     assert STORY_HEADING in text
     before = text[: text.index(STORY_HEADING)].split("\n", 1)[1]  # after the title
-    opening = before.strip().split("\n\n")[0]
-    assert len(SENTENCE_END.findall(opening)) <= 2, opening  # one or two sentences first
+    paragraphs = [p.strip() for p in before.strip().split("\n\n")]
+    assert definition_problems(paragraphs[0]) == [], definition_problems(paragraphs[0])
+    assert " ".join(paragraphs[1].split()) == LEAD_IN
+    first = paragraphs[2]
+    assert len(SENTENCE_END.findall(first)) <= 2, first  # one or two sentences next
+
+
+def test_home_definition_and_lead_in_match_the_readme() -> None:
+    """The docs home repeats the README's definition and lead-in word for word."""
+    readme = opening(README.read_text(encoding="utf-8"))[1:3]
+    home = opening((GUIDE / "index.md").read_text(encoding="utf-8"))[1:3]
+    assert home == readme, "docs/guide/index.md: the definition or lead-in differs from README.md"
 
 
 def test_home_story_order_and_length() -> None:
