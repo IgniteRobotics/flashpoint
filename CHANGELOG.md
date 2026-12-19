@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The README and the docs home page open with the definition of "flashpoint" and the lead-in from the original Flashpoint README. (#180)
+
 ## 0.3.0 - 2026-12-18
 
 Known limits (2027 hoots, Systemcore, beta and experimental features, known issues) are listed on the [support matrix](https://igniterobotics.github.io/flashpoint/0.3/support-matrix/#known-limits).

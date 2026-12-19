@@ -28,7 +28,7 @@ Every link and image in the README SHALL be an absolute URL. In the repository, 
 
 #### Scenario: Definition adds no heading
 - **WHEN** the README's headings are listed
-- **THEN** none of them is "flashpoint" or "noun", and none comes from inside the definition quotation
+- **THEN** apart from the title, none of them is "flashpoint" or "noun", and none comes from inside the definition quotation
 
 #### Scenario: New reader finds the purpose and the guides
 - **WHEN** a reader opens the README
@@ -89,3 +89,14 @@ The section SHALL be at most 300 words and SHALL stay about Flashpoint: no other
 #### Scenario: No student named
 - **WHEN** a mentor reviews the home page before merge
 - **THEN** no student's name or GitHub handle appears on it, and the review is recorded in the change's tasks
+
+### Requirement: Feature maturity labels
+When the release labels a feature with a maturity label (such as robot pull "beta", Live CAN "experimental", or Anomalies "beta"), the docs SHALL show the same label at the top of every page about that feature, and in the support matrix. The README and the Why page SHALL NOT mention a labelled feature without its label. The one exception is the lead-in quoted from the original Flashpoint README (see "README is an overview and entry point"), which keeps its words and carries no label.
+
+#### Scenario: Anomalies labelled beta
+- **WHEN** the Anomalies view shows a "beta" label
+- **THEN** the Anomalies view reference, the triage how-to, the support matrix and the Why page all show "beta" wherever they mention Anomalies
+
+#### Scenario: Quoted lead-in is exempt
+- **WHEN** the README's maturity labels are checked
+- **THEN** the lead-in's "detect anomalies" passes without "beta", and any other README line that mentions anomalies without "beta" fails the unit test run, naming the line
