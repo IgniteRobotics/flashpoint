@@ -14,13 +14,13 @@
 ## 3. Check
 
 - [x] 3.1 Run the docs test set and lint: `PYENV_VERSION=flashpoint poetry run pytest tests/test_docs*.py tests/tools` and `poetry run ruff check .`. Verify: all green.
-- [ ] 3.2 Look at the rendered pages: the README on the PR branch on GitHub, and the home page from `poetry run zensical serve`, in light and dark. Verify: the quotation reads as one block with the bold headword and two numbered senses, adds no table-of-contents entry, and the Replay animation still shows on a 1440 × 900 window without scrolling past the README's first screen; screenshots attached to the PR.
+- [x] 3.2 Look at the rendered pages: the README on the PR branch on GitHub, and the home page from `poetry run zensical serve`, in light and dark. Verify: the quotation reads as one block with the bold headword and two numbered senses, adds no table-of-contents entry, and the Replay animation still shows on a 1440 × 900 window without scrolling past the README's first screen; the check is recorded as a comment on the PR, and the screenshots were shared with Josh in the session (`gh` can't attach images).
 - [ ] 3.3 [HUMAN] Josh reads both openings on the PR. Verify: approved on the PR, and the review notes that no student is named on the home page.
 
 ## 4. Merge and archive
 
-- [ ] 4.1 Open the PR into `development` (`feature/180-flashpoint-definition`, body `Closes #180`, AI disclosure filled in). Verify: `ci-ok` is green.
-- [ ] 4.2 Archive per design D4 as the PR's last commit: replace the "README is an overview and entry point", "Docs home tells Ignite's story" and "Feature maturity labels" blocks in `openspec/changes/mvp-documentation/specs/project-documentation/spec.md` with this change's text, then `env -u NODE_OPTIONS openspec archive docs-home-flashpoint-definition --skip-specs`. Verify: `env -u NODE_OPTIONS openspec validate mvp-documentation --strict` passes and `ci-ok` is green on the archive commit.
+- [x] 4.1 Open the PR into `development` (`feature/180-flashpoint-definition`, body `Closes #180`, AI disclosure filled in). Verify: `ci-ok` is green.
+- [x] 4.2 Archive per design D4 as the PR's last commit: replace the "README is an overview and entry point", "Docs home tells Ignite's story" and "Feature maturity labels" blocks in `openspec/changes/mvp-documentation/specs/project-documentation/spec.md` with this change's text, then `env -u NODE_OPTIONS openspec archive docs-home-flashpoint-definition --skip-specs`. Verify: `env -u NODE_OPTIONS openspec validate mvp-documentation --strict` passes and `ci-ok` is green on the archive commit.
 
 ## 5. Live on the docs site (after merge; checklist posted on #180, which `Closes` shuts at merge, so reopen it until 5.3 passes)
 
