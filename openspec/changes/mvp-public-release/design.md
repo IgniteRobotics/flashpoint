@@ -50,7 +50,7 @@ See proposal.md for the scope and cutline, and `specs/public-release/spec.md` fo
 2. **Josh as the only merger.** Strict up-to-date means every merge forces the next PR to rebase and re-run CI (about 20–40 min). Over Thanksgiving (11-26) and winter break this is the slowest link. Mitigation: small PRs; Josh admin-merges in two batches a week (D-g).
 3. **The robot session** for P3 11.1, booked before 12-07.
 4. **The outside mentor beta**, done by 12-14. It installs `0.3.0rc1` from PyPI (D-f).
-5. **A Windows machine** for the Windows walkthrough (M4 since D-k; planned for 12-17). Nobody has done a Windows install end to end yet.
+5. **A Windows machine** for the Windows walkthrough (M4 since D-k; planned for 12-17). Done by hand on 2026-12-19 (Results, "Human passes").
 
 ### D-d. Capacity and the label-before-fix fallback
 - About 22 blocking items (mostly S) plus about 7 M items is 25–35 person-days, plus 3–4 human sessions, in roughly 4 effective weeks (Thanksgiving, then winter break from about 12-20). It fits only if mentors take the M items and students take copy, docs and the S fixes.
@@ -183,3 +183,17 @@ Linux: same result (Josh, 2026-11-19).
 **Finding: with no robot file, Replay shows no data for a match that has its wpilog and hoots.** `derive` builds device samples only for sessions with a known robot (`semantics/derive.py`, sessions with `robot != 'unknown'`), so nothing reaches silver. The Replay reason then says "no wpilog-aligned device data (for example, hoots without a wpilog)", which is wrong here. Control: the same three files with Ignite's `config/` give status `ok`, alignment `high` and 1.06 MB of Replay data. This is the first-run path for every outside team. It goes to `mvp-install-and-first-run` (#72), whose "Empty Replay" states don't cover it.
 
 0.1.0 was yanked on 2026-11-19 (task 2.4) without a reason text; PyPI only takes one when yanking, so it stays empty unless 0.1.0 is un-yanked and yanked again.
+
+### Human passes (tasks 8.1, 8.2, 8.3), reported 2026-12-23
+
+Reported by Josh. 0.3.0 from PyPI with the documented `uv tool install --python 3.13 flashpoint` (the PowerShell form on Windows), on three clean machines: Windows 11, Ubuntu 24.04, and a Mac with no Python but Homebrew 3.14/3.15, or none.
+
+| Check | Windows 11 | Ubuntu 24.04 | macOS |
+|---|---|---|---|
+| Install, `--version`, `init` (`mvp-install-and-first-run` 1.4) | pass | pass | pass |
+| Quickstart "Try it with sample logs" to Replay (`mvp-documentation` 6.6) | pass (PowerShell tab) | pass (macOS and Linux tab) | pass |
+| Walkthrough (8.2 on Windows; 8.1 on macOS and Linux): owlet download and hoot conversion, ingest, `serve`, lake path with spaces, Ctrl+C on `acquire --watch` | pass | pass | pass |
+| team-setup 4.3 (8.3): `doctor` after `init` and a stock-log ingest | only "no robot configured" and the optional-backup note | same | same |
+
+A student new to Flashpoint drove the runs, on logs with no `/Flashpoint/CANInventory`: drafted a robot and fixed each Setup problem from the view (8.1, team-setup 9.4, project-documentation 6.4's user-guide half). No findings were reported, so nothing was filed under #68. Wall times, versions and peak memory weren't recorded; 8.5 (outside-team scale) still needs its figures.
+

@@ -143,8 +143,8 @@ See proposal.md for the motivation and the seven delta specs for behaviour. What
 | Machine | Result | Recorded |
 | --- | --- | --- |
 | Windows 11 | Documented `uv tool install --python 3.13 flashpoint` from PyPI (0.3.0), then `flashpoint --version` and `init`: passed, no findings. Same session as `mvp-public-release` 8.2. Which Python was already on the machine wasn't recorded. | Josh, 2026-12-19 |
-| macOS (Homebrew Python 3.14 or 3.15 only) | Not run by hand yet. CI `fresh-install` (uv-managed Python only) passed on 0.3.0.dev2, run 50318658015. | |
-| Ubuntu 24.04 | Not run by hand yet. CI `fresh-install` (`ubuntu:24.04`, no Python) passed on 0.3.0.dev2, run 50318658015; apt's pipx version is in that run's log. | |
+| macOS (Homebrew Python 3.14 or 3.15 only, or none) | Same command, then `--version` and `init`: passed, no findings. Same session as `mvp-public-release` 8.1. CI `fresh-install` also passed on 0.3.0.dev2 (run 50318658015). | Josh, reported 2026-12-23 |
+| Ubuntu 24.04 | Same command, then `--version` and `init`: passed, no findings. Same session as `mvp-public-release` 8.1. apt's pipx version wasn't recorded by hand; it is in CI `fresh-install` run 50318658015's log. | Josh, reported 2026-12-23 |
 
 ## Open Questions
 - The page-to-path rule (for example `auto-import/#backup-and-restore` or `how-to/robot-pull/`), from `mvp-documentation`'s restructure. It lives only in `docs_links.py`, so it doesn't change the specs or tasks.
