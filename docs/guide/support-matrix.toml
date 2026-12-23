@@ -217,24 +217,24 @@ columns = [
 
 [[table.row]]
 name = "macOS"
-cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
+cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
+cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
+cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
 cells.service = { value = "not supported", issue = 111, note = "run the watch in a terminal" }
 cells.live = { value = "not tested on real logs", note = "fake robot only; experimental" }
 
 [[table.row]]
 name = "Linux"
-cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.ingest = { value = "supported", evidence = ["2026-gacmp-e10", "2026-gacmp-q7"], note = "first-run smoke and corpus tests in CI" }
-cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
+cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
+cells.ingest = { value = "supported", evidence = ["2026-gacmp-e10", "2026-gacmp-q7"], note = "first-run smoke and corpus tests in CI; by hand, 2026-12" }
+cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
 cells.service = { value = "not tested on real logs", note = "systemd user service; robot pull is beta" }
 cells.live = { value = "not tested on real logs", note = "fake robot only; experimental" }
 
 [[table.row]]
 name = "Windows"
-cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
+cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
+cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
+cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand, 2026-12" }
 cells.service = { value = "not tested on real logs", note = "scheduled task; robot pull is beta" }
 cells.live = { value = "not tested" }

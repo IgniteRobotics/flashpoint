@@ -142,7 +142,7 @@
   - **a relative `--lake` crashes `detect`** (`restarts.py`: `lake.ledger.as_uri()` on a relative path) and `ingest` still exits 0 with no Replay data. A `src/` bug, filed as #107; the page uses `--lake "$PWD/lake"`, which is right either way.
   The env var is inline on each `sh` command so it doesn't linger; the PowerShell tab says to close the window. Added the Troubleshooting entry the "Damaged download" scenario needs. The page's download URL works once 6.2 publishes `samples-v1`.
   Updated 2026-11-21 for the Q7 bundle: the test checks Q7 is `ok` and framed (autonomous and teleop phases), that detection found an anomaly, and that the page's note quotes the `declared signal(s) not written` note. The `incomplete-read` note is gone.
-- [ ] 6.6 [HUMAN] Someone runs the PowerShell "Try it" tab on a Windows 11 machine, and the `sh` tab on Ubuntu 24.04. Note where the steps differ from the page, and fix the page. Verify: both reach Replay, and the results are recorded here.
+- [x] 6.6 [HUMAN] Someone runs the PowerShell "Try it" tab on a Windows 11 machine, and the `sh` tab on Ubuntu 24.04. Note where the steps differ from the page, and fix the page. Verify: both reach Replay, and the results are recorded here. Done (Josh, reported 2026-12-23): the PowerShell tab on Windows 11 and the macOS and Linux tab on Ubuntu 24.04 (and macOS) both reached Replay. The steps matched the page, so nothing was changed.
 
 ## 7. Robot side: "What to log" and samples (M2)
 
