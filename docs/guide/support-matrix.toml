@@ -233,8 +233,8 @@ cells.live = { value = "not tested on real logs", note = "fake robot only; exper
 
 [[table.row]]
 name = "Windows"
-cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
-cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI" }
+cells.install = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand on Windows 11, 2026-12" }
+cells.ingest = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand on Windows 11, 2026-12" }
+cells.serve = { value = "supported", evidence = "2026-gacmp-e10", note = "first-run smoke in CI; by hand on Windows 11, 2026-12" }
 cells.service = { value = "not tested on real logs", note = "scheduled task; robot pull is beta" }
 cells.live = { value = "not tested" }

@@ -139,6 +139,13 @@ See proposal.md for the motivation and the seven delta specs for behaviour. What
 4a. A lake imported with no robot file (0.2.0) gets its draft on the next derive, and its matches fill in on the next `report`. 6829 has robot files for every season and gets no draft.
 5. Rollback: revert the PR. Drafted robot files stay in the configuration and keep working; delete them to go back to no robot.
 
+## Fresh machine with no suitable Python (task 1.4 results)
+| Machine | Result | Recorded |
+| --- | --- | --- |
+| Windows 11 | Documented `uv tool install --python 3.13 flashpoint` from PyPI (0.3.0), then `flashpoint --version` and `init`: passed, no findings. Same session as `mvp-public-release` 8.2. Which Python was already on the machine wasn't recorded. | Josh, 2026-12-19 |
+| macOS (Homebrew Python 3.14 or 3.15 only) | Not run by hand yet. CI `fresh-install` (uv-managed Python only) passed on 0.3.0.dev2, run 50318658015. | |
+| Ubuntu 24.04 | Not run by hand yet. CI `fresh-install` (`ubuntu:24.04`, no Python) passed on 0.3.0.dev2, run 50318658015; apt's pipx version is in that run's log. | |
+
 ## Open Questions
 - The page-to-path rule (for example `auto-import/#backup-and-restore` or `how-to/robot-pull/`), from `mvp-documentation`'s restructure. It lives only in `docs_links.py`, so it doesn't change the specs or tasks.
 - Resolved 2026-11-15: Josh owns the kickoff-week 0.3.1, target 2027-01-16 (`mvp-public-release` task 9.2).
