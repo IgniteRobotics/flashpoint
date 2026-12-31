@@ -31,7 +31,7 @@ from flashpoint.lake.ledger import INCOMPLETE_READ, Ledger, Stage
 from flashpoint.lake.paths import LakePaths
 from flashpoint.lake.raw import file_sha256
 from tests.acquire.fake_robot import FakeRobot
-from tests.acquire.helpers import fake_devices
+from tests.acquire.helpers import clock_reset_session, fake_devices
 from tests.wpilog_builder import WpilogBuilder
 
 ROOT = "/home/lvuser/logs"
@@ -1044,3 +1044,35 @@ def test_skipped_volumes_are_on_the_cycle_result_with_one_reason_each(
             "reason": "config",
         }
     ]
+
+
+# --- logs robot code will delete (acquire-robot-active-logs) -------------------------------
+
+
+def test_robot_outcome_names_open_tbd_logs_and_every_listed_wpilog(
+    config: AcquireConfig,
+    lake: LakePaths,
+    pulls: PullLedger,
+    connect: Connect,
+    fake_robot: FakeRobot,
+) -> None:
+    session = clock_reset_session(fake_robot)
+    result = _run(config, lake, pulls, _media(pulls, lake), connect, dry_run=True)
+
+    (robot,) = result.sources
+    assert robot.tbd_active == [session.remote(session.tbd)]
+    assert robot.listed_wpilogs is not None
+    assert set(robot.listed_wpilogs) == {
+        session.remote(session.tbd), session.remote(session.closed_wpilog),
+    }  # fmt: skip
+    tbd_size = (fake_robot.root / session.remote(session.tbd).lstrip("/")).stat().st_size
+    assert robot.listed_wpilogs[session.remote(session.tbd)] == tbd_size
+    assert session.remote(session.tbd) not in [p.path for p in robot.planned]
+
+
+def test_unreachable_robot_lists_nothing(
+    config: AcquireConfig, lake: LakePaths, pulls: PullLedger
+) -> None:
+    result = _run(config, lake, pulls, _media(pulls, lake), _no_robot)
+    (robot,) = result.sources
+    assert (robot.tbd_active, robot.listed_wpilogs) == ([], None)

@@ -20,7 +20,10 @@ Checked 2026-11-21 against WPILib's [On-Robot Telemetry Recording](https://docs.
 - `DataLogManager.start()` writes to a `logs` folder on the USB stick if one is plugged in, and to `/home/lvuser/logs` otherwise. The stick must be FAT32; NTFS and exFAT don't work.
 - It records every NetworkTables change, and a `systemTime` entry about every 5 seconds.
 - It doesn't record Driver Station data on its own. `DriverStation.startDataLog(DataLogManager.getLog())` adds DS control data (enabled, autonomous, teleop) and joystick data.
-- A file is named `FRC_TBD_<random>.wpilog` until the Driver Station connects, then `FRC_yyyyMMdd_HHmmss.wpilog` (UTC), and `FRC_yyyyMMdd_HHmmss_<event>_<match>.wpilog` once the FMS gives a match.
+- A file starts as `FRC_TBD_<random>.wpilog`. It's renamed to `FRC_yyyyMMdd_HHmmss.wpilog` (UTC) only after the Driver Station has been connected for about a second and the roboRIO clock is valid, and to `FRC_yyyyMMdd_HHmmss_<event>_<match>.wpilog` once the FMS gives a match.
+    - **Robot code deletes every `FRC_TBD_` log when it starts.** A session where the Driver Station never connected keeps the `FRC_TBD_` name, so the next restart of robot code deletes its log.
+    - The Driver Station sets the roboRIO clock when it connects. After a reboot without it, the clock is wrong (Ignite's rio read April 5). To check it, run `ssh lvuser@roborio-TEAM-frc.local date`.
+    - To keep a session's log, connect the Driver Station for a few seconds (disabled is fine) before you restart robot code, or run `flashpoint acquire --include-active` first. Flashpoint warns while an `FRC_TBD_` log is open, and reports one that was deleted before it could be pulled.
 - With less than 50 MB free, it deletes the oldest `FRC_` logs until there's 50 MB free or 10 files left. At startup it deletes logs from runs where no Driver Station connected. See [Disk space](disk-space.md).
 
 ## What Flashpoint reads from it
